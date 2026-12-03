@@ -1,0 +1,77 @@
+{
+  "notion": {
+    "dataSourceId": "42a73442-781d-8124-82fe-000b0e199bf9",
+    "tokenEnv": "NOTION_TOKEN"
+  },
+  "window": {
+    "hours": 5,
+    "maxTasksPerWindow": 3,
+    "stopAtUtilization": 0.8
+  },
+  "claude": {
+    "command": "claude",
+    "planModel": "opus",
+    "reviewModel": "sonnet",
+    "timeoutMinutes": 30
+  },
+  "cursor": {
+    "command": "cursor-agent",
+    "args": [
+      "-p",
+      "--force",
+      "--trust",
+      "--output-format",
+      "stream-json"
+    ],
+    "timeoutMinutes": 45
+  },
+  "maxFixRounds": 2,
+  "notify": {
+    "macos": true
+  },
+  "stateDir": "~/.nightshift",
+  "apps": [
+    {
+      "name": "Nota",
+      "repoPath": "~/rz-codes/projects/nota",
+      "githubRepo": "rabira-hierpa/Nota",
+      "baseBranch": "dev",
+      "setupCommand": "npm ci",
+      "checks": [
+        "npm run typecheck",
+        "npm run lint",
+        "npm test"
+      ],
+      "createIssues": true,
+      "draftPullRequests": true
+    },
+    {
+      "name": "Dandii",
+      "repoPath": "~/rz-codes/projects/menged",
+      "githubRepo": "rabira-hierpa/dandii",
+      "baseBranch": "dev",
+      "setupCommand": "cd web && npm ci && npx prisma generate",
+      "checks": [
+        "cd web && npx tsc --noEmit",
+        "cd web && npx eslint",
+        "cd web && npm test"
+      ],
+      "createIssues": true,
+      "draftPullRequests": true
+    },
+    {
+      "name": "TiedTheKnot",
+      "repoPath": "~/rz-codes/projects/tiedtheknot-project/tiedtheknot",
+      "githubRepo": "rabira-hierpa/tiedtheknot",
+      "baseBranch": "dev",
+      "setupCommand": "npm ci && npx prisma generate",
+      "checks": [
+        "npx tsc --noEmit",
+        "npm run lint",
+        "npm run test:run"
+      ],
+      "createIssues": true,
+      "draftPullRequests": true
+    }
+  ]
+}

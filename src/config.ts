@@ -1,0 +1,105 @@
+import { readFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { z } from "zod";
+
+const expandHome = (p: string): string => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
+
+const AppSchema = z.object({
+  /** Must match the "App" select option in Notion exactly. */
+  name: z.string().min(1),
+  /** Absolute path to your local clone (~ allowed). */
+  repoPath: z.string().min(1).transform(expandHome),
+  /** owner/repo on GitHub, used for issues and PRs. */
+  githubRepo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  baseBranch: z.string().default("main"),
+  /** Run once in a fresh worktree before coding (e.g. "npm ci"). Empty to skip. */
+  setupCommand: z.string().default("npm ci"),
+  /** Each must pass before a PR is opened. */
+  checks: z.array(z.string()).default([]),
+  /** Create a GitHub issue from the Notion task when it has none. */
+  createIssues: z.boolean().default(true),
+  /** Open PRs as drafts. */
+  draftPullRequests: z.boolean().default(true),
+});
+export type AppConfig = z.infer<typeof AppSchema>;
+
+const ConfigSchema = z.object({
+  notion: z.object({
+    /** The Tasks data source id (collection://… without the prefix). */
+    dataSourceId: z.string().min(1),
+    /** Env var holding the Notion internal integration secret. */
+    tokenEnv: z.string().default("NOTION_TOKEN"),
+  }),
+  window: z
+    .object({
+      /** Length of one usage window. Claude's subscription windows are 5 hours. */
+      hours: z.number().positive().default(5),
+      /** Stop starting new tasks after this many in one window. */
+      maxTasksPerWindow: z.number().int().positive().default(3),
+      /**
+       * Stop starting new tasks once Claude reports this share of the window used (0–1),
+       * leaving the rest for your own sessions. 1 disables the headroom.
+       */
+      stopAtUtilization: z.number().min(0).max(1).default(0.8),
+    })
+    .default({ hours: 5, maxTasksPerWindow: 3, stopAtUtilization: 0.8 }),
+  claude: z
+    .object({
+      command: z.string().default("claude"),
+      planModel: z.string().optional(),
+      reviewModel: z.string().optional(),
+      /** Per-call safety stop, in Claude Code's estimated USD (list price). Not a bill: a runaway guard. */
+      maxEstimatedUsdPerCall: z.number().positive().optional(),
+      timeoutMinutes: z.number().positive().default(30),
+    })
+    .default({ command: "claude", timeoutMinutes: 30 }),
+  cursor: z
+    .object({
+      command: z.string().default("cursor-agent"),
+      /** Arguments placed before the prompt. Verify with `cursor-agent --help` (nightshift doctor does). */
+      args: z.array(z.string()).default(["-p", "--force", "--trust", "--output-format", "stream-json"]),
+      model: z.string().optional(),
+      timeoutMinutes: z.number().positive().default(45),
+    })
+    .default({ command: "cursor-agent", args: ["-p", "--force", "--trust", "--output-format", "stream-json"], timeoutMinutes: 45 }),
+  /** Rounds of "checks failed / review asked for changes → Cursor fixes it". */
+  maxFixRounds: z.number().int().min(0).max(5).default(2),
+  notify: z
+    .object({
+      macos: z.boolean().default(true),
+      /** Optional ntfy.sh topic for phone push. Pick a long random name: topics are public. */
+      ntfyTopic: z.string().optional(),
+    })
+    .default({ macos: true }),
+  stateDir: z.string().default("~/.nightshift").transform(expandHome),
+  apps: z.array(AppSchema).min(1),
+});
+export type Config = z.infer<typeof ConfigSchema>;
+
+export function defaultConfigPath(): string {
+  return process.env.NIGHTSHIFT_CONFIG ?? resolve(process.cwd(), "nightshift.config.json");
+}
+
+export function parseConfig(raw: unknown): Config {
+  return ConfigSchema.parse(raw);
+}
+
+export function loadConfig(path = defaultConfigPath()): Config {
+  if (!existsSync(path)) {
+    throw new Error(`No config at ${path}. Copy nightshift.config.example.json to nightshift.config.json and fill it in.`);
+  }
+  return parseConfig(JSON.parse(readFileSync(path, "utf8")));
+}
+
+/** Reads KEY=value lines from a .env file into process.env without overriding what is already set. */
+export function loadDotEnv(path: string): void {
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (!m || line.trimStart().startsWith("#")) continue;
+    const key = m[1]!;
+    const value = m[2]!.replace(/^["']|["']$/g, "");
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
