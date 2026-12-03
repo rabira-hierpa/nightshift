@@ -1,6 +1,12 @@
-# nightshift 🌙
+<p align="center">
+  <img src="docs/logo.svg" width="128" height="128" alt="nightshift logo: a developer coding at night beside an AI agent">
+</p>
 
-Self-hosted automated coding on your own Mac, inside the subscriptions you already pay for. You write tasks in Notion. Claude Code plans and reviews them. Cursor writes the code. You merge the pull request.
+<h1 align="center">nightshift</h1>
+
+<p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
+
+It runs on your own Mac. You write tasks in Notion. Claude Code plans and reviews them. Cursor writes the code. You merge the pull request.
 
 nightshift never goes past your plans. When a tool hits a limit or a paywall, nightshift stops, marks the task **Blocked** with the reason, and notifies you. It never buys credits and never merges.
 
