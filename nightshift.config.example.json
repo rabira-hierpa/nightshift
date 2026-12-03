@@ -5,8 +5,7 @@
   },
   "window": {
     "hours": 5,
-    "maxTasksPerWindow": 3,
-    "stopAtUtilization": 0.8
+    "stopAtUtilization": 1
   },
   "claude": {
     "command": "claude",

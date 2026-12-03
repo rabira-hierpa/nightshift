@@ -7,6 +7,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { timingSafeEqual } from "node:crypto";
 import type { AppContext } from "../../context.js";
 import type { TaskSummary } from "../board/board.js";
+import { resetUsageWindow } from "../scheduler/reset.js";
 import { snapshot } from "../status/snapshot.js";
 import { PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
@@ -52,6 +53,21 @@ function authorized(req: IncomingMessage, url: URL, token: string | undefined): 
   const a = Buffer.from(given);
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Guards the one state-changing route against other websites posting to the local dashboard:
+ * the custom header forces a CORS preflight (which this server never approves), and Origin, when sent, must be this host.
+ */
+function sameOrigin(req: IncomingMessage): boolean {
+  if (req.headers["x-nightshift"] !== "1") return false;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
 }
 
 function json(res: ServerResponse, body: unknown, status = 200): void {
@@ -125,6 +141,11 @@ export function startDashboard(ctx: AppContext, opts: DashboardOptions): Promise
         case "/api/board":
           if (url.searchParams.has("refresh")) boardCache = undefined;
           json(res, await boardTasks());
+          return;
+        case "/api/reset":
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          json(res, await resetUsageWindow(store, board, { startRun: url.searchParams.get("run") !== "0" }));
           return;
         case "/api/logs":
           streamLog(req, res);

@@ -35,15 +35,15 @@ const ConfigSchema = z.object({
     .object({
       /** Length of one usage window. Claude's subscription windows are 5 hours. */
       hours: z.number().positive().default(5),
-      /** Stop starting new tasks after this many in one window. */
-      maxTasksPerWindow: z.number().int().positive().default(3),
+      /** Optional cap on tasks started per window. Unset: keep going until Claude's own limit stops it. */
+      maxTasksPerWindow: z.number().int().positive().optional(),
       /**
-       * Stop starting new tasks once Claude reports this share of the window used (0–1),
-       * leaving the rest for your own sessions. 1 disables the headroom.
+       * Stop starting new tasks once Claude reports this share of its 5-hour window used (0–1).
+       * Default 1: run until Claude Code itself hits the limit. Set e.g. 0.8 to keep some for yourself.
        */
-      stopAtUtilization: z.number().min(0).max(1).default(0.8),
+      stopAtUtilization: z.number().min(0).max(1).default(1),
     })
-    .default({ hours: 5, maxTasksPerWindow: 3, stopAtUtilization: 0.8 }),
+    .default({ hours: 5, stopAtUtilization: 1 }),
   claude: z
     .object({
       command: z.string().default("claude"),

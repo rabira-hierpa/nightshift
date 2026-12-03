@@ -60,6 +60,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: 
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
 | `nightshift status` | Window, pauses and board counts in the terminal. |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install.sh` keeps one running. |
+| `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
 | `nightshift resume [claude\|cursor\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
 | `nightshift setup [--notion-page <link>]` | Creates the config and .env, and the Notion board. |
@@ -70,9 +71,10 @@ Use them as `node dist/cli.js <command>` or `npm link` once for a global `nights
 
 | Guard | What it does |
 |---|---|
-| 5-hour window | At most `maxTasksPerWindow` tasks per window. The window lines up with Claude's real one, using the reset time Claude reports. |
-| Headroom | Stops starting new tasks once Claude reports `stopAtUtilization` (default 80%) of the window used, so you keep some for yourself. |
-| Window/weekly limit hit | The tool is paused until its reset. The task goes back to **Ready** by itself afterwards. |
+| Claude's 5-hour limit | nightshift keeps starting Ready tasks until Claude Code itself reports the 5-hour limit. It then pauses Claude until the reset time Claude gives, and the task goes back to **Ready** by itself. There's no fixed task count. |
+| Headroom (optional) | Set `window.stopAtUtilization` (e.g. `0.8`) to stop starting tasks at that share of Claude's window, so you keep some for yourself. The default `1` uses it all. `window.maxTasksPerWindow` adds an optional task cap. |
+| Manual reset | `nightshift reset`, or **Reset window** on the dashboard, starts a fresh window now, clears timed pauses and starts a run. Paywall pauses still need `nightshift resume`. If Claude's limit hasn't really reset, the run just stops at the limit again. |
+| Weekly limit hit | The tool is paused until its reset. The task goes back to **Ready** by itself afterwards. |
 | Paywall / plan used up | The tool is paused until you run `nightshift resume`. You get a notification and a Notion comment. |
 | Paid overage detected | Claude Code reports `isUsingOverage`. nightshift kills the run at once. |
 | Pay-per-token keys | API-key variables are removed from the agents' environment, and `doctor` fails if Claude is signed in with an API key. |

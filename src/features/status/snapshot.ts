@@ -7,7 +7,7 @@ export interface Snapshot {
   now: string;
   lastTick?: string;
   runningPid?: number;
-  window?: { startedAt: string; endsAt: string; tasksStarted: number; maxTasks: number; claudeUtilization?: number; stopAtUtilization: number };
+  window?: { startedAt: string; endsAt: string; tasksStarted: number; maxTasks?: number; claudeUtilization?: number; stopAtUtilization: number };
   pauses: { tool: Tool; until: string | "manual"; reason: string }[];
   month: string;
   tasksThisMonth: number;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, emptyState, refresh, type State } from "./window.js";
+import { decide, emptyState, refresh, resetWindow, type State } from "./window.js";
 
 const policy = { hours: 5, maxTasksPerWindow: 2, stopAtUtilization: 0.8 };
 const t0 = new Date("2026-12-02T08:00:00Z");
@@ -39,6 +39,32 @@ describe("decide", () => {
   it("keeps manual pauses until resumed", () => {
     const s: State = { ...emptyState(t0), paused: { cursor: { until: "manual", reason: "paywall" } } };
     expect(decide(s, at(100), policy).go).toBe(false);
+  });
+});
+
+describe("default policy (no task cap)", () => {
+  const open = { hours: 5, stopAtUtilization: 1 };
+  it("keeps starting tasks until Claude reports its limit", () => {
+    const s: State = { ...emptyState(t0), window: { startedAt: t0.toISOString(), tasksStarted: 12, claudeUtilization: 0.97 } };
+    expect(decide(s, at(1), open).go).toBe(true);
+    const full: State = { ...s, window: { ...s.window!, claudeUtilization: 1 } };
+    expect(decide(full, at(1), open).go).toBe(false);
+  });
+});
+
+describe("resetWindow", () => {
+  it("drops the window and timed pauses, keeps manual ones", () => {
+    const s: State = {
+      ...emptyState(t0),
+      window: { startedAt: t0.toISOString(), tasksStarted: 3, claudeUtilization: 1 },
+      paused: { claude: { until: at(4).toISOString(), reason: "five_hour", taskId: "p1" }, cursor: { until: "manual", reason: "paywall" } },
+    };
+    const r = resetWindow(s);
+    expect(r.state.window).toBeUndefined();
+    expect(r.state.paused.claude).toBeUndefined();
+    expect(r.state.paused.cursor?.until).toBe("manual");
+    expect(r.released).toEqual([{ tool: "claude", taskId: "p1" }]);
+    expect(decide(r.state, at(1), { hours: 5, stopAtUtilization: 1 }).go).toBe(false); // cursor still paused
   });
 });
 

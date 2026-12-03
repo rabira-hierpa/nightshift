@@ -8,7 +8,8 @@ export { emptyState, monthKey, type State } from "../../shared/state.js";
 
 export interface WindowPolicy {
   hours: number;
-  maxTasksPerWindow: number;
+  /** Unset: no cap; only Claude's own limit (and stopAtUtilization) ends the window. */
+  maxTasksPerWindow?: number;
   stopAtUtilization: number;
 }
 
@@ -48,7 +49,7 @@ export function decide(state: State, now: Date, policy: WindowPolicy): Decision 
   }
   if (!s.window) s.window = { startedAt: now.toISOString(), tasksStarted: 0 };
   const end = windowEnd(s.window, policy.hours);
-  if (s.window.tasksStarted >= policy.maxTasksPerWindow) {
+  if (policy.maxTasksPerWindow !== undefined && s.window.tasksStarted >= policy.maxTasksPerWindow) {
     return { go: false, state: s, why: `This window already ran ${s.window.tasksStarted} task(s); next window opens ${end.toLocaleString()}.`, nextCheck: end };
   }
   if (s.window.claudeUtilization !== undefined && s.window.claudeUtilization >= policy.stopAtUtilization) {
@@ -56,4 +57,23 @@ export function decide(state: State, now: Date, policy: WindowPolicy): Decision 
     return { go: false, state: s, why: `Claude's window is ${pct}% used; leaving the rest for you until ${end.toLocaleString()}.`, nextCheck: end };
   }
   return { go: true, state: s, windowEnd: end };
+}
+
+/**
+ * Manual reset: forgets the current window (its start time, task count and last-known Claude usage)
+ * and clears timed pauses. Pauses that wait for `nightshift resume` (paywall, overage) stay.
+ * Returns the new state and the task pages the cleared pauses had parked.
+ */
+export function resetWindow(state: State): { state: State; released: { tool: "claude" | "cursor"; taskId?: string }[] } {
+  const next: State = { ...state, paused: { ...state.paused } };
+  delete next.window;
+  const released: { tool: "claude" | "cursor"; taskId?: string }[] = [];
+  for (const tool of ["claude", "cursor"] as const) {
+    const pause = next.paused[tool];
+    if (pause && pause.until !== "manual") {
+      released.push({ tool, taskId: pause.taskId });
+      delete next.paused[tool];
+    }
+  }
+  return { state: next, released };
 }

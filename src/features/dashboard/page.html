@@ -73,6 +73,10 @@
   .scroll { max-height: 360px; overflow: auto; }
   .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
   .toolbar h2 { margin: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .card-head h2 { margin: 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  #reset-msg { margin-top: 8px; }
   input, select, button { font: inherit; font-size: 12px; color: var(--text-primary); background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; }
   button { cursor: pointer; }
   button:hover { border-color: var(--text-muted); }
@@ -100,8 +104,9 @@
 
   <section class="grid two">
     <div class="card">
-      <h2>Usage window</h2>
+      <div class="card-head"><h2>Usage window</h2><button id="reset" title="Start a fresh window now and kick off a run. Use it when Claude's limit has reset or you know there's room.">Reset window</button></div>
       <div id="window"></div>
+      <div class="small muted" id="reset-msg"></div>
     </div>
     <div class="card">
       <h2>Outcomes per day · last 14 days</h2>
@@ -196,7 +201,7 @@
     if (snap.runningPid && running) { dot = "dot run"; text = "Running " + running.key + " · " + (running.phase || "starting"); }
     else if (snap.runningPid) { dot = "dot run"; text = "Run in progress"; }
     else if (snap.pauses.length) { dot = "dot warn"; text = "Paused: " + snap.pauses.map((p) => p.tool).join(", "); }
-    else if (snap.window && snap.window.tasksStarted >= snap.window.maxTasks) { dot = "dot warn"; text = "Window full · next opens " + fmtTime(snap.window.endsAt); }
+    else if (snap.window && snap.window.maxTasks && snap.window.tasksStarted >= snap.window.maxTasks) { dot = "dot warn"; text = "Window full · next opens " + fmtTime(snap.window.endsAt); }
     st.innerHTML = '<span class="' + dot + '"></span><span>' + esc(text) + "</span>";
     $("tick").textContent = "Last tick " + ago(snap.lastTick);
   }
@@ -226,10 +231,11 @@
     if (!w) html = '<p class="muted">No window open. The next task that starts opens one.</p>';
     else {
       const left = new Date(w.endsAt) - Date.now();
-      html += meter("Tasks this window", w.tasksStarted, w.maxTasks, w.tasksStarted + " / " + w.maxTasks);
+      if (w.maxTasks) html += meter("Tasks this window", w.tasksStarted, w.maxTasks, w.tasksStarted + " / " + w.maxTasks);
+      else html += '<div class="meter"><div class="row"><span>Tasks this window</span><b>' + w.tasksStarted + " · no cap</b></div></div>";
       const u = w.claudeUtilization;
       html += meter("Claude usage", u ?? 0, 1, u == null ? "not reported yet" : Math.round(u * 100) + "%", w.stopAtUtilization);
-      html += '<div class="small muted">Started ' + fmtTime(w.startedAt) + " · ends " + fmtTime(w.endsAt) + (left > 0 ? " (in " + fmtDur(left) + ")" : "") + " · stops at " + Math.round(w.stopAtUtilization * 100) + "% usage</div>";
+      html += '<div class="small muted">Started ' + fmtTime(w.startedAt) + " · ends " + fmtTime(w.endsAt) + (left > 0 ? " (in " + fmtDur(left) + ")" : "") + " · " + (w.stopAtUtilization >= 1 ? "runs until Claude's limit" : "stops at " + Math.round(w.stopAtUtilization * 100) + "% usage") + "</div>";
     }
     for (const p of snap.pauses) html += '<div class="pause">⏸ <b>' + esc(p.tool) + "</b> paused " + (p.until === "manual" ? "until you run <code>nightshift resume</code>" : "until " + fmtTime(p.until)) + "<br><span class=\"muted\">" + esc(p.reason) + "</span></div>";
     $("window").innerHTML = html;
@@ -335,6 +341,19 @@
   $("board-app").onchange = renderBoard;
   $("board-status").onchange = renderBoard;
   $("board-refresh").onclick = () => loadBoard(true);
+
+  $("reset").onclick = async () => {
+    if (!confirm("Reset the usage window and start a run now?\n\nTimed pauses are cleared. Paywall pauses still need `nightshift resume`. If Claude's limit hasn't really reset, the run stops at the limit again; no credits are ever bought.")) return;
+    const btn = $("reset"), msg = $("reset-msg");
+    btn.disabled = true; msg.textContent = "Resetting…";
+    try {
+      const r = await fetch(api("/api/reset"), { method: "POST", headers: { "x-nightshift": "1" } }).then((x) => x.json());
+      if (r.error) throw new Error(r.error);
+      msg.textContent = "Window reset" + (r.released.length ? " · cleared pause: " + r.released.join(", ") : "") + (r.kept.length ? " · still paused: " + r.kept.join(", ") + " (needs nightshift resume)" : "") + (r.runStarted ? " · run started" : " · next scheduled run picks up tasks");
+      loadSummary();
+    } catch (e) { msg.textContent = "Reset failed: " + e.message; }
+    finally { btn.disabled = false; }
+  };
 
   async function loadSummary() {
     try {
