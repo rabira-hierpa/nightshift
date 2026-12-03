@@ -24,6 +24,22 @@ export interface Run {
   prUrl?: string;
   /** Milliseconds spent in each phase. */
   phaseMs: Partial<Record<Phase, number>>;
+  /** Cursor fix rounds after failed checks or a review asking for changes. */
+  fixRounds: number;
+}
+
+export type FailureKind = "Git push / hooks" | "Checks" | "Agent error" | "Timeout" | "Missing program" | "Setup" | "Cut off" | "Other";
+
+/** Buckets a failure message so the dashboard can show what usually goes wrong. */
+export function failureKind(detail: string): FailureKind {
+  if (/Run ended without a result/.test(detail)) return "Cut off";
+  if (/ENOENT|command not found/i.test(detail) && !/git push/i.test(detail)) return "Missing program";
+  if (/git push|pre-push|hook/i.test(detail)) return "Git push / hooks";
+  if (/timed out/i.test(detail)) return "Timeout";
+  if (/check|typecheck|lint|test/i.test(detail)) return "Checks";
+  if (/Claude|Cursor/i.test(detail)) return "Agent error";
+  if (/worktree|setup|npm ci|install/i.test(detail)) return "Setup";
+  return "Other";
 }
 
 export interface DayStats {
@@ -40,8 +56,16 @@ export interface LogStats {
   /** Finished runs that ended with a PR ready for review, 0–1. */
   successRate?: number;
   avgDurationMs?: number;
+  medianDurationMs?: number;
+  p90DurationMs?: number;
+  /** Runs that reached "Ready for review" without any fix round, 0–1 of PR-ready runs. */
+  firstPassRate?: number;
+  avgFixRounds?: number;
+  /** PRs made ready in the last 7 days and the 7 before (throughput and its trend). */
+  throughput: { last7: number; prev7: number };
+  failureReasons: { kind: FailureKind; count: number; example: string }[];
   avgPhaseMs: Partial<Record<Phase, number>>;
-  byApp: Record<string, { started: number; ready: number; failed: number }>;
+  byApp: Record<string, { started: number; ready: number; needsYou: number; failed: number; medianDurationMs?: number }>;
   days: DayStats[];
   ticks: number;
   lastTick?: string;
@@ -102,7 +126,7 @@ export function computeStats(rawLines: string[], now = new Date(), days = 14): L
       const [, key, title, app] = start as unknown as [string, string, string, string];
       // A task that starts again without an outcome line was cut off (the run died): count it as failed.
       if (open.has(key)) finish(key, at, "failed", "Run ended without a result");
-      const run: Run = { key, title, app, startedAt: at.toISOString(), result: "running", phaseMs: {} };
+      const run: Run = { key, title, app, startedAt: at.toISOString(), result: "running", phaseMs: {}, fixRounds: 0 };
       runs.push(run);
       open.set(key, { run, phaseAt: at.getTime() });
       continue;
@@ -118,6 +142,7 @@ export function computeStats(rawLines: string[], now = new Date(), days = 14): L
     else {
       const phase = PHASE_RULES.find(([re]) => re.test(message))?.[1];
       if (phase) enterPhase(key, phase, at);
+      if (phase === "fixing") open.get(key)!.run.fixRounds++;
     }
   }
 
@@ -134,11 +159,30 @@ export function computeStats(rawLines: string[], now = new Date(), days = 14): L
 
   const byApp: LogStats["byApp"] = {};
   for (const r of runs) {
-    const a = (byApp[r.app] ??= { started: 0, ready: 0, failed: 0 });
+    const a = (byApp[r.app] ??= { started: 0, ready: 0, needsYou: 0, failed: 0 });
     a.started++;
     if (r.result === "ready") a.ready++;
+    if (r.result === "needs-you") a.needsYou++;
     if (r.result === "failed") a.failed++;
   }
+  for (const [app, a] of Object.entries(byApp)) {
+    a.medianDurationMs = quantile(finished.filter((r) => r.app === app && r.result !== "paused").map((r) => r.durationMs!), 0.5);
+  }
+
+  const shipped = runs.filter((r) => r.result === "ready");
+  const dayMs = 86_400_000;
+  const inRange = (r: Run, from: number, to: number): boolean => {
+    const t = new Date(r.endedAt!).getTime();
+    return t > now.getTime() - from * dayMs && t <= now.getTime() - to * dayMs;
+  };
+  const reasons = new Map<FailureKind, { kind: FailureKind; count: number; example: string }>();
+  for (const r of runs.filter((x) => x.result === "failed")) {
+    const kind = failureKind(r.detail ?? "");
+    const e = reasons.get(kind) ?? { kind, count: 0, example: r.detail ?? "" };
+    e.count++;
+    reasons.set(kind, e);
+  }
+  const worked = finished.filter((r) => r.result !== "paused");
 
   const dayList: DayStats[] = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -161,10 +205,23 @@ export function computeStats(rawLines: string[], now = new Date(), days = 14): L
     totals,
     successRate: finished.length ? totals.ready / finished.length : undefined,
     avgDurationMs: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : undefined,
+    medianDurationMs: quantile(durations, 0.5),
+    p90DurationMs: quantile(durations, 0.9),
+    firstPassRate: shipped.length ? shipped.filter((r) => r.fixRounds === 0).length / shipped.length : undefined,
+    avgFixRounds: worked.length ? worked.reduce((a, r) => a + r.fixRounds, 0) / worked.length : undefined,
+    throughput: { last7: shipped.filter((r) => inRange(r, 7, 0)).length, prev7: shipped.filter((r) => inRange(r, 14, 7)).length },
+    failureReasons: [...reasons.values()].sort((a, b) => b.count - a.count),
     avgPhaseMs,
     byApp,
     days: dayList,
     ticks,
     lastTick,
   };
+}
+
+/** Nearest-rank quantile; undefined for no values. */
+export function quantile(values: number[], q: number): number | undefined {
+  const xs = values.filter((v) => Number.isFinite(v) && v > 0).sort((a, b) => a - b);
+  if (!xs.length) return undefined;
+  return xs[Math.min(xs.length - 1, Math.max(0, Math.ceil(q * xs.length) - 1))];
 }

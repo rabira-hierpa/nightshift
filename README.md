@@ -51,7 +51,24 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: 
 
 - Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
 - Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
-- **Dashboard:** http://127.0.0.1:4777 shows the live log, the usage window, outcomes per day, time per step, recent runs and the board.
+- **Dashboard:** http://127.0.0.1:4777 has three tabs:
+  - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
+  - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
+  - **Settings:** models, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
+- **App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
+
+## Models
+
+Claude Code plans and reviews, and Cursor writes the code. Unset means the tool's own default.
+
+```sh
+nightshift models                                   # what's in use
+nightshift models --list                            # choices (Cursor's come from `cursor-agent models`)
+nightshift models --plan opus --review sonnet --code auto
+nightshift models --code default                    # back to the tool's default
+```
+
+The same fields are on the dashboard's Settings tab. Bigger models use more of your plan per task. nightshift still stops at the limit and never buys credits.
 
 ## Commands
 
@@ -60,6 +77,8 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: 
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
 | `nightshift status` | Window, pauses and board counts in the terminal. |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install.sh` keeps one running. |
+| `nightshift models [--plan] [--review] [--code] [--list]` | Shows or sets the planning, review and coding models. |
+| `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
 | `nightshift resume [claude\|cursor\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
@@ -113,7 +132,9 @@ src/
     board/               Notion Tasks board
     git/                 worktrees, branches, issues, PRs
     status/              `status` and the shared snapshot
-    dashboard/           `dashboard`: HTTP server, log stats, the page
+    dashboard/           `dashboard`: HTTP server, log stats, the page (overview, board, settings)
+    icons/               `icons`: logo detection, Notion page icons
+    models/              `models`: model choices for each step
     doctor/              `doctor`
     setup/               `setup`, Notion board creation
 ```

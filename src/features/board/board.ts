@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { basename, extname } from "node:path";
 import { Client, isFullPage, isFullBlock, type BlockObjectRequest, type PageObjectResponse } from "@notionhq/client";
 
 export type TaskStatus = "Backlog" | "Ready" | "Planning" | "Coding" | "Verifying" | "Blocked" | "In review" | "Done";
@@ -27,6 +29,7 @@ export interface TaskUpdate {
 }
 
 export interface TaskSummary {
+  pageId: string;
   key: string;
   title: string;
   app: string;
@@ -35,8 +38,13 @@ export interface TaskSummary {
   pr?: string;
   blockedReason?: string;
   lastRun?: string;
+  size?: string;
+  createdAt: string;
+  updatedAt: string;
   url: string;
 }
+
+export type PageIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file_upload"; id: string };
 
 const RICH_TEXT_LIMIT = 1900;
 
@@ -116,6 +124,10 @@ export class TaskBoard {
         const status = p.Status?.type === "status" ? (p.Status.status?.name ?? "None") : "None";
         const lastRun = p["Last run"]?.type === "date" ? (p["Last run"].date?.start ?? undefined) : undefined;
         tasks.push({
+          pageId: r.id,
+          size: plain(p, "Size") || undefined,
+          createdAt: r.created_time,
+          updatedAt: r.last_edited_time,
           key: plain(p, "ID") || r.id.slice(0, 8),
           title: plain(p, "Task"),
           app: plain(p, "App"),
@@ -223,6 +235,39 @@ export class TaskBoard {
     for (let i = 0; i < children.length; i += 100) {
       await this.client.blocks.children.append({ block_id: pageId, children: children.slice(i, i + 100) });
     }
+  }
+
+  async setIcon(pageId: string, icon: PageIcon): Promise<void> {
+    const body =
+      icon.type === "emoji"
+        ? { type: "emoji" as const, emoji: icon.emoji }
+        : icon.type === "external"
+          ? { type: "external" as const, external: { url: icon.url } }
+          : { type: "file_upload" as const, file_upload: { id: icon.id } };
+    await this.client.pages.update({ page_id: pageId, icon: body as Parameters<Client["pages"]["update"]>[0]["icon"] });
+  }
+
+  /** Uploads a local file to Notion and returns its file upload id. */
+  async uploadFile(path: string): Promise<string> {
+    const filename = basename(path);
+    const ext = extname(path).slice(1).toLowerCase();
+    const contentType = ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" } as Record<string, string>)[ext] ?? "application/octet-stream";
+    const created = await this.client.fileUploads.create({ mode: "single_part", filename, content_type: contentType });
+    await this.client.fileUploads.send({ file_upload_id: created.id, file: { filename, data: new Blob([readFileSync(path)], { type: contentType }) } });
+    return created.id;
+  }
+
+  /** Makes sure the board's App field offers every configured app (adding an app in settings). */
+  async ensureAppOptions(names: string[]): Promise<string[]> {
+    const ds = await this.client.dataSources.retrieve({ data_source_id: this.dataSourceId });
+    const app = "properties" in ds ? ds.properties.App : undefined;
+    if (!app || app.type !== "select") return [];
+    const have = new Set(app.select.options.map((o) => o.name));
+    const missing = names.filter((n) => !have.has(n));
+    if (!missing.length) return [];
+    const options = [...app.select.options.map((o) => ({ id: o.id })), ...missing.map((name) => ({ name }))];
+    await this.client.dataSources.update({ data_source_id: this.dataSourceId, properties: { App: { select: { options } } } as Parameters<Client["dataSources"]["update"]>[0]["properties"] });
+    return missing;
   }
 
   async comment(pageId: string, text: string): Promise<void> {

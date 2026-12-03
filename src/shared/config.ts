@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { z } from "zod";
@@ -21,6 +21,11 @@ const AppSchema = z.object({
   createIssues: z.boolean().default(true),
   /** Open PRs as drafts. */
   draftPullRequests: z.boolean().default(true),
+  /**
+   * Icon for this app's task pages in Notion: an emoji, an https:// image URL, or an image file
+   * (relative to repoPath, or absolute). Unset: nightshift looks for a logo in the repo.
+   */
+  icon: z.string().optional(),
 });
 export type AppConfig = z.infer<typeof AppSchema>;
 
@@ -79,6 +84,18 @@ export type Config = z.infer<typeof ConfigSchema>;
 
 export function defaultConfigPath(): string {
   return process.env.NIGHTSHIFT_CONFIG ?? resolve(process.cwd(), "nightshift.config.json");
+}
+
+/** The config file as written (before defaults and ~ expansion): what `models` and the settings page edit. */
+export function readRawConfig(path = defaultConfigPath()): Record<string, unknown> {
+  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+}
+
+/** Validates, then writes the config file. Throws (and writes nothing) when it doesn't validate. */
+export function writeRawConfig(raw: unknown, path = defaultConfigPath()): Config {
+  const cfg = parseConfig(raw);
+  writeFileSync(path, `${JSON.stringify(raw, null, 2)}\n`);
+  return cfg;
 }
 
 export function parseConfig(raw: unknown): Config {

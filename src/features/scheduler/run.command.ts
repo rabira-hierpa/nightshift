@@ -6,6 +6,7 @@ import { notify } from "../../shared/notify.js";
 import type { State, StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil } from "../agents/limits.js";
 import type { TaskBoard } from "../board/board.js";
+import { syncTaskIcons } from "../icons/icons.js";
 import { runTask } from "../pipeline/pipeline.js";
 import { decide, refresh, windowEnd } from "./window.js";
 
@@ -39,6 +40,11 @@ async function tick(dryRun: boolean): Promise<void> {
     const refreshed = refresh(before, new Date(), cfg.window);
     await releaseExpiredPauses(before, refreshed, board, log);
     store.write({ ...refreshed, lastTick: new Date().toISOString() });
+    // Best effort: a Notion or upload hiccup must never stop tasks from running.
+    await syncTaskIcons(cfg, board).then(
+      (r) => r.updated.length && log(`Set app icons on ${r.updated.join(", ")}`),
+      (e: unknown) => log(`Couldn't set app icons: ${e instanceof Error ? e.message : String(e)}`),
+    );
 
     for (;;) {
       const d = decide(store.read(), new Date(), cfg.window);

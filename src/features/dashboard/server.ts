@@ -2,10 +2,16 @@
  * The dashboard's HTTP server: the page, JSON stats, and the log as a live stream (server-sent events).
  * Node built-ins only. Listens on 127.0.0.1 unless told otherwise; off-machine it requires a token.
  */
-import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
-import type { AppContext } from "../../context.js";
+import { closeSync, createReadStream, existsSync, openSync, readSync, statSync } from "node:fs";
+import { extname } from "node:path";
+import { ZodError } from "zod";
+import { createContext, type AppContext } from "../../context.js";
+import { readRawConfig, writeRawConfig } from "../../shared/config.js";
+import { syncTaskIcons } from "../icons/icons.js";
+import { appIcon } from "../icons/logo.js";
+import { CLAUDE_MODELS, currentModels, cursorModels, saveModels } from "../models/models.js";
 import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { snapshot } from "../status/snapshot.js";
@@ -75,11 +81,54 @@ function json(res: ServerResponse, body: unknown, status = 200): void {
   res.end(JSON.stringify(body));
 }
 
-export function startDashboard(ctx: AppContext, opts: DashboardOptions): Promise<Server> {
+const MAX_BODY = 1024 * 1024;
+
+function readJson(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error("Request body too large"));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"));
+      } catch {
+        reject(new Error("Body is not valid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+/** Zod's issues as "path: message" lines the settings page can show. */
+function configErrors(e: unknown): string[] {
+  if (e instanceof ZodError) return e.issues.map((i) => `${i.path.join(".") || "config"}: ${i.message}`);
+  return [e instanceof Error ? e.message : String(e)];
+}
+
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
+
+export function startDashboard(initial: AppContext, opts: DashboardOptions): Promise<Server> {
   if (!isLoopback(opts.host) && !opts.token) {
     throw new Error(`Refusing to serve on ${opts.host} without a token: set NIGHTSHIFT_DASHBOARD_TOKEN, or keep the default host 127.0.0.1.`);
   }
-  const { cfg, store, board } = ctx;
+  // Settings changes reload the context, so these are reassigned.
+  let { cfg, store, board } = initial;
+  let configPath = initial.configPath;
+  const reload = (): void => {
+    ({ cfg, store, board, configPath } = createContext());
+    boardCache = undefined;
+  };
+  const appInfo = (): unknown[] =>
+    cfg.apps.map((a) => {
+      const icon = appIcon(a);
+      return { name: a.name, githubRepo: a.githubRepo, baseBranch: a.baseBranch, icon: icon ? (icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "image" }) : undefined };
+    });
   let boardCache: { at: number; tasks?: TaskSummary[]; error?: string } | undefined;
 
   async function boardTasks(): Promise<{ tasks?: TaskSummary[]; error?: string; fetchedAt?: string }> {
@@ -135,9 +184,52 @@ export function startDashboard(ctx: AppContext, opts: DashboardOptions): Promise
           json(res, {
             snapshot: snapshot(cfg, store),
             stats: computeStats(readTail(store.logFile, STATS_BYTES)),
-            apps: cfg.apps.map((a) => ({ name: a.name, githubRepo: a.githubRepo, baseBranch: a.baseBranch })),
+            apps: appInfo(),
+            models: currentModels(cfg),
           });
           return;
+        case "/api/app-logo": {
+          const app = cfg.apps.find((a) => a.name === url.searchParams.get("app"));
+          const icon = app && appIcon(app);
+          if (icon?.type === "external") {
+            res.writeHead(302, { location: icon.url });
+            res.end();
+          } else if (icon?.type === "file" && IMAGE_TYPES[extname(icon.path).toLowerCase()]) {
+            res.writeHead(200, { "content-type": IMAGE_TYPES[extname(icon.path).toLowerCase()]!, "cache-control": "max-age=300", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" });
+            createReadStream(icon.path).pipe(res);
+          } else json(res, { error: "no logo" }, 404);
+          return;
+        }
+        case "/api/config":
+          if (req.method === "GET") return json(res, { path: configPath, raw: readRawConfig(configPath) });
+          if (req.method !== "PUT") return json(res, { error: "GET or PUT" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          try {
+            writeRawConfig(await readJson(req), configPath);
+          } catch (e) {
+            return json(res, { error: "The config didn't validate; nothing was saved.", issues: configErrors(e) }, 400);
+          }
+          reload();
+          return json(res, { ok: true, addedAppOptions: await board.ensureAppOptions(cfg.apps.map((a) => a.name)).catch(() => []) });
+        case "/api/models":
+          if (req.method === "GET") {
+            const cursor = await cursorModels(cfg).catch(() => []);
+            return json(res, { current: currentModels(cfg), claude: CLAUDE_MODELS, cursor });
+          }
+          if (req.method !== "POST") return json(res, { error: "GET or POST" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          try {
+            const body = (await readJson(req)) as { plan?: string; review?: string; code?: string };
+            saveModels({ plan: body?.plan, review: body?.review, code: body?.code }, configPath);
+          } catch (e) {
+            return json(res, { error: "Couldn't save the models.", issues: configErrors(e) }, 400);
+          }
+          reload();
+          return json(res, { ok: true, current: currentModels(cfg) });
+        case "/api/icons/sync":
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          return json(res, await syncTaskIcons(cfg, board, { force: url.searchParams.has("force") }));
         case "/api/board":
           if (url.searchParams.has("refresh")) boardCache = undefined;
           json(res, await boardTasks());
