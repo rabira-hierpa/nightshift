@@ -151,3 +151,7 @@ src/
 - Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `./scripts/install.sh` again from your terminal.
 - Logs: `~/.nightshift/nightshift.log` (also in the dashboard) and `~/.nightshift/launchd.*.log`.
 - `npm test` runs the unit tests plus an end-to-end test that uses fake `claude`, `cursor-agent` and `gh` binaries against a real git repo.
+
+## License
+
+[MIT](LICENSE)
