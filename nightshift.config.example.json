@@ -1,6 +1,6 @@
 {
   "notion": {
-    "dataSourceId": "42a73442-781d-8124-82fe-000b0e199bf9",
+    "dataSourceId": "run `nightshift setup --notion-page <link>` to create the board and fill this in",
     "tokenEnv": "NOTION_TOKEN"
   },
   "window": {
@@ -16,13 +16,7 @@
   },
   "cursor": {
     "command": "cursor-agent",
-    "args": [
-      "-p",
-      "--force",
-      "--trust",
-      "--output-format",
-      "stream-json"
-    ],
+    "args": ["-p", "--force", "--trust", "--output-format", "stream-json"],
     "timeoutMinutes": 45
   },
   "maxFixRounds": 2,
@@ -32,44 +26,22 @@
   "stateDir": "~/.nightshift",
   "apps": [
     {
-      "name": "Nota",
-      "repoPath": "~/rz-codes/projects/nota",
-      "githubRepo": "rabira-hierpa/Nota",
-      "baseBranch": "dev",
+      "name": "MyWebApp",
+      "repoPath": "~/code/my-web-app",
+      "githubRepo": "your-github-user/my-web-app",
+      "baseBranch": "main",
       "setupCommand": "npm ci",
-      "checks": [
-        "npm run typecheck",
-        "npm run lint",
-        "npm test"
-      ],
+      "checks": ["npm run typecheck", "npm run lint", "npm test"],
       "createIssues": true,
       "draftPullRequests": true
     },
     {
-      "name": "Dandii",
-      "repoPath": "~/rz-codes/projects/menged",
-      "githubRepo": "rabira-hierpa/dandii",
+      "name": "MyMonorepo",
+      "repoPath": "~/code/my-monorepo",
+      "githubRepo": "your-github-user/my-monorepo",
       "baseBranch": "dev",
       "setupCommand": "cd web && npm ci && npx prisma generate",
-      "checks": [
-        "cd web && npx tsc --noEmit",
-        "cd web && npx eslint",
-        "cd web && npm test"
-      ],
-      "createIssues": true,
-      "draftPullRequests": true
-    },
-    {
-      "name": "TiedTheKnot",
-      "repoPath": "~/rz-codes/projects/tiedtheknot-project/tiedtheknot",
-      "githubRepo": "rabira-hierpa/tiedtheknot",
-      "baseBranch": "dev",
-      "setupCommand": "npm ci && npx prisma generate",
-      "checks": [
-        "npx tsc --noEmit",
-        "npm run lint",
-        "npm run test:run"
-      ],
+      "checks": ["cd web && npx tsc --noEmit", "cd web && npx eslint", "cd web && npm test"],
       "createIssues": true,
       "draftPullRequests": true
     }

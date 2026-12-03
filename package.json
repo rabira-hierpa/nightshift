@@ -1,14 +1,16 @@
 {
   "name": "nightshift",
   "version": "0.1.0",
-  "description": "Notion-driven coding pipeline: Claude Code plans and reviews, Cursor writes the code, inside your usage windows and never past your plan.",
+  "description": "Self-hosted, Notion-driven coding pipeline: Claude Code plans and reviews, Cursor writes the code, inside your subscription usage windows.",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "rm -rf dist && tsc -p tsconfig.json && cp src/features/dashboard/page.html dist/features/dashboard/",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "tick": "node dist/cli.js run",
     "doctor": "node dist/cli.js doctor",
-    "status": "node dist/cli.js status"
+    "status": "node dist/cli.js status",
+    "dashboard": "node dist/cli.js dashboard",
+    "setup": "node dist/cli.js setup"
   },
   "license": "MIT",
   "dependencies": {

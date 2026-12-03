@@ -1,4 +1,4 @@
-import type { Task } from "./notion.js";
+import type { Task } from "../board/board.js";
 
 export interface Plan {
   summary: string;

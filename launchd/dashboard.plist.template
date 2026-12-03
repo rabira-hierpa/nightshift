@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>__LABEL__.dashboard</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__NODE__</string>
+    <string>__DIR__/dist/cli.js</string>
+    <string>dashboard</string>
+    <string>--port</string>
+    <string>__PORT__</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__DIR__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>HOME</key>
+    <string>__HOME__</string>
+    <key>NIGHTSHIFT_CONFIG</key>
+    <string>__DIR__/nightshift.config.json</string>
+    <key>NIGHTSHIFT_LABEL</key>
+    <string>__LABEL__</string>
+  </dict>
+  <!-- Always on, restarted if it stops. Serves http://127.0.0.1:__PORT__ only. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <!-- Standard, not Background: Background throttles CPU and disk, slowing every agent and check. -->
+  <key>ProcessType</key>
+  <string>Standard</string>
+  <key>StandardOutPath</key>
+  <string>__LOGDIR__/dashboard.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOGDIR__/dashboard.err.log</string>
+</dict>
+</plist>

@@ -7,9 +7,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { parseConfig } from "./config.js";
-import { LimitReachedError } from "./limits.js";
-import type { Task, TaskBoard, TaskUpdate } from "./notion.js";
+import { parseConfig } from "../../shared/config.js";
+import { LimitReachedError } from "../agents/limits.js";
+import type { Task, TaskBoard, TaskUpdate } from "../board/board.js";
 import { runTask } from "./pipeline.js";
 
 const root = mkdtempSync(join(tmpdir(), "nightshift-test-"));

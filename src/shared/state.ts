@@ -1,6 +1,37 @@
+/**
+ * nightshift's persistent state: the usage window, pauses and counters (state.json),
+ * the single-run lock, and the run log. Shared by the scheduler, status and dashboard.
+ */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
-import { emptyState, type State } from "./window.js";
+
+/** The coding agents nightshift drives. */
+export type Tool = "claude" | "cursor";
+
+export interface WindowState {
+  startedAt: string;
+  tasksStarted: number;
+  /** Latest share of Claude's window used, 0–1, from Claude's own rate-limit events. */
+  claudeUtilization?: number;
+}
+
+export interface Pause {
+  until: string | "manual";
+  reason: string;
+  taskId?: string;
+}
+
+export interface State {
+  window?: WindowState;
+  paused: Partial<Record<Tool, Pause>>;
+  month: string;
+  tasksThisMonth: number;
+  lastTick?: string;
+}
+
+export const emptyState = (now: Date): State => ({ paused: {}, month: monthKey(now), tasksThisMonth: 0 });
+
+export const monthKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 export class StateStore {
   private readonly file: string;
@@ -43,6 +74,13 @@ export class StateStore {
     }
     writeFileSync(this.lock, String(process.pid));
     return true;
+  }
+
+  /** pid of the run in progress, if any. */
+  runningPid(): number | undefined {
+    if (!existsSync(this.lock)) return undefined;
+    const pid = Number(readFileSync(this.lock, "utf8"));
+    return pid && isAlive(pid) ? pid : undefined;
   }
 
   release(): void {

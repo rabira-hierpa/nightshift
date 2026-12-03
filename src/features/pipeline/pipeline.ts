@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { callClaude } from "./claude.js";
-import type { AppConfig, Config } from "./config.js";
-import { callCursor } from "./cursor.js";
-import * as git from "./git.js";
-import type { ClaudeRateLimitInfo } from "./limits.js";
-import type { Task, TaskBoard } from "./notion.js";
-import { runShell, tail } from "./proc.js";
+import { callClaude } from "../agents/claude.js";
+import type { AppConfig, Config } from "../../shared/config.js";
+import { callCursor } from "../agents/cursor.js";
+import * as git from "../git/git.js";
+import type { ClaudeRateLimitInfo } from "../agents/limits.js";
+import type { Task, TaskBoard } from "../board/board.js";
+import { runShell, tail } from "../../shared/proc.js";
 import * as P from "./prompts.js";
 
 export interface PipelineContext {
@@ -101,6 +101,7 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
   let review: P.Review | undefined;
   for (let round = 0; ; round++) {
     await board.update(task.pageId, { status: "Verifying" });
+    log(`${task.key}: running checks (round ${round})`);
     checks = await runChecks(app, ws.dir);
     log(`${task.key}: checks round ${round}: ${checks.ok ? "pass" : "fail"}`);
     let problems = checks.ok ? "" : `These checks fail:\n\n${checks.failures}`;

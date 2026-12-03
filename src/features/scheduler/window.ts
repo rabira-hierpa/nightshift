@@ -2,32 +2,9 @@
  * The usage window and the pause bookkeeping, kept in one JSON state file.
  * Pure decision logic lives in `decide`, which is unit-tested.
  */
-import type { Tool } from "./limits.js";
+import { monthKey, type State, type WindowState } from "../../shared/state.js";
 
-export interface WindowState {
-  startedAt: string;
-  tasksStarted: number;
-  /** Latest share of Claude's window used, 0–1, from Claude's own rate-limit events. */
-  claudeUtilization?: number;
-}
-
-export interface Pause {
-  until: string | "manual";
-  reason: string;
-  taskId?: string;
-}
-
-export interface State {
-  window?: WindowState;
-  paused: Partial<Record<Tool, Pause>>;
-  month: string;
-  tasksThisMonth: number;
-  lastTick?: string;
-}
-
-export const emptyState = (now: Date): State => ({ paused: {}, month: monthKey(now), tasksThisMonth: 0 });
-
-export const monthKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+export { emptyState, monthKey, type State } from "../../shared/state.js";
 
 export interface WindowPolicy {
   hours: number;

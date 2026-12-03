@@ -3,7 +3,9 @@
  * Pure functions: no I/O, so they are unit-tested against sample output.
  */
 
-export type Tool = "claude" | "cursor";
+import type { Tool } from "../../shared/state.js";
+
+export type { Tool };
 
 export type LimitKind =
   /** The rolling usage window is used up; it comes back by itself. */

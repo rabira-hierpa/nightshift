@@ -3,29 +3,35 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.rzcodes.nightshift</string>
+  <string>__LABEL__</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/zsh</string>
-    <string>-lc</string>
-    <string>node "__DIR__/dist/cli.js" run</string>
+    <string>__NODE__</string>
+    <string>__DIR__/dist/cli.js</string>
+    <string>run</string>
   </array>
   <key>WorkingDirectory</key>
   <string>__DIR__</string>
   <key>EnvironmentVariables</key>
   <dict>
+    <!-- Your terminal's PATH at install time: the agents, git hooks and repo checks see the same tools. -->
     <key>PATH</key>
     <string>__PATH__</string>
+    <key>HOME</key>
+    <string>__HOME__</string>
     <key>NIGHTSHIFT_CONFIG</key>
     <string>__DIR__/nightshift.config.json</string>
+    <key>NIGHTSHIFT_LABEL</key>
+    <string>__LABEL__</string>
   </dict>
-  <!-- Check the board every 15 minutes, and once at login. -->
+  <!-- Check the board every __INTERVAL__ seconds, and once at login. -->
   <key>StartInterval</key>
   <integer>__INTERVAL__</integer>
   <key>RunAtLoad</key>
   <true/>
+  <!-- Standard, not Background: Background throttles CPU and disk, slowing every agent and check. -->
   <key>ProcessType</key>
-  <string>Background</string>
+  <string>Standard</string>
   <key>StandardOutPath</key>
   <string>__LOGDIR__/launchd.out.log</string>
   <key>StandardErrorPath</key>

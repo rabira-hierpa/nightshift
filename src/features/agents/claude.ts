@@ -1,6 +1,6 @@
-import type { Config } from "./config.js";
+import type { Config } from "../../shared/config.js";
 import { classifyClaudeRateLimit, classifyErrorText, LimitReachedError, normalizeUtilization, type ClaudeRateLimitInfo, type LimitHit } from "./limits.js";
-import { agentEnv, run, tail } from "./proc.js";
+import { agentEnv, run, tail } from "../../shared/proc.js";
 
 export interface ClaudeCall {
   cwd: string;

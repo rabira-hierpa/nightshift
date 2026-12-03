@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AppConfig } from "./config.js";
-import type { Task } from "./notion.js";
-import { run, tail } from "./proc.js";
+import type { AppConfig } from "../../shared/config.js";
+import type { Task } from "../board/board.js";
+import { run, tail } from "../../shared/proc.js";
 
 async function git(cwd: string, args: string[]): Promise<string> {
   const res = await run("git", args, { cwd });

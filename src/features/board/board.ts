@@ -26,6 +26,18 @@ export interface TaskUpdate {
   touchLastRun?: boolean;
 }
 
+export interface TaskSummary {
+  key: string;
+  title: string;
+  app: string;
+  status: string;
+  priority?: string;
+  pr?: string;
+  blockedReason?: string;
+  lastRun?: string;
+  url: string;
+}
+
 const RICH_TEXT_LIMIT = 1900;
 
 type Props = PageObjectResponse["properties"];
@@ -87,19 +99,42 @@ export class TaskBoard {
     return page ? this.toTask(page) : undefined;
   }
 
-  async countByStatus(): Promise<Record<string, number>> {
-    const counts: Record<string, number> = {};
+  /** Every task on the board, newest first: the dashboard's task table. */
+  async listTasks(): Promise<TaskSummary[]> {
+    const tasks: TaskSummary[] = [];
     let cursor: string | undefined;
     do {
-      const res = await this.client.dataSources.query({ data_source_id: this.dataSourceId, start_cursor: cursor, page_size: 100 });
+      const res = await this.client.dataSources.query({
+        data_source_id: this.dataSourceId,
+        start_cursor: cursor,
+        page_size: 100,
+        sorts: [{ timestamp: "last_edited_time", direction: "descending" }],
+      });
       for (const r of res.results) {
         if (r.object !== "page" || !isFullPage(r)) continue;
-        const status = r.properties.Status;
-        const name = status?.type === "status" ? (status.status?.name ?? "None") : "None";
-        counts[name] = (counts[name] ?? 0) + 1;
+        const p = r.properties;
+        const status = p.Status?.type === "status" ? (p.Status.status?.name ?? "None") : "None";
+        const lastRun = p["Last run"]?.type === "date" ? (p["Last run"].date?.start ?? undefined) : undefined;
+        tasks.push({
+          key: plain(p, "ID") || r.id.slice(0, 8),
+          title: plain(p, "Task"),
+          app: plain(p, "App"),
+          status,
+          priority: plain(p, "Priority") || undefined,
+          pr: plain(p, "PR") || undefined,
+          blockedReason: plain(p, "Blocked reason") || undefined,
+          lastRun,
+          url: r.url,
+        });
       }
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
     } while (cursor);
+    return tasks;
+  }
+
+  async countByStatus(): Promise<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const t of await this.listTasks()) counts[t.status] = (counts[t.status] ?? 0) + 1;
     return counts;
   }
 
