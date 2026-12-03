@@ -15,7 +15,7 @@ import { CLAUDE_MODELS, currentModels, cursorModels, saveModels } from "../model
 import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { snapshot } from "../status/snapshot.js";
-import { PAGE } from "./page.js";
+import { LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
 
 export interface DashboardOptions {
@@ -169,6 +169,12 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    // The logo is public (it's in the repo), so the browser can fetch the favicon without the token.
+    if (url.pathname === "/favicon.svg") {
+      res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
+      res.end(LOGO_SVG);
+      return;
+    }
     if (!authorized(req, url, opts.token)) {
       res.writeHead(401, { "content-type": "text/plain" });
       res.end("Unauthorized: add ?token=… to the URL.");
