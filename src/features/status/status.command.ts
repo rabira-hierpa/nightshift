@@ -1,6 +1,8 @@
-/** `nightshift status`: the window, pauses and the Notion board at a glance. */
+/** `nightshift status`: the window, the agents, pauses and the Notion board at a glance. */
 import { createContext } from "../../context.js";
+import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
+import { detectAgents, modelFor, resolveRoles } from "../agents/registry.js";
 import { snapshot } from "./snapshot.js";
 
 async function status(): Promise<void> {
@@ -11,13 +13,24 @@ async function status(): Promise<void> {
     const util = s.window.claudeUtilization === undefined ? "unknown" : `${Math.round(s.window.claudeUtilization * 100)}%`;
     console.log(`Window: started ${new Date(s.window.startedAt).toLocaleString()}, ends ${new Date(s.window.endsAt).toLocaleString()}, ${s.window.tasksStarted}${s.window.maxTasks ? `/${s.window.maxTasks}` : ""} task(s) started, Claude usage ${util}`);
   } else console.log("Window: none open (the next task opens one)");
-  console.log(`Runs until Claude reports ${Math.round((s.window?.stopAtUtilization ?? cfg.window.stopAtUtilization) * 100)}% of its window used. Reset by hand: nightshift reset`);
-  for (const tool of ["claude", "cursor"] as const) {
-    const p = s.pauses.find((x) => x.tool === tool);
-    console.log(`${tool}: ${p ? `paused ${p.until === "manual" ? "until resume" : `until ${new Date(p.until).toLocaleString()}`}: ${p.reason}` : "ok"}`);
+
+  const agents = await detectAgents(cfg);
+  console.log("\nAgents:");
+  for (const a of agents) {
+    const p = s.pauses.find((x) => x.tool === a.id);
+    const state = !a.enabled ? "off" : !a.available ? "unavailable" : p ? `paused ${p.until === "manual" ? "until `nightshift resume`" : `until ${new Date(p.until).toLocaleString()}`}` : "ready";
+    console.log(`  ${a.label.padEnd(12)} ${state.padEnd(12)} ${p ? p.reason : a.detail}`);
   }
-  console.log(`Tasks this month: ${s.tasksThisMonth}`);
+  const usable = new Set(agents.filter((a) => a.available && !s.pauses.some((p) => p.tool === a.id)).map((a) => a.id));
+  const { assignment, missing } = resolveRoles(cfg.roles, (id) => usable.has(id));
+  console.log("\nJobs:");
+  for (const role of ROLES) {
+    const id = assignment[role];
+    console.log(`  ${role.padEnd(7)} ${id ? `${AGENT_LABELS[id]}${modelFor(cfg, id, role) ? ` (${modelFor(cfg, id, role)})` : ""}` : "nobody available"}   order: ${cfg.roles[role].join(" → ")}`);
+  }
+  if (missing.length) console.log(`  Tasks won't start until something can ${missing.join(", ")}.`);
+  console.log(`\nTasks this month: ${s.tasksThisMonth}`);
   console.log("Board:", JSON.stringify(await board.countByStatus()));
 }
 
-export const statusCommand: Command = { name: "status", summary: "Window, pauses and the Notion board at a glance", run: () => status() };
+export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the Notion board at a glance", run: () => status() };

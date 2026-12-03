@@ -8,13 +8,20 @@ import { LimitReachedError, pauseUntil } from "../agents/limits.js";
 import type { TaskBoard } from "../board/board.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { runTask } from "../pipeline/pipeline.js";
-import { decide, refresh, windowEnd } from "./window.js";
+import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../shared/agents.js";
+import { detectAgents } from "../agents/registry.js";
+import { decide, refresh, windowEnd, type AgentSetup } from "./window.js";
+
+/** "plan Claude Code · code Cursor · review Claude Code" */
+export function describeAgents(agents: Record<Role, AgentId>): string {
+  return ROLES.map((r) => `${r} ${AGENT_LABELS[agents[r]]}`).join(" · ");
+}
 
 type Log = (m: string) => void;
 
 /** Puts tasks that a now-expired pause had parked back in the Ready column. */
 async function releaseExpiredPauses(before: State, after: State, board: TaskBoard, log: Log): Promise<void> {
-  for (const tool of ["claude", "cursor"] as const) {
+  for (const tool of AGENT_IDS) {
     const was = before.paused[tool];
     if (was?.taskId && !after.paused[tool]) {
       await board.update(was.taskId, { status: "Ready", blockedReason: null });
@@ -25,7 +32,7 @@ async function releaseExpiredPauses(before: State, after: State, board: TaskBoar
 
 /** Errors that fail every task the same way (a program missing from PATH): stop instead of burning the window. */
 export function isEnvironmentError(message: string): boolean {
-  return /\bENOENT\b|command not found/i.test(message);
+  return /\bENOENT\b|command not found|ECONNREFUSED/i.test(message);
 }
 
 async function tick(dryRun: boolean): Promise<void> {
@@ -46,8 +53,16 @@ async function tick(dryRun: boolean): Promise<void> {
       (e: unknown) => log(`Couldn't set app icons: ${e instanceof Error ? e.message : String(e)}`),
     );
 
+    // Which agents this machine has right now: one subscription (or a local model) is enough.
+    const statuses = await detectAgents(cfg);
+    const setup: AgentSetup = { available: statuses.filter((a) => a.available).map((a) => a.id), roles: cfg.roles };
+    if (!setup.available.length) {
+      log(`Not starting: no agent is available (${statuses.map((a) => `${a.label}: ${a.detail}`).join("; ")}). Run \`nightshift doctor\`.`);
+      return;
+    }
+
     for (;;) {
-      const d = decide(store.read(), new Date(), cfg.window);
+      const d = decide(store.read(), new Date(), cfg.window, setup);
       store.write(d.state);
       if (!d.go) {
         log(`Not starting: ${d.why}`);
@@ -60,11 +75,12 @@ async function tick(dryRun: boolean): Promise<void> {
       }
       const app = cfg.apps.find((a) => a.name === task.app)!;
       if (dryRun) {
-        log(`Dry run: would start ${task.key} "${task.title}" (${app.name}). Window ends ${d.windowEnd.toLocaleString()}.`);
+        log(`Dry run: would start ${task.key} "${task.title}" (${app.name}) · ${describeAgents(d.agents)}. Window ends ${d.windowEnd.toLocaleString()}.`);
         return;
       }
       store.update((s) => ({ ...s, window: s.window && { ...s.window, tasksStarted: s.window.tasksStarted + 1 }, tasksThisMonth: s.tasksThisMonth + 1 }));
       log(`Starting ${task.key} "${task.title}" (${app.name})`);
+      log(`${task.key}: agents · ${describeAgents(d.agents)}`);
 
       try {
         const outcome = await runTask(
@@ -72,6 +88,7 @@ async function tick(dryRun: boolean): Promise<void> {
             cfg,
             board,
             log,
+            agents: d.agents,
             onClaudeRateLimit: (info) =>
               store.update((s) => {
                 if (!s.window) return s;
@@ -93,14 +110,23 @@ async function tick(dryRun: boolean): Promise<void> {
       } catch (err) {
         if (err instanceof LimitReachedError) {
           await handleLimit(cfg, store, board, task, err, log);
-          return;
+          // Another agent may take over the paused one's job: then the task goes straight back in line.
+          const next = decide(store.read(), new Date(), cfg.window, setup);
+          if (!next.go) return;
+          store.update((s) => {
+            const pause = s.paused[err.hit.tool];
+            return pause ? { ...s, paused: { ...s.paused, [err.hit.tool]: { ...pause, taskId: undefined } } } : s;
+          });
+          await board.update(task.pageId, { status: "Ready", blockedReason: null }).catch(() => undefined);
+          log(`${task.key}: continuing without ${AGENT_LABELS[err.hit.tool]} · ${describeAgents(next.agents)}`);
+          continue;
         }
         const message = err instanceof Error ? err.message : String(err);
         log(`${task.key}: failed: ${message}`);
         await board.update(task.pageId, { status: "Blocked", blockedReason: message.slice(0, 1800), touchLastRun: true }).catch(() => undefined);
         await notify(cfg.notify, `nightshift · ${task.key} blocked`, message.slice(0, 200));
         if (isEnvironmentError(message)) {
-          log("Stopping this run: a required program wasn't found on the schedule's PATH. Run `nightshift doctor`, then scripts/install.sh again.");
+          log("Stopping this run: a required program wasn't found on the schedule's PATH, or the local model server isn't answering. Run `nightshift doctor`, then `nightshift install` again if a program is missing.");
           return;
         }
       }

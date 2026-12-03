@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseConfig } from "./config.js";
+import { migrateConfig, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
-import { agentEnv } from "./proc.js";
+import { agentEnv, findOnPath } from "./proc.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -11,8 +11,20 @@ const cfg = parseConfig({
 describe("config", () => {
   it("fills defaults and expands ~", () => {
     expect(cfg.window.hours).toBe(5);
-    expect(cfg.cursor.args).toContain("-p");
+    expect(cfg.agents.cursor.args).toContain("-p");
+    expect(cfg.agents.local.enabled).toBe(false);
+    expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
+  });
+
+  it("migrates the old claude/cursor model settings", () => {
+    const raw = migrateConfig({ notion: { dataSourceId: "ds" }, claude: { planModel: "opus", reviewModel: "sonnet", timeoutMinutes: 20 }, cursor: { model: "auto" }, notify: { macos: false }, apps: [] }) as Record<string, any>;
+    expect(raw.claude).toBeUndefined();
+    expect(raw.cursor).toBeUndefined();
+    expect(raw.agents.claude.models).toEqual({ plan: "opus", review: "sonnet" });
+    expect(raw.agents.claude.timeoutMinutes).toBe(20);
+    expect(raw.agents.cursor.models).toEqual({ code: "auto" });
+    expect(raw.notify).toEqual({ desktop: false });
   });
 });
 
@@ -22,6 +34,11 @@ describe("helpers", () => {
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.PATH).toBe("/bin");
     expect(env.NIGHTSHIFT).toBe("1");
+  });
+
+  it("finds programs on a given PATH", () => {
+    expect(findOnPath("sh", "/bin:/usr/bin")).toMatch(/\/sh$/);
+    expect(findOnPath("surely-not-a-program-xyz", "/bin")).toBeUndefined();
   });
 
   it("escapes AppleScript strings", () => {

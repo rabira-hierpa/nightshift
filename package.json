@@ -1,9 +1,9 @@
 {
   "name": "nightshift",
   "version": "0.1.0",
-  "description": "Self-hosted, Notion-driven coding pipeline: Claude Code plans and reviews, Cursor writes the code, inside your subscription usage windows.",
+  "description": "Notion tasks, worked overnight by coding agents (Claude Code, Cursor, or a local model) within your subscriptions; draft PRs in the morning.",
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.json && cp src/features/dashboard/page.html dist/features/dashboard/",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "tick": "node dist/cli.js run",
@@ -15,9 +15,11 @@
   "license": "MIT",
   "dependencies": {
     "@notionhq/client": "^5.34.0",
+    "cross-spawn": "^7.1.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^22.20.7",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"

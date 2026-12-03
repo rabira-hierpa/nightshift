@@ -5,6 +5,7 @@
  */
 import { dashboardCommand } from "./features/dashboard/dashboard.command.js";
 import { doctorCommand } from "./features/doctor/doctor.command.js";
+import { installCommand, uninstallCommand } from "./features/schedule/install.command.js";
 import { iconsCommand } from "./features/icons/icons.command.js";
 import { modelsCommand } from "./features/models/models.command.js";
 import { resetCommand } from "./features/scheduler/reset.command.js";
@@ -14,12 +15,12 @@ import { setupCommand } from "./features/setup/setup.command.js";
 import { statusCommand } from "./features/status/status.command.js";
 import type { Command } from "./shared/command.js";
 
-const COMMANDS: Command[] = [runCommand, statusCommand, dashboardCommand, resetCommand, resumeCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand];
+const COMMANDS: Command[] = [runCommand, statusCommand, dashboardCommand, resetCommand, resumeCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand, installCommand, uninstallCommand];
 
 function help(): string {
   const width = Math.max(...COMMANDS.map((c) => `${c.name} ${c.args ?? ""}`.length));
   const lines = COMMANDS.map((c) => `  nightshift ${`${c.name} ${c.args ?? ""}`.padEnd(width)}  ${c.summary}`);
-  return `nightshift: Notion tasks → Claude Code plans → Cursor codes → PR\n\nUsage:\n${lines.join("\n")}\n`;
+  return `nightshift: Notion tasks → an agent plans → an agent codes → an agent reviews → draft PR\n\nUsage:\n${lines.join("\n")}\n`;
 }
 
 async function main(): Promise<void> {

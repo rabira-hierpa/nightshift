@@ -7,20 +7,41 @@
     "hours": 5,
     "stopAtUtilization": 1
   },
-  "claude": {
-    "command": "claude",
-    "planModel": "opus",
-    "reviewModel": "sonnet",
-    "timeoutMinutes": 30
+  "agents": {
+    "claude": {
+      "enabled": true,
+      "command": "claude",
+      "models": {
+        "plan": "opus",
+        "review": "sonnet"
+      },
+      "timeoutMinutes": 30
+    },
+    "cursor": {
+      "enabled": true,
+      "command": "cursor-agent",
+      "args": ["-p", "--force", "--trust", "--output-format", "stream-json"],
+      "models": {},
+      "timeoutMinutes": 45
+    },
+    "local": {
+      "enabled": false,
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "qwen3-coder",
+      "models": {},
+      "allowRemote": false,
+      "maxSteps": 80,
+      "timeoutMinutes": 60
+    }
   },
-  "cursor": {
-    "command": "cursor-agent",
-    "args": ["-p", "--force", "--trust", "--output-format", "stream-json"],
-    "timeoutMinutes": 45
+  "roles": {
+    "plan": ["claude", "cursor", "local"],
+    "code": ["cursor", "claude", "local"],
+    "review": ["claude", "cursor", "local"]
   },
   "maxFixRounds": 2,
   "notify": {
-    "macos": true
+    "desktop": true
   },
   "stateDir": "~/.nightshift",
   "apps": [

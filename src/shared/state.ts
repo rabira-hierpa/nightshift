@@ -5,8 +5,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The coding agents nightshift drives. */
-export type Tool = "claude" | "cursor";
+import type { AgentId } from "./agents.js";
+
+/** An agent that can be paused: Claude Code, Cursor or the local model server. */
+export type Tool = AgentId;
 
 export interface WindowState {
   startedAt: string;
@@ -38,7 +40,7 @@ export class StateStore {
   private readonly lock: string;
   readonly logFile: string;
 
-  constructor(private readonly dir: string) {
+  constructor(readonly dir: string) {
     mkdirSync(dir, { recursive: true });
     this.file = join(dir, "state.json");
     this.lock = join(dir, "run.lock");

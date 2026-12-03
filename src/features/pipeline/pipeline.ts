@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { callClaude } from "../agents/claude.js";
+import type { AgentId, Role } from "../../shared/agents.js";
 import type { AppConfig, Config } from "../../shared/config.js";
-import { callCursor } from "../agents/cursor.js";
+import { driver, modelFor } from "../agents/registry.js";
 import * as git from "../git/git.js";
 import type { ClaudeRateLimitInfo } from "../agents/limits.js";
 import type { Task, TaskBoard } from "../board/board.js";
@@ -14,6 +14,8 @@ export interface PipelineContext {
   board: TaskBoard;
   log: (msg: string) => void;
   onClaudeRateLimit: (info: ClaudeRateLimitInfo) => void;
+  /** Which agent does each job for this task (the scheduler picks them). */
+  agents: Record<Role, AgentId>;
 }
 
 export interface TaskOutcome {
@@ -42,6 +44,10 @@ async function runChecks(app: AppConfig, dir: string): Promise<CheckResult> {
 
 export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig): Promise<TaskOutcome> {
   const { cfg, board, log } = ctx;
+  const planner = driver(cfg, ctx.agents.plan);
+  const coder = driver(cfg, ctx.agents.code);
+  const reviewer = driver(cfg, ctx.agents.review);
+  const onClaudeRateLimit = ctx.onClaudeRateLimit;
   const plansDir = join(cfg.stateDir, "plans");
   mkdirSync(plansDir, { recursive: true });
   const planFile = join(plansDir, `${task.key}.json`);
@@ -64,39 +70,32 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
     if (setup.code !== 0) throw new Error(`Setup "${app.setupCommand}" failed: ${tail(setup.stderr || setup.stdout, 1200)}`);
   }
 
-  // 3. Plan (Claude Code, read-only). A resumed task reuses its saved plan instead of spending usage again.
+  // 3. Plan (read-only). A resumed task reuses its saved plan instead of spending usage again.
   let plan: P.Plan;
   if (ws.resumed && existsSync(planFile)) {
     plan = JSON.parse(readFileSync(planFile, "utf8")) as P.Plan;
     log(`${task.key}: reusing saved plan`);
   } else {
-    log(`${task.key}: planning with Claude Code`);
-    const planned = await callClaude<P.Plan>(cfg.claude, {
-      cwd: ws.dir,
-      prompt: P.planPrompt(task, app.checks),
-      schema: P.PLAN_SCHEMA,
-      model: cfg.claude.planModel,
-      onRateLimit: ctx.onClaudeRateLimit,
-    });
-    plan = planned.output;
+    log(`${task.key}: planning with ${planner.label}`);
+    plan = await planner.ask<P.Plan>({ cwd: ws.dir, prompt: P.planPrompt(task, app.checks), schema: P.PLAN_SCHEMA, role: "plan", model: modelFor(cfg, planner.id, "plan"), onClaudeRateLimit });
     writeFileSync(planFile, JSON.stringify(plan, null, 2));
-    await board.appendSection(task.pageId, "Plan (Claude Code)", P.renderPlan(plan));
+    await board.appendSection(task.pageId, `Plan (${planner.label})`, P.renderPlan(plan));
   }
 
-  // 4. Code (Cursor). Skipped when a resumed worktree already has work in it.
+  // 4. Code. Skipped when a resumed worktree already has work in it.
   const commitMsg = `${task.key}: ${task.title}${git.issueNumber(task.githubIssue) ? ` (#${git.issueNumber(task.githubIssue)})` : ""}`;
   const hasWork = ws.resumed && ((await git.commitsAhead(ws)) > 0 || (await git.hasUncommitted(ws.dir)));
   await board.update(task.pageId, { status: "Coding" });
   if (!hasWork) {
-    log(`${task.key}: coding with Cursor`);
-    await callCursor(cfg.cursor, ws.dir, P.codePrompt(task, plan, app.checks));
+    log(`${task.key}: coding with ${coder.label}`);
+    await coder.edit({ cwd: ws.dir, prompt: P.codePrompt(task, plan, app.checks), model: modelFor(cfg, coder.id, "code"), onClaudeRateLimit });
   }
-  await git.commitAll(ws.dir, `${commitMsg}\n\nPlanned by Claude Code, written by Cursor (nightshift).`);
+  await git.commitAll(ws.dir, `${commitMsg}\n\nPlanned by ${planner.label}, written by ${coder.label} (nightshift).`);
   if ((await git.commitsAhead(ws)) === 0) {
-    throw new Error("Cursor finished without changing any files.");
+    throw new Error(`${coder.label} finished without changing any files.`);
   }
 
-  // 5. Verify: checks, then Claude review; Cursor fixes what fails, up to maxFixRounds.
+  // 5. Verify: checks, then review; the coding agent fixes what fails, up to maxFixRounds.
   let checks: CheckResult = { ok: false, report: "", failures: "" };
   let review: P.Review | undefined;
   for (let round = 0; ; round++) {
@@ -107,32 +106,32 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
     let problems = checks.ok ? "" : `These checks fail:\n\n${checks.failures}`;
     review = undefined;
     if (checks.ok) {
-      log(`${task.key}: reviewing with Claude Code`);
-      const reviewed = await callClaude<P.Review>(cfg.claude, {
+      log(`${task.key}: reviewing with ${reviewer.label}`);
+      review = await reviewer.ask<P.Review>({
         cwd: ws.dir,
         prompt: P.reviewPrompt(task, plan, await git.diffAgainstBase(ws), checks.report),
         schema: P.REVIEW_SCHEMA,
-        model: cfg.claude.reviewModel,
-        onRateLimit: ctx.onClaudeRateLimit,
+        role: "review",
+        model: modelFor(cfg, reviewer.id, "review"),
+        onClaudeRateLimit,
       });
-      review = reviewed.output;
       if (review.verdict === "approve") break;
       problems = `The reviewer asked for changes:\n\n${P.renderReview(review)}`;
     }
     if (round >= cfg.maxFixRounds) break;
-    log(`${task.key}: fix round ${round + 1} with Cursor`);
+    log(`${task.key}: fix round ${round + 1} with ${coder.label}`);
     await board.update(task.pageId, { status: "Coding" });
-    await callCursor(cfg.cursor, ws.dir, P.fixPrompt(task, plan, problems));
+    await coder.edit({ cwd: ws.dir, prompt: P.fixPrompt(task, plan, problems), model: modelFor(cfg, coder.id, "code"), onClaudeRateLimit });
     await git.commitAll(ws.dir, `${task.key}: address ${checks.ok ? "review" : "failing checks"} (round ${round + 1})`);
   }
 
   const ok = checks.ok && review?.verdict === "approve";
-  if (review) await board.appendSection(task.pageId, "Review (Claude Code)", P.renderReview(review));
+  if (review) await board.appendSection(task.pageId, `Review (${reviewer.label})`, P.renderReview(review));
 
   // 6. Push and open the PR. Never merged here: a human merges.
   await git.push(ws);
   const prTitle = `${task.key}: ${task.title}`;
-  const prUrl = await git.openPullRequest(app, ws, prTitle, P.prBody(task, plan, review, checks.report, git.issueNumber(task.githubIssue)), app.draftPullRequests || !ok);
+  const prUrl = await git.openPullRequest(app, ws, prTitle, P.prBody(task, plan, review, checks.report, git.issueNumber(task.githubIssue), { plan: planner.label, code: coder.label, review: reviewer.label }), app.draftPullRequests || !ok);
   const stat = await git.diffStat(ws);
   const summary = ok
     ? `Ready for review. ${stat.split("\n").pop() ?? ""}`

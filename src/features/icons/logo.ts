@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import type { AppConfig } from "../../shared/config.js";
+import { expandHome, type AppConfig } from "../../shared/config.js";
 
 export type AppIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file"; path: string };
 
@@ -49,7 +49,7 @@ export function appIcon(app: AppConfig): AppIcon | undefined {
   if (icon) {
     if (/^https:\/\//i.test(icon)) return { type: "external", url: icon };
     if (!IMAGE.test(icon) && [...icon].length <= 4) return { type: "emoji", emoji: icon };
-    const path = isAbsolute(icon) ? icon : resolve(app.repoPath, icon.replace(/^~\//, `${process.env.HOME}/`));
+    const path = isAbsolute(icon) ? icon : resolve(app.repoPath, expandHome(icon));
     return existsSync(path) ? { type: "file", path } : undefined;
   }
   const found = detectLogo(app.repoPath);

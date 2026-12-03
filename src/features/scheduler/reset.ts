@@ -1,7 +1,8 @@
 /** Resetting the usage window by hand, shared by `nightshift reset` and the dashboard's Reset button. */
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { plistPath, SCHEDULE_LABEL } from "../../shared/schedule.js";
+import { spawn } from "node:child_process";
+import { openSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { StateStore } from "../../shared/state.js";
 import type { TaskBoard } from "../board/board.js";
 import { resetWindow } from "./window.js";
@@ -23,14 +24,22 @@ export async function resetUsageWindow(store: StateStore, board: TaskBoard, opts
   }
   const kept = (["claude", "cursor"] as const).filter((t) => state.paused[t]);
   store.log(`Window reset by hand${released.length ? `; cleared pause: ${released.map((r) => r.tool).join(", ")}` : ""}.`);
-  const runStarted = opts.startRun && !store.runningPid() && (await kickstart());
+  const runStarted = opts.startRun && !store.runningPid() && startRunInBackground(store);
   return { released: released.map((r) => r.tool), kept, runStarted };
 }
 
-/** Asks launchd to start the scheduled run now instead of at the next interval. */
-function kickstart(): Promise<boolean> {
-  if (process.platform !== "darwin" || !existsSync(plistPath(SCHEDULE_LABEL))) return Promise.resolve(false);
-  const uid = process.getuid?.();
-  if (uid === undefined) return Promise.resolve(false);
-  return new Promise((resolve) => execFile("launchctl", ["kickstart", `gui/${uid}/${SCHEDULE_LABEL}`], (err) => resolve(!err)));
+/**
+ * Starts a run now in the background, the same on every OS: a detached `nightshift run` with this
+ * process's environment (the dashboard has the schedule's). The run lock keeps it from doubling up.
+ */
+export function startRunInBackground(store: StateStore): boolean {
+  try {
+    const cli = fileURLToPath(new URL("../../cli.js", import.meta.url));
+    const out = openSync(join(store.dir, "run.out.log"), "a");
+    const child = spawn(process.execPath, [cli, "run"], { detached: true, stdio: ["ignore", out, out], env: process.env, windowsHide: true });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
 }

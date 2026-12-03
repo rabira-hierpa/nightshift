@@ -74,7 +74,7 @@ async function setup(argv: string[]): Promise<void> {
   } else {
     console.log("To create the Notion board: nightshift setup --notion-page <link to a page shared with your integration>");
   }
-  console.log("Then: scripts/install.sh (schedule + dashboard), and nightshift doctor.");
+  console.log("Then: nightshift install (schedule + dashboard), and nightshift doctor.");
 }
 
 export const setupCommand: Command = {

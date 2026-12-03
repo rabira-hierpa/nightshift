@@ -71,6 +71,12 @@
   .tooltip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,.25); display: none; z-index: 2; }
   .tooltip b { display: block; margin-bottom: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+  .agent { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+  .agent .row { display: flex; align-items: center; gap: 8px; }
+  .agent .detail { overflow-wrap: anywhere; }
+  table.jobs input, table.jobs select { width: 100%; box-sizing: border-box; }
+  table.jobs td, table.jobs th { padding: 6px 6px 6px 0; text-align: left; vertical-align: top; }
   th { text-align: left; font-weight: 500; color: var(--text-muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
@@ -146,7 +152,7 @@
     <nav id="nav"><a href="#overview" data-view="overview">Overview</a><a href="#board" data-view="board">Board</a><a href="#settings" data-view="settings">Settings</a></nav>
     <span class="pill" id="state"><span class="dot"></span><span>Loading…</span></span>
     <span class="spacer"></span>
-    <span class="pill small" id="models-pill" title="Models in use"></span>
+    <span class="pill small" id="models-pill" title="Who does each job right now"></span>
     <span class="pill small" id="tick">Last tick —</span>
     <span class="pill small" id="conn"><span class="dot"></span><span>Log stream</span></span>
   </header>
@@ -220,15 +226,29 @@
   <!-- ───────────── Settings ───────────── -->
   <section class="view" id="view-settings">
     <div class="card">
-      <h2>Models</h2>
-      <p class="small muted" style="margin-top:-6px">Claude Code plans and reviews; Cursor writes the code. Leave a field empty to use that tool's default. Bigger models use more of your plan per task; nightshift still never buys credits.</p>
+      <div class="card-head"><h2>Agents &amp; jobs</h2><button id="agents-refresh">Check again</button></div>
+      <p class="small muted" style="margin-top:-6px">Each job goes to the first agent in its order that is installed, turned on and not paused, so one subscription or one local model is enough. Leave a model empty to use that agent's default. Bigger models use more of your plan per task; nightshift never buys credits.</p>
+      <div id="agents-list" class="agents"></div>
+      <table class="jobs">
+        <thead><tr><th>Job</th><th>First choice</th><th>Claude Code model</th><th>Cursor model</th><th>Local model</th></tr></thead>
+        <tbody id="jobs-form"></tbody>
+      </table>
+      <datalist id="models-claude"></datalist>
+      <datalist id="models-cursor"></datalist>
+      <datalist id="models-local"></datalist>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Local model</h2><button id="local-test">Test connection</button></div>
+      <p class="small muted" style="margin-top:-6px">Any OpenAI-compatible server: Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>), llama.cpp, vLLM. The model must support tool calls (qwen3-coder, qwen2.5-coder, llama3.1+, gpt-oss…).</p>
       <div class="form">
-        <label class="field"><span>Planning · Claude Code</span><input id="m-plan" list="claude-models" placeholder="Claude Code default"><small id="m-plan-hint"></small></label>
-        <label class="field"><span>Review · Claude Code</span><input id="m-review" list="claude-models" placeholder="Claude Code default"><small id="m-review-hint"></small></label>
-        <label class="field"><span>Coding · Cursor</span><input id="m-code" list="cursor-models" placeholder="Cursor default (auto)"><small id="m-code-hint"></small></label>
+        <label class="field"><span>Server URL</span><input id="l-url" placeholder="http://localhost:11434/v1"></label>
+        <label class="field"><span>Default model</span><input id="l-model" list="models-local" placeholder="The server's first model"></label>
+        <label class="field"><span>API key variable</span><input id="l-key" placeholder="Optional, e.g. LMSTUDIO_API_KEY (read from .env)"></label>
+        <label class="field"><span>Max steps per call</span><input id="l-steps" type="number" min="5" max="400" step="1"></label>
+        <label class="check"><input type="checkbox" id="l-remote"> Allow a server outside this machine and network <small class="muted">(hosted APIs can bill per token)</small></label>
       </div>
-      <datalist id="claude-models"></datalist>
-      <datalist id="cursor-models"></datalist>
+      <div class="small" id="local-msg"></div>
     </div>
 
     <div class="card">
@@ -244,16 +264,17 @@
         <label class="field"><span>Stop at Claude usage (%)</span><input id="s-stop" type="number" min="1" max="100" step="1"><small>100 = run until Claude Code's own 5-hour limit.</small></label>
         <label class="field"><span>Max tasks per window</span><input id="s-max" type="number" min="1" step="1" placeholder="No cap"><small>Optional. Empty = no cap.</small></label>
         <label class="field"><span>Window length (hours)</span><input id="s-hours" type="number" min="1" step="0.5"></label>
-        <label class="field"><span>Fix rounds per task</span><input id="s-fix" type="number" min="0" max="5" step="1"><small>Cursor fixes after failed checks or review.</small></label>
+        <label class="field"><span>Fix rounds per task</span><input id="s-fix" type="number" min="0" max="5" step="1"><small>The coding agent fixes after failed checks or review.</small></label>
         <label class="field"><span>Claude timeout (min)</span><input id="s-ctime" type="number" min="1" step="1"></label>
         <label class="field"><span>Cursor timeout (min)</span><input id="s-xtime" type="number" min="1" step="1"></label>
+        <label class="field"><span>Local model timeout (min)</span><input id="s-ltime" type="number" min="1" step="1"></label>
       </div>
     </div>
 
     <div class="card">
       <h2>Notifications</h2>
       <div class="form">
-        <label class="check"><input type="checkbox" id="n-macos"> macOS notifications</label>
+        <label class="check"><input type="checkbox" id="n-desktop"> Desktop notifications</label>
         <label class="field"><span>ntfy.sh topic (phone push)</span><input id="n-ntfy" placeholder="Optional; pick a long random name"></label>
       </div>
     </div>
@@ -348,7 +369,9 @@
   // ───── Overview ─────
   let summary, boardTasks = [], boardMeta = {};
 
-  function renderHeader(snap, stats, models) {
+  const AGENT_LABELS = { claude: "Claude Code", cursor: "Cursor", local: "Local model" };
+  const ROLE_LABELS = { plan: "Plan", code: "Code", review: "Review" };
+  function renderHeader(snap, stats, jobs) {
     const running = stats.runs.find((r) => r.result === "running");
     let dot = "dot live", text = "Idle · waiting for the next tick";
     if (snap.runningPid && running) { dot = "dot run"; text = "Running " + running.key + " · " + (running.phase || "starting"); }
@@ -357,7 +380,9 @@
     else if (snap.window && snap.window.maxTasks && snap.window.tasksStarted >= snap.window.maxTasks) { dot = "dot warn"; text = "Window full · next opens " + fmtTime(snap.window.endsAt); }
     $("state").innerHTML = '<span class="' + dot + '"></span><span>' + esc(text) + "</span>";
     $("tick").textContent = "Last tick " + ago(snap.lastTick);
-    $("models-pill").textContent = "Plan " + (models.plan || "default") + " · Review " + (models.review || "default") + " · Code " + (models.code || "auto");
+    jobs = jobs || {};
+    $("models-pill").textContent = Object.keys(ROLE_LABELS).map((r) => ROLE_LABELS[r] + " " + (jobs[r] ? AGENT_LABELS[jobs[r].agent] : "none")).join(" · ");
+    $("models-pill").title = Object.keys(ROLE_LABELS).map((r) => ROLE_LABELS[r] + ": " + (jobs[r] ? AGENT_LABELS[jobs[r].agent] + " · " + (jobs[r].model || "default model") : "no agent available")).join("\n");
   }
 
   function tile(label, value, sub, extra) {
@@ -459,7 +484,7 @@
     $("reasons").innerHTML = reasons.length ? bars(reasons.map((r) => ({ label: esc(r.kind), value: r.count, title: "e.g. " + r.example })), (v) => v + (v === 1 ? " run" : " runs")) : '<div class="empty">No failed runs. 🎉</div>';
   }
   function renderPhases(avg) {
-    const names = { setup: "Setup", planning: "Plan (Claude)", coding: "Code (Cursor)", checks: "Checks", review: "Review (Claude)", fixing: "Fix rounds" };
+    const names = { setup: "Setup", planning: "Plan", coding: "Code", checks: "Checks", review: "Review", fixing: "Fix rounds" };
     const rows = Object.keys(names).filter((k) => avg[k] != null);
     $("phases").innerHTML = rows.length ? bars(rows.map((k) => ({ label: names[k], value: avg[k] })), fmtDur) : '<div class="empty">No finished runs yet.</div>';
   }
@@ -506,7 +531,7 @@
       summary = await fetch(api("/api/summary")).then((x) => x.json());
       apps = summary.apps;
       const { snapshot, stats } = summary;
-      renderHeader(snapshot, stats, summary.models); renderTiles(); renderWindow(snapshot);
+      renderHeader(snapshot, stats, summary.jobs); renderTiles(); renderWindow(snapshot);
       if ($("view-overview").classList.contains("on")) renderDays(stats.days);
       renderReasons(stats.failureReasons); renderPhases(stats.avgPhaseMs); renderApps(); renderRuns(stats.runs);
     } catch (e) { $("state").innerHTML = '<span class="dot warn"></span><span>Dashboard server unreachable</span>'; }
@@ -556,7 +581,7 @@
   $("board-refresh").onclick = () => loadBoard(true);
 
   // ───── Settings ─────
-  let draft, saved, modelLists = { claude: [], cursor: [] };
+  let draft, saved, modelLists = { claude: [], cursor: [], local: [] }, agentStatus = [];
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const setIn = (obj, path, value) => {
     const keys = path.split("."); let o = obj;
@@ -566,14 +591,62 @@
   };
   const num = (v) => v === "" ? undefined : Number(v);
 
-  function hint(id, list, value) {
-    const m = list.find((x) => x.id === value);
-    $(id).textContent = !value ? "Tool default" : m ? m.label : "Custom model id";
-  }
+  const AGENTS = ["claude", "cursor", "local"], ROLES = ["plan", "code", "review"];
+  const DEFAULT_ROLES = { plan: ["claude", "cursor", "local"], code: ["cursor", "claude", "local"], review: ["claude", "cursor", "local"] };
   function fillModels() {
-    $("claude-models").innerHTML = modelLists.claude.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>").join("");
-    $("cursor-models").innerHTML = modelLists.cursor.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>").join("");
+    for (const id of AGENTS) $("models-" + id).innerHTML = (modelLists[id] || []).map((m) => '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>").join("");
   }
+  const roleOrder = (role) => (draft.roles && draft.roles[role]) || DEFAULT_ROLES[role];
+  const agentOn = (id) => (draft.agents && draft.agents[id] && draft.agents[id].enabled) ?? id !== "local";
+  function renderAgents() {
+    $("agents-list").innerHTML = AGENTS.map((id) => {
+      const st = agentStatus.find((a) => a.id === id);
+      const on = agentOn(id);
+      const dot = !on ? "dot" : st && st.available ? "dot live" : "dot warn";
+      const detail = !on ? "Turned off" : st ? st.detail : "Checking…";
+      return '<div class="agent"><div class="row"><span class="' + dot + '"></span><strong>' + AGENT_LABELS[id] + '</strong><span class="spacer"></span><label class="check small"><input type="checkbox" data-agent-on="' + id + '"' + (on ? " checked" : "") + "> On</label></div>" +
+        '<div class="small muted detail">' + esc(detail) + "</div></div>";
+    }).join("");
+    $("agents-list").querySelectorAll("[data-agent-on]").forEach((el) => (el.onchange = () => { setIn(draft, "agents." + el.dataset.agentOn + ".enabled", el.checked); renderAgents(); syncRaw(); }));
+  }
+  function renderJobs() {
+    $("jobs-form").innerHTML = ROLES.map((role) => {
+      const order = roleOrder(role);
+      const opts = AGENTS.map((id) => '<option value="' + id + '"' + (order[0] === id ? " selected" : "") + ">" + AGENT_LABELS[id] + "</option>").join("");
+      const then = order.slice(1).map((id) => AGENT_LABELS[id]).join(" → ");
+      return "<tr><td><strong>" + ROLE_LABELS[role] + '</strong><div class="small muted">' + (role === "code" ? "writes code" : "reads only") + "</div></td>" +
+        '<td><select data-role-first="' + role + '">' + opts + "</select>" + (then ? '<div class="small muted">then ' + esc(then) + "</div>" : "") + "</td>" +
+        AGENTS.map((id) => '<td><input data-model-agent="' + id + '" data-model-role="' + role + '" list="models-' + id + '" value="' + esc((draft.agents && draft.agents[id] && draft.agents[id].models && draft.agents[id].models[role]) || "") + '" placeholder="default"></td>').join("") + "</tr>";
+    }).join("");
+    $("jobs-form").querySelectorAll("[data-role-first]").forEach((el) => (el.onchange = () => {
+      const role = el.dataset.roleFirst;
+      setIn(draft, "roles." + role, [el.value, ...roleOrder(role).filter((a) => a !== el.value)]);
+      renderJobs(); syncRaw();
+    }));
+    $("jobs-form").querySelectorAll("[data-model-agent]").forEach((el) => el.addEventListener("input", () => {
+      setIn(draft, "agents." + el.dataset.modelAgent + ".models." + el.dataset.modelRole, el.value.trim() || undefined); syncRaw();
+    }));
+  }
+  async function loadAgents(refresh) {
+    try {
+      const r = await fetch(api("/api/agents" + (refresh ? "?refresh=1" : ""))).then((x) => x.json());
+      agentStatus = r.agents || [];
+      if (draft) renderAgents();
+    } catch (e) { /* the list just stays "Checking…" */ }
+  }
+  $("agents-refresh").onclick = () => loadAgents(true);
+  $("local-test").onclick = async () => {
+    const b = $("local-test"); b.disabled = true; $("local-msg").className = "small"; $("local-msg").textContent = "Asking the server for its models…";
+    try {
+      const l = (draft.agents && draft.agents.local) || {};
+      const r = await send("/api/local/test", "POST", { baseUrl: l.baseUrl, apiKeyEnv: l.apiKeyEnv, allowRemote: l.allowRemote === true });
+      if (r.ok) {
+        modelLists.local = r.models.map((id) => ({ id, label: id })); fillModels();
+        $("local-msg").className = "ok-msg"; $("local-msg").textContent = "✓ Connected. Models: " + (r.models.join(", ") || "none yet: pull one first");
+      } else { $("local-msg").className = "issues"; $("local-msg").textContent = r.error; }
+    } catch (e) { $("local-msg").className = "issues"; $("local-msg").textContent = e.message; }
+    finally { b.disabled = false; }
+  };
 
   const APP_FIELDS = [
     ["name", "Name", "Must match the App option on the board"],
@@ -609,15 +682,18 @@
 
   function renderForm() {
     const c = draft;
-    $("m-plan").value = c.claude?.planModel ?? ""; $("m-review").value = c.claude?.reviewModel ?? ""; $("m-code").value = c.cursor?.model ?? "";
-    hint("m-plan-hint", modelLists.claude, $("m-plan").value); hint("m-review-hint", modelLists.claude, $("m-review").value); hint("m-code-hint", modelLists.cursor, $("m-code").value);
+    renderAgents(); renderJobs();
+    const l = c.agents?.local || {};
+    $("l-url").value = l.baseUrl ?? ""; $("l-model").value = l.model ?? ""; $("l-key").value = l.apiKeyEnv ?? "";
+    $("l-steps").value = l.maxSteps ?? 80; $("l-remote").checked = l.allowRemote === true;
     $("s-stop").value = Math.round((c.window?.stopAtUtilization ?? 1) * 100);
     $("s-max").value = c.window?.maxTasksPerWindow ?? "";
     $("s-hours").value = c.window?.hours ?? 5;
     $("s-fix").value = c.maxFixRounds ?? 2;
-    $("s-ctime").value = c.claude?.timeoutMinutes ?? 30;
-    $("s-xtime").value = c.cursor?.timeoutMinutes ?? 45;
-    $("n-macos").checked = c.notify?.macos !== false;
+    $("s-ctime").value = c.agents?.claude?.timeoutMinutes ?? 30;
+    $("s-xtime").value = c.agents?.cursor?.timeoutMinutes ?? 45;
+    $("s-ltime").value = c.agents?.local?.timeoutMinutes ?? 60;
+    $("n-desktop").checked = c.notify?.desktop !== false;
     $("n-ntfy").value = c.notify?.ntfyTopic ?? "";
     renderAppsForm(); syncRaw();
   }
@@ -629,22 +705,20 @@
   }
 
   const BIND = [
-    ["m-plan", "claude.planModel"], ["m-review", "claude.reviewModel"], ["m-code", "cursor.model"],
+    ["l-url", "agents.local.baseUrl"], ["l-model", "agents.local.model"], ["l-key", "agents.local.apiKeyEnv"], ["l-steps", "agents.local.maxSteps", num],
     ["s-stop", "window.stopAtUtilization", (v) => v === "" ? undefined : Math.min(100, Math.max(1, Number(v))) / 100],
     ["s-max", "window.maxTasksPerWindow", num], ["s-hours", "window.hours", num], ["s-fix", "maxFixRounds", num],
-    ["s-ctime", "claude.timeoutMinutes", num], ["s-xtime", "cursor.timeoutMinutes", num],
+    ["s-ctime", "agents.claude.timeoutMinutes", num], ["s-xtime", "agents.cursor.timeoutMinutes", num], ["s-ltime", "agents.local.timeoutMinutes", num],
     ["n-ntfy", "notify.ntfyTopic", (v) => v.trim() || undefined],
   ];
   for (const [id, path, conv] of BIND) {
     $(id).addEventListener("input", () => {
       setIn(draft, path, conv ? conv($(id).value) : $(id).value.trim() || undefined);
-      if (id === "m-plan") hint("m-plan-hint", modelLists.claude, $(id).value);
-      if (id === "m-review") hint("m-review-hint", modelLists.claude, $(id).value);
-      if (id === "m-code") hint("m-code-hint", modelLists.cursor, $(id).value);
       syncRaw();
     });
   }
-  $("n-macos").onchange = () => { setIn(draft, "notify.macos", $("n-macos").checked); syncRaw(); };
+  $("n-desktop").onchange = () => { setIn(draft, "notify.desktop", $("n-desktop").checked); syncRaw(); };
+  $("l-remote").onchange = () => { setIn(draft, "agents.local.allowRemote", $("l-remote").checked || undefined); syncRaw(); };
   $("raw").addEventListener("input", () => { $("save-msg").className = "small muted"; $("save-msg").textContent = "Raw JSON edited: press “Apply JSON to the form”, or Save to save it as is."; $("save").disabled = false; });
   $("raw-apply").onclick = () => {
     try { draft = JSON.parse($("raw").value); renderForm(); }
@@ -683,8 +757,9 @@
   async function loadSettings() {
     try {
       const [cfg, models] = await Promise.all([fetch(api("/api/config")).then((x) => x.json()), fetch(api("/api/models")).then((x) => x.json())]);
-      modelLists = { claude: models.claude || [], cursor: models.cursor || [] };
+      modelLists = { claude: [], cursor: [], local: [], ...(models.choices || {}) };
       fillModels();
+      loadAgents(false);
       saved = cfg.raw; draft = clone(saved);
       $("config-path").textContent = cfg.path + " · secrets stay in .env and aren't shown here.";
       renderForm();

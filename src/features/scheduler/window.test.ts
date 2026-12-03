@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { decide, emptyState, refresh, resetWindow, type State } from "./window.js";
+import { DEFAULT_ROLES } from "../../shared/agents.js";
+import { decide, emptyState, refresh, resetWindow, type AgentSetup, type State } from "./window.js";
+
+/** Claude Code alone: one subscription does all three jobs. */
+const claudeOnly: AgentSetup = { available: ["claude"], roles: DEFAULT_ROLES };
+const both: AgentSetup = { available: ["claude", "cursor"], roles: DEFAULT_ROLES };
 
 const policy = { hours: 5, maxTasksPerWindow: 2, stopAtUtilization: 0.8 };
 const t0 = new Date("2026-12-02T08:00:00Z");
@@ -25,20 +30,48 @@ describe("decide", () => {
 
   it("leaves headroom once Claude reports high utilization", () => {
     const s: State = { ...emptyState(t0), window: { startedAt: t0.toISOString(), tasksStarted: 0, claudeUtilization: 0.85 } };
-    expect(decide(s, at(1), policy).go).toBe(false);
+    expect(decide(s, at(1), policy, claudeOnly).go).toBe(false);
+  });
+
+  it("hands Claude's jobs to Cursor once Claude is near its limit", () => {
+    const s: State = { ...emptyState(t0), window: { startedAt: t0.toISOString(), tasksStarted: 0, claudeUtilization: 0.85 } };
+    const d = decide(s, at(1), policy, both);
+    expect(d.go).toBe(true);
+    if (d.go) expect(d.agents).toEqual({ plan: "cursor", code: "cursor", review: "cursor" });
+  });
+
+  it("gives every job to the one agent that is installed", () => {
+    const d = decide(emptyState(t0), t0, policy, claudeOnly);
+    expect(d.go).toBe(true);
+    if (d.go) expect(d.agents).toEqual({ plan: "claude", code: "claude", review: "claude" });
+    const local = decide(emptyState(t0), t0, policy, { available: ["local"], roles: DEFAULT_ROLES });
+    if (local.go) expect(local.agents.code).toBe("local");
+    else throw new Error("expected go");
+  });
+
+  it("says why when no agent can take a job", () => {
+    const d = decide(emptyState(t0), t0, policy, { available: [], roles: DEFAULT_ROLES });
+    expect(d.go).toBe(false);
+    if (!d.go) expect(d.why).toMatch(/Nothing can plan, code, review/);
   });
 
   it("honours timed pauses and clears them when they expire", () => {
     const s: State = { ...emptyState(t0), paused: { claude: { until: at(2).toISOString(), reason: "window" } } };
-    expect(decide(s, at(1), policy).go).toBe(false);
-    const d = decide(s, at(2.1), policy);
+    const blocked = decide(s, at(1), policy, claudeOnly);
+    expect(blocked.go).toBe(false);
+    if (!blocked.go) expect(blocked.nextCheck).toEqual(at(2));
+    const d = decide(s, at(2.1), policy, claudeOnly);
     expect(d.go).toBe(true);
     expect(d.state.paused.claude).toBeUndefined();
   });
 
   it("keeps manual pauses until resumed", () => {
     const s: State = { ...emptyState(t0), paused: { cursor: { until: "manual", reason: "paywall" } } };
-    expect(decide(s, at(100), policy).go).toBe(false);
+    expect(decide(s, at(100), policy, { available: ["cursor"], roles: DEFAULT_ROLES }).go).toBe(false);
+    // With Claude installed too, Claude takes the coding job meanwhile.
+    const d = decide(s, at(100), policy, both);
+    if (d.go) expect(d.agents.code).toBe("claude");
+    else throw new Error("expected go");
   });
 });
 
@@ -46,9 +79,9 @@ describe("default policy (no task cap)", () => {
   const open = { hours: 5, stopAtUtilization: 1 };
   it("keeps starting tasks until Claude reports its limit", () => {
     const s: State = { ...emptyState(t0), window: { startedAt: t0.toISOString(), tasksStarted: 12, claudeUtilization: 0.97 } };
-    expect(decide(s, at(1), open).go).toBe(true);
+    expect(decide(s, at(1), open, claudeOnly).go).toBe(true);
     const full: State = { ...s, window: { ...s.window!, claudeUtilization: 1 } };
-    expect(decide(full, at(1), open).go).toBe(false);
+    expect(decide(full, at(1), open, claudeOnly).go).toBe(false);
   });
 });
 
@@ -64,7 +97,7 @@ describe("resetWindow", () => {
     expect(r.state.paused.claude).toBeUndefined();
     expect(r.state.paused.cursor?.until).toBe("manual");
     expect(r.released).toEqual([{ tool: "claude", taskId: "p1" }]);
-    expect(decide(r.state, at(1), { hours: 5, stopAtUtilization: 1 }).go).toBe(false); // cursor still paused
+    expect(decide(r.state, at(1), { hours: 5, stopAtUtilization: 1 }, { available: ["cursor"], roles: DEFAULT_ROLES }).go).toBe(false); // cursor still paused
   });
 });
 

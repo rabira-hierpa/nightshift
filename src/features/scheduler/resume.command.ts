@@ -1,11 +1,11 @@
 /** `nightshift resume`: clears a pause after you've checked your plan, and puts its task back to Ready. */
 import { createContext } from "../../context.js";
 import type { Command } from "../../shared/command.js";
-import type { Tool } from "../../shared/state.js";
+import { AGENT_IDS, isAgentId } from "../../shared/agents.js";
 
 async function resume(which: string | undefined): Promise<void> {
   const { store, board } = createContext();
-  const tools: Tool[] = which === "claude" || which === "cursor" ? [which] : ["claude", "cursor"];
+  const tools = isAgentId(which) ? [which] : [...AGENT_IDS];
   const s = store.read();
   for (const tool of tools) {
     const p = s.paused[tool];
@@ -19,7 +19,7 @@ async function resume(which: string | undefined): Promise<void> {
 
 export const resumeCommand: Command = {
   name: "resume",
-  args: "[claude|cursor|all]",
+  args: "[claude|cursor|local|all]",
   summary: "Clear a pause after you've checked your plan",
   run: (argv) => resume(argv[0]),
 };

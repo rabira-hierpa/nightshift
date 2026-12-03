@@ -80,7 +80,7 @@ function brief(task: Task): string {
 }
 
 export function planPrompt(task: Task, checks: string[]): string {
-  return `You are the planner in an automated pipeline. A separate coding agent (Cursor) will implement your plan; you must not edit files.
+  return `You are the planner in an automated pipeline. A separate coding agent will implement your plan; you must not edit files.
 
 ${brief(task)}
 
@@ -160,21 +160,28 @@ export function issueBody(task: Task): string {
   return `${task.body}\n\n### Acceptance criteria\n${task.acceptanceCriteria}\n\n---\nTracked in Notion as ${task.key}. Picked up automatically by nightshift.`;
 }
 
-export function prBody(task: Task, plan: Plan, review: Review | undefined, checkReport: string, issueNo: string | undefined): string {
+/** Who did what, for the PR body: e.g. { plan: "Claude Code", code: "Cursor", review: "Claude Code" }. */
+export interface Credits {
+  plan: string;
+  code: string;
+  review: string;
+}
+
+export function prBody(task: Task, plan: Plan, review: Review | undefined, checkReport: string, issueNo: string | undefined, by: Credits): string {
   return [
     issueNo ? `Closes #${issueNo}` : "",
     `**${task.key}: ${task.title}**`,
     "",
-    "### Plan (Claude Code)",
+    `### Plan (${by.plan})`,
     renderPlan(plan),
     "",
     "### Checks",
     checkReport,
     "",
-    "### Review (Claude Code)",
+    `### Review (${by.review})`,
     review ? renderReview(review) : "Not reviewed (see the task in Notion).",
     "",
     "---",
-    "Planned and reviewed by Claude Code, written by Cursor, run by nightshift. A human merges.",
+    `Planned by ${by.plan}, written by ${by.code}, reviewed by ${by.review}; run by nightshift. A human merges.`,
   ].join("\n");
 }

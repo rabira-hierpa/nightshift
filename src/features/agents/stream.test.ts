@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../../shared/config.js";
 import { PLAN_SCHEMA } from "../pipeline/prompts.js";
 import { claudeArgs, inspectClaudeLine } from "./claude.js";
-import { inspectCursorLine } from "./cursor.js";
+import { cursorArgs, inspectCursorLine } from "./cursor.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -11,9 +11,17 @@ const cfg = parseConfig({
 
 describe("claude stream", () => {
   it("passes the prompt on stdin and keeps Claude read-only", () => {
-    const args = claudeArgs(cfg.claude, { schema: PLAN_SCHEMA, model: "opus" });
+    const args = claudeArgs(cfg.agents.claude, { schema: PLAN_SCHEMA, model: "opus" });
     expect(args).toEqual(expect.arrayContaining(["-p", "--permission-mode", "dontAsk", "--permission-prompts", "none", "--disallowedTools", "Edit,Write,NotebookEdit", "--model", "opus"]));
     expect(args).not.toContain("--max-budget-usd");
+    expect(args).toContain("--json-schema");
+  });
+
+  it("lets Claude edit when it is the coding agent", () => {
+    const args = claudeArgs(cfg.agents.claude, { write: true });
+    expect(args.join(" ")).toContain("Edit,Write");
+    expect(args).not.toContain("--disallowedTools");
+    expect(args).not.toContain("--json-schema");
   });
 
   it("stops on a rejected rate-limit event and reports utilization", () => {
@@ -27,6 +35,15 @@ describe("claude stream", () => {
   it("ignores ordinary messages and non-JSON", () => {
     expect(inspectClaudeLine(JSON.stringify({ type: "assistant", message: { content: "usage limit" } })).hit).toBeUndefined();
     expect(inspectClaudeLine("Waiting for background work").parsed).toBeUndefined();
+  });
+});
+
+describe("cursor args", () => {
+  it("drops --force and sets a read-only mode for plans and reviews", () => {
+    const plan = cursorArgs(cfg.agents.cursor, { cwd: "/r", prompt: "x", readOnly: "plan", model: "auto" });
+    expect(plan).not.toContain("--force");
+    expect(plan).toEqual(expect.arrayContaining(["--mode", "plan", "--model", "auto"]));
+    expect(cursorArgs(cfg.agents.cursor, { cwd: "/r", prompt: "x" })).toContain("--force");
   });
 });
 

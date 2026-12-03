@@ -110,6 +110,7 @@ const cfg = parseConfig({
   apps: [{ name: "App", repoPath: repo, githubRepo: "acme/app", setupCommand: "", checks: ["test -f feature.txt"], createIssues: true }],
 });
 const app = cfg.apps[0]!;
+const AGENTS = { plan: "claude", code: "cursor", review: "claude" } as const;
 
 beforeEach(() => {
   delete process.env.FAKE_CLAUDE;
@@ -123,7 +124,7 @@ describe("runTask", () => {
     const board = new FakeBoard();
     const util: number[] = [];
     const task = makeTask();
-    const out = await runTask({ cfg, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: (i) => i.utilization !== undefined && util.push(i.utilization) }, task, app);
+    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: (i) => i.utilization !== undefined && util.push(i.utilization) }, task, app);
 
     expect(out.ok).toBe(true);
     expect(out.prUrl).toBe("https://github.com/acme/app/pull/7");
@@ -141,14 +142,14 @@ describe("runTask", () => {
   it("opens a draft and blocks the task when review keeps asking for changes", async () => {
     process.env.FAKE_REVIEW = "request_changes";
     const board = new FakeBoard();
-    const out = await runTask({ cfg, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app);
+    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app);
     expect(out.ok).toBe(false);
     expect(board.statuses().at(-1)).toBe("Blocked");
   });
 
   it("stops with a window limit when Claude's 5-hour window is rejected", async () => {
     process.env.FAKE_CLAUDE = "limit";
-    const err = await runTask({ cfg, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LimitReachedError);
     expect((err as LimitReachedError).hit.kind).toBe("window");
     expect((err as LimitReachedError).hit.resetsAt?.getTime()).toBe(1_900_000_000_000);
@@ -156,7 +157,7 @@ describe("runTask", () => {
 
   it("stops immediately if Claude starts using paid overage", async () => {
     process.env.FAKE_CLAUDE = "overage";
-    const err = await runTask({ cfg, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
     expect((err as LimitReachedError).hit.kind).toBe("overage");
   });
 
@@ -164,12 +165,12 @@ describe("runTask", () => {
     process.env.FAKE_CURSOR = "paywall";
     const task = makeTask();
     const board = new FakeBoard();
-    const err = await runTask({ cfg, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app).catch((e: unknown) => e);
     expect((err as LimitReachedError).hit).toMatchObject({ tool: "cursor", kind: "paywall" });
 
     delete process.env.FAKE_CURSOR;
     const again = new FakeBoard();
-    const out = await runTask({ cfg, board: again as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app);
+    const out = await runTask({ cfg, agents: AGENTS, board: again as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app);
     expect(out.ok).toBe(true);
     expect(again.sections[0]).toBe("Review (Claude Code)"); // no second plan
     expect(JSON.parse(readFileSync(join(stateDir, "plans", `${task.key}.json`), "utf8")).summary).toBe("Add feature.txt");

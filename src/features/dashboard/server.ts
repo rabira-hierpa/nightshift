@@ -11,7 +11,10 @@ import { createContext, type AppContext } from "../../context.js";
 import { readRawConfig, writeRawConfig } from "../../shared/config.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { appIcon } from "../icons/logo.js";
-import { CLAUDE_MODELS, currentModels, cursorModels, saveModels } from "../models/models.js";
+import { currentSettings, modelChoices, saveAgentSettings, type AgentSettings } from "../models/models.js";
+import { detectAgents, modelFor, resolveRoles, type AgentStatus } from "../agents/registry.js";
+import { listLocalModels } from "../agents/local.js";
+import { ROLES } from "../../shared/agents.js";
 import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { snapshot } from "../status/snapshot.js";
@@ -123,6 +126,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   const reload = (): void => {
     ({ cfg, store, board, configPath } = createContext());
     boardCache = undefined;
+    agentsCache = undefined;
   };
   const appInfo = (): unknown[] =>
     cfg.apps.map((a) => {
@@ -167,6 +171,19 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
     });
   }
 
+  // Agent detection asks the local model server too: cache it briefly.
+  let agentsCache: { at: number; list: AgentStatus[] } | undefined;
+  const agents = async (fresh = false): Promise<AgentStatus[]> => {
+    if (fresh || !agentsCache || Date.now() - agentsCache.at > 30_000) agentsCache = { at: Date.now(), list: await detectAgents(cfg) };
+    return agentsCache.list;
+  };
+  const jobs = async () => {
+    const list = await agents();
+    const usable = new Set(list.filter((a) => a.available && !store.read().paused[a.id]).map((a) => a.id));
+    const { assignment } = resolveRoles(cfg.roles, (id) => usable.has(id));
+    return Object.fromEntries(ROLES.map((r) => [r, assignment[r] ? { agent: assignment[r], model: modelFor(cfg, assignment[r]!, r) ?? null } : null]));
+  };
+
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     // The logo is public (it's in the repo), so the browser can fetch the favicon without the token.
@@ -191,7 +208,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
             snapshot: snapshot(cfg, store),
             stats: computeStats(readTail(store.logFile, STATS_BYTES)),
             apps: appInfo(),
-            models: currentModels(cfg),
+            jobs: await jobs(),
           });
           return;
         case "/api/app-logo": {
@@ -217,21 +234,32 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           }
           reload();
           return json(res, { ok: true, addedAppOptions: await board.ensureAppOptions(cfg.apps.map((a) => a.name)).catch(() => []) });
-        case "/api/models":
-          if (req.method === "GET") {
-            const cursor = await cursorModels(cfg).catch(() => []);
-            return json(res, { current: currentModels(cfg), claude: CLAUDE_MODELS, cursor });
+        case "/api/agents":
+          return json(res, { agents: await agents(url.searchParams.has("refresh")), jobs: await jobs() });
+        case "/api/local/test": {
+          // Tests the local server settings from the form before they are saved.
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          const body = (await readJson(req)) as Partial<typeof cfg.agents.local>;
+          const local = { ...cfg.agents.local, ...(body?.baseUrl ? { baseUrl: String(body.baseUrl) } : {}), allowRemote: body?.allowRemote === true, apiKeyEnv: body?.apiKeyEnv ? String(body.apiKeyEnv) : cfg.agents.local.apiKeyEnv };
+          try {
+            return json(res, { ok: true, models: await listLocalModels(local, 5000) });
+          } catch (e) {
+            return json(res, { ok: false, error: (e instanceof Error ? e.message : String(e)).replace(/ ECONNREFUSED$/, "") });
           }
+        }
+        case "/api/models":
+          if (req.method === "GET") return json(res, { current: currentSettings(cfg), choices: await modelChoices(cfg) });
           if (req.method !== "POST") return json(res, { error: "GET or POST" }, 405);
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
           try {
-            const body = (await readJson(req)) as { plan?: string; review?: string; code?: string };
-            saveModels({ plan: body?.plan, review: body?.review, code: body?.code }, configPath);
+            saveAgentSettings((await readJson(req)) as Partial<AgentSettings>, configPath);
           } catch (e) {
-            return json(res, { error: "Couldn't save the models.", issues: configErrors(e) }, 400);
+            return json(res, { error: "Couldn't save the agents and models.", issues: configErrors(e) }, 400);
           }
           reload();
-          return json(res, { ok: true, current: currentModels(cfg) });
+          agentsCache = undefined;
+          return json(res, { ok: true, current: currentSettings(cfg) });
         case "/api/icons/sync":
           if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);

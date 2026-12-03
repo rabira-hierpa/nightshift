@@ -7,7 +7,7 @@
   <key>ProgramArguments</key>
   <array>
     <string>__NODE__</string>
-    <string>__DIR__/dist/cli.js</string>
+    <string>__CLI__</string>
     <string>dashboard</string>
     <string>--port</string>
     <string>__PORT__</string>
@@ -21,7 +21,7 @@
     <key>HOME</key>
     <string>__HOME__</string>
     <key>NIGHTSHIFT_CONFIG</key>
-    <string>__DIR__/nightshift.config.json</string>
+    <string>__CONFIG__</string>
     <key>NIGHTSHIFT_LABEL</key>
     <string>__LABEL__</string>
   </dict>

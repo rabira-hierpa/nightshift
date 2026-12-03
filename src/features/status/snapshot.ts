@@ -1,5 +1,6 @@
 /** A point-in-time view of the scheduler: window, pauses, counters. Used by `status` and the dashboard. */
 import type { Config } from "../../shared/config.js";
+import { AGENT_IDS } from "../../shared/agents.js";
 import type { StateStore, Tool } from "../../shared/state.js";
 import { refresh, windowEnd } from "../scheduler/window.js";
 
@@ -27,7 +28,7 @@ export function snapshot(cfg: Config, store: StateStore, now = new Date()): Snap
       claudeUtilization: s.window.claudeUtilization,
       stopAtUtilization: cfg.window.stopAtUtilization,
     },
-    pauses: (["claude", "cursor"] as const).flatMap((tool) => {
+    pauses: AGENT_IDS.flatMap((tool) => {
       const p = s.paused[tool];
       return p ? [{ tool, until: p.until, reason: p.reason }] : [];
     }),

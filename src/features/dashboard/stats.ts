@@ -33,11 +33,11 @@ export type FailureKind = "Git push / hooks" | "Checks" | "Agent error" | "Timeo
 /** Buckets a failure message so the dashboard can show what usually goes wrong. */
 export function failureKind(detail: string): FailureKind {
   if (/Run ended without a result/.test(detail)) return "Cut off";
-  if (/ENOENT|command not found/i.test(detail) && !/git push/i.test(detail)) return "Missing program";
+  if (/ENOENT|command not found|ECONNREFUSED/i.test(detail) && !/git push/i.test(detail)) return "Missing program";
   if (/git push|pre-push|hook/i.test(detail)) return "Git push / hooks";
   if (/timed out/i.test(detail)) return "Timeout";
   if (/check|typecheck|lint|test/i.test(detail)) return "Checks";
-  if (/Claude|Cursor/i.test(detail)) return "Agent error";
+  if (/Claude|Cursor|local model|model server/i.test(detail)) return "Agent error";
   if (/worktree|setup|npm ci|install/i.test(detail)) return "Setup";
   return "Other";
 }
@@ -80,12 +80,12 @@ export function parseLine(raw: string): LogLine | undefined {
 
 const PHASE_RULES: [RegExp, Phase][] = [
   [/: worktree /, "setup"],
-  [/: (planning with Claude Code|reusing saved plan)/, "planning"],
-  [/: coding with Cursor/, "coding"],
+  [/: (planning with |reusing saved plan)/, "planning"],
+  [/: coding with /, "coding"],
   // Logged before the checks start; "checks round N: pass|fail" is logged after they end.
   [/: running checks/, "checks"],
-  [/: reviewing with Claude Code/, "review"],
-  [/: fix round \d+ with Cursor/, "fixing"],
+  [/: reviewing with /, "review"],
+  [/: fix round \d+ with /, "fixing"],
 ];
 
 const localDay = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

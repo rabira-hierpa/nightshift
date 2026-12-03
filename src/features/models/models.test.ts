@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseCursorModels, saveModels } from "./models.js";
+import { parseCursorModels, parseRoleValue, saveAgentSettings, saveRoleValues } from "./models.js";
+
+const tempConfig = (extra: object = {}): string => {
+  const path = join(mkdtempSync(join(tmpdir(), "ns-models-")), "c.json");
+  writeFileSync(path, JSON.stringify({ notion: { dataSourceId: "x" }, apps: [{ name: "A", repoPath: "/tmp", githubRepo: "o/r" }], ...extra }));
+  return path;
+};
 
 describe("models", () => {
   it("parses cursor-agent's model list", () => {
@@ -14,14 +20,31 @@ describe("models", () => {
     ]);
   });
 
-  it("saves choices into the config and clears with 'default'", () => {
-    const path = join(mkdtempSync(join(tmpdir(), "ns-models-")), "c.json");
-    const raw = { notion: { dataSourceId: "x" }, claude: { planModel: "opus" }, apps: [{ name: "A", repoPath: "/tmp", githubRepo: "o/r" }] };
-    writeFileSync(path, JSON.stringify(raw));
-    const cfg = saveModels({ plan: "default", review: "sonnet", code: "gpt-5.3-codex" }, path);
-    expect(cfg.claude.planModel).toBeUndefined();
-    expect(cfg.claude.reviewModel).toBe("sonnet");
-    expect(cfg.cursor.model).toBe("gpt-5.3-codex");
-    expect(JSON.parse(readFileSync(path, "utf8")).claude).toEqual({ reviewModel: "sonnet" });
+  it("parses role values", () => {
+    expect(parseRoleValue("claude:opus", "cursor")).toEqual({ agent: "claude", makeFirst: true, model: "opus" });
+    expect(parseRoleValue("cursor", "claude")).toEqual({ agent: "cursor", makeFirst: true });
+    expect(parseRoleValue("local:qwen3.5:9b", "claude")).toEqual({ agent: "local", makeFirst: true, model: "qwen3.5:9b" });
+    expect(parseRoleValue("qwen3.5:9b", "local")).toEqual({ agent: "local", makeFirst: false, model: "qwen3.5:9b" });
+    expect(parseRoleValue("default", "claude")).toEqual({ agent: "claude", makeFirst: false, model: null });
+    expect(parseRoleValue("claude:default", "cursor")).toEqual({ agent: "claude", makeFirst: true, model: null });
+  });
+
+  it("saves CLI values: agent order and per-role models", () => {
+    const path = tempConfig({ agents: { claude: { models: { plan: "opus" } } } });
+    const cfg = saveRoleValues({ plan: "default", review: "sonnet", code: "local:qwen3:8b" }, path);
+    expect(cfg.agents.claude.models).toEqual({ review: "sonnet" });
+    expect(cfg.roles.code).toEqual(["local", "cursor", "claude"]);
+    expect(cfg.agents.local.models.code).toBe("qwen3:8b");
+    expect(JSON.parse(readFileSync(path, "utf8")).roles).toEqual({ code: ["local", "cursor", "claude"] });
+  });
+
+  it("migrates old model settings and saves the dashboard form", () => {
+    const path = tempConfig({ claude: { planModel: "opus" }, cursor: { model: "auto" } });
+    const cfg = saveAgentSettings({ roles: { plan: ["cursor"], code: ["cursor", "cursor", "claude"], review: ["claude"] }, models: { claude: { review: "haiku" }, cursor: {}, local: {} }, localDefault: "qwen3:8b" }, path);
+    expect(cfg.roles).toEqual({ plan: ["cursor"], code: ["cursor", "claude"], review: ["claude"] });
+    expect(cfg.agents.claude.models).toEqual({ plan: "opus", review: "haiku" });
+    expect(cfg.agents.cursor.models).toEqual({ code: "auto" });
+    expect(cfg.agents.local.model).toBe("qwen3:8b");
+    expect(() => saveAgentSettings({ roles: { plan: [], code: ["cursor"], review: ["claude"] } }, path)).toThrow(/at least one/);
   });
 });

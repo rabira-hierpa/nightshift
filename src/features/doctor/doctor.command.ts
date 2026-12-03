@@ -1,30 +1,36 @@
 /** `nightshift doctor`: checks the setup, including what the scheduled job can see. */
 import { existsSync } from "node:fs";
+import { delimiter } from "node:path";
 import { createContext, type AppContext } from "../../context.js";
+import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
-import { run } from "../../shared/proc.js";
-import { plistPath, SCHEDULE_LABEL } from "../../shared/schedule.js";
-import { callClaude } from "../agents/claude.js";
-import { callCursor } from "../agents/cursor.js";
+import { findOnPath, run } from "../../shared/proc.js";
+import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
+import { pickScheduler } from "../schedule/index.js";
+import { SCHEDULE_LABEL } from "../schedule/names.js";
 
 interface Check {
   name: string;
   ok: boolean;
   detail: string;
+  /** Not a failure: shown with a dash, doesn't fail the exit code. */
+  info?: boolean;
 }
 
-async function probe(cmd: string, args: string[], cwd = process.cwd(), env?: NodeJS.ProcessEnv): Promise<{ ok: boolean; out: string }> {
+async function probe(cmd: string, args: string[], cwd = process.cwd()): Promise<{ ok: boolean; out: string }> {
   try {
-    const r = await run(cmd, args, { cwd, env, timeoutMs: 60_000 });
+    const r = await run(cmd, args, { cwd, timeoutMs: 60_000 });
     return { ok: r.code === 0, out: `${r.stdout}${r.stderr}`.trim() };
   } catch (e) {
     return { ok: false, out: e instanceof Error ? e.message : String(e) };
   }
 }
 
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 export async function doctor(live: boolean): Promise<void> {
   const checks: Check[] = [];
-  const add = (name: string, ok: boolean, detail: string): void => void checks.push({ name, ok, detail });
+  const add = (name: string, ok: boolean, detail: string, info = false): void => void checks.push({ name, ok, detail, info });
 
   add("node >= 22", Number(process.versions.node.split(".")[0]) >= 22, process.versions.node);
   let ctx: AppContext | undefined;
@@ -32,33 +38,42 @@ export async function doctor(live: boolean): Promise<void> {
     ctx = createContext();
     add("config", true, ctx.configPath);
   } catch (e) {
-    add("config", false, e instanceof Error ? e.message : String(e));
+    add("config", false, message(e));
   }
   if (ctx) {
     const { cfg, board } = ctx;
     try {
       add("notion", true, `connected to "${await board.ping()}"`);
     } catch (e) {
-      add("notion", false, `${e instanceof Error ? e.message : String(e)} (share the Tasks database with your integration)`);
+      add("notion", false, `${message(e)} (share the Tasks database with your integration)`);
     }
 
-    const cv = await probe(cfg.claude.command, ["--version"]);
-    add("claude installed", cv.ok, cv.out.split("\n")[0] ?? "");
-    const auth = await probe(cfg.claude.command, ["auth", "status", "--json"]);
-    try {
-      const a = JSON.parse(auth.out) as { loggedIn?: boolean; authMethod?: string };
-      add("claude uses your subscription", a.loggedIn === true && a.authMethod !== "api_key", `loggedIn=${a.loggedIn} authMethod=${a.authMethod} (api_key would bill per token)`);
-    } catch {
-      add("claude uses your subscription", false, auth.out.slice(0, 200));
+    // Agents: one is enough. Missing ones are information, not failures.
+    const agents = await detectAgents(cfg);
+    for (const a of agents) add(`agent ${a.label}`, a.available, a.detail, !a.available);
+    const usable = new Set(agents.filter((a) => a.available).map((a) => a.id));
+    const { assignment, missing } = resolveRoles(cfg.roles, (id) => usable.has(id));
+    for (const role of ROLES) {
+      const id = assignment[role];
+      add(`${role} job`, !!id, id ? `${AGENT_LABELS[id]} · ${modelFor(cfg, id, role) ?? "default model"}` : `no usable agent among ${cfg.roles[role].join(", ")}`);
     }
+    if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, or a local model server (see README)");
 
-    const cur = await probe(cfg.cursor.command, ["--version"]);
-    add("cursor CLI installed", cur.ok, cur.out.split("\n")[0] ?? "install: curl https://cursor.com/install -fsS | bash");
-    if (cur.ok) {
-      const help = (await probe(cfg.cursor.command, ["--help"])).out;
-      const missing = cfg.cursor.args.filter((a) => a.startsWith("-") && !help.includes(a));
-      add("cursor CLI flags", missing.length === 0, missing.length ? `not in --help: ${missing.join(" ")}; adjust cursor.args` : cfg.cursor.args.join(" "));
-      const st = await probe(cfg.cursor.command, ["status"]);
+    if (usable.has("claude")) {
+      const auth = await probe(cfg.agents.claude.command, ["auth", "status", "--json"]);
+      try {
+        const a = JSON.parse(auth.out) as { loggedIn?: boolean; authMethod?: string };
+        add("claude uses your subscription", a.loggedIn === true && a.authMethod !== "api_key", `loggedIn=${a.loggedIn} authMethod=${a.authMethod} (api_key would bill per token)`);
+      } catch {
+        add("claude uses your subscription", false, auth.out.slice(0, 200));
+      }
+    }
+    if (usable.has("cursor")) {
+      const c = cfg.agents.cursor;
+      const help = (await probe(c.command, ["--help"])).out;
+      const missingFlags = c.args.filter((a) => a.startsWith("-") && !help.includes(a));
+      add("cursor CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.cursor.args` : c.args.join(" "));
+      const st = await probe(c.command, ["status"]);
       add("cursor signed in", st.ok && !/not (logged|signed) in/i.test(st.out), st.out.split("\n").slice(0, 2).join(" "));
     }
 
@@ -69,67 +84,58 @@ export async function doctor(live: boolean): Promise<void> {
       add(`repo ${app.name}`, origin.ok, origin.ok ? `${app.repoPath} → ${origin.out}` : `${app.repoPath}: ${origin.out}`);
     }
 
-    if (process.platform === "darwin") {
-      const uid = process.getuid?.() ?? 0;
-      const ld = await probe("launchctl", ["print", `gui/${uid}/${SCHEDULE_LABEL}`]);
-      add("schedule (launchd)", ld.ok, ld.ok ? "loaded" : "not loaded: run scripts/install.sh");
-      if (ld.ok) {
-        // The schedule runs with launchd's PATH, not this terminal's: check it finds the tools.
-        // Read PATH from the job's own plist: launchctl print also lists launchd's default PATH.
-        const plist = plistPath(SCHEDULE_LABEL);
-        const pathOut = await probe("plutil", ["-extract", "EnvironmentVariables.PATH", "raw", plist]);
-        const jobPath = pathOut.ok ? pathOut.out.trim() : undefined;
-        const tools = [cfg.claude.command, cfg.cursor.command, "gh", "git"];
-        const found = jobPath
-          ? await probe("/bin/zsh", ["-c", `for t in ${tools.map((t) => `'${t}'`).join(" ")}; do command -v "$t" >/dev/null || echo "$t"; done`], process.cwd(), { HOME: process.env.HOME, USER: process.env.USER, PATH: jobPath })
-          : undefined;
-        const missing = found?.out.trim();
-        add("schedule finds the tools", !!jobPath && !!found?.ok && !missing,
-          !jobPath ? "the job sets no PATH: run scripts/install.sh again" : missing ? `not on the job's PATH: ${missing.split("\n").join(", ")}; run scripts/install.sh again` : tools.join(", "));
+    // The schedule runs with its own PATH, not this terminal's: check it finds the tools.
+    try {
+      const scheduler = await pickScheduler();
+      const st = await scheduler.status(SCHEDULE_LABEL);
+      add(`schedule (${scheduler.name})`, st.installed, st.detail);
+      if (st.installed && st.jobPath !== undefined) {
+        const tools = ["git", "gh", ...(["claude", "cursor"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
+        const notFound = tools.filter((t) => !findOnPath(t, st.jobPath));
+        add("schedule finds the tools", notFound.length === 0, notFound.length ? `not on the job's PATH: ${notFound.join(", ")}; run \`nightshift install\` again` : tools.join(", "));
         // Repo hooks and checks may need more (bun, pnpm, flutter...): the job should see what this terminal sees.
-        if (jobPath) {
-          const jobDirs = new Set(jobPath.split(":"));
-          const notInJob = (process.env.PATH ?? "").split(":").filter((d) => d && !jobDirs.has(d) && existsSync(d));
-          add("schedule PATH matches this terminal", notInJob.length === 0,
-            notInJob.length ? `missing ${notInJob.join(", ")}: git hooks or checks that use them will fail; run scripts/install.sh from this terminal` : "same folders");
-        }
+        const jobDirs = new Set(st.jobPath.split(delimiter));
+        const notInJob = (process.env.PATH ?? "").split(delimiter).filter((d) => d && !jobDirs.has(d) && existsSync(d));
+        add("schedule PATH matches this terminal", notInJob.length === 0, notInJob.length ? `missing ${notInJob.join(", ")}: git hooks or checks that use them will fail; run \`nightshift install\` from this terminal` : "same folders");
       }
+    } catch (e) {
+      add("schedule", false, message(e));
     }
 
     if (live) {
-      try {
-        const r = await callClaude<{ ok: boolean }>(cfg.claude, {
-          cwd: cfg.apps[0]!.repoPath,
-          prompt: "Reply with ok=true. Do not read any files.",
-          schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false },
-          model: cfg.claude.reviewModel,
-          onRateLimit: (i) => add("claude window", i.status !== "rejected", `status=${i.status} type=${i.rateLimitType ?? "?"} utilization=${i.utilization ?? "?"}`),
-        });
-        add("claude live call", r.output.ok === true, "structured output parsed");
-      } catch (e) {
-        add("claude live call", false, e instanceof Error ? e.message : String(e));
-      }
-      try {
-        await callCursor({ ...cfg.cursor, args: cfg.cursor.args.filter((a) => a !== "--force") }, cfg.apps[0]!.repoPath, "Reply with the single word OK. Do not read or change any files.");
-        add("cursor live call", true, "completed");
-      } catch (e) {
-        add("cursor live call", false, e instanceof Error ? e.message : String(e));
+      const cwd = cfg.apps[0]!.repoPath;
+      const schema = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false };
+      for (const id of usable) {
+        try {
+          const r = await driver(cfg, id).ask<{ ok: boolean }>({
+            cwd,
+            role: "review",
+            schema,
+            prompt: "Reply with ok=true. Do not read or change any files.",
+            model: modelFor(cfg, id, "review"),
+            onClaudeRateLimit: (i) => add("claude window", i.status !== "rejected", `status=${i.status} type=${i.rateLimitType ?? "?"} utilization=${i.utilization ?? "?"}`),
+          });
+          add(`${AGENT_LABELS[id]} live call`, r.ok === true, "structured answer parsed");
+        } catch (e) {
+          add(`${AGENT_LABELS[id]} live call`, false, message(e));
+        }
       }
     }
   }
 
-  for (const c of checks) console.log(`${c.ok ? "✔" : "✘"} ${c.name}: ${c.detail}`);
+  for (const c of checks) console.log(`${c.ok ? "✔" : c.info ? "–" : "✘"} ${c.name}: ${c.detail}`);
   console.log(`
 Billing switches only you can set (nightshift can't read them):
   • Claude: claude.ai → Settings → Usage → turn "Usage credits" OFF.
-  • Cursor: dashboard → Spending → turn on-demand usage OFF (on The X Subscription: grok.com/dashboard/billing → monthly additional usage limit → 0).
-With both off, a limit makes the tools refuse instead of charge, and nightshift pauses and tells you.`);
-  if (checks.some((c) => !c.ok)) process.exitCode = 1;
+  • Cursor: dashboard → Spending → turn on-demand usage OFF.
+  • Local models: free on your own machine. A hosted OpenAI-compatible API is refused unless agents.local.allowRemote is true, because it can bill per token.
+With these off, a limit makes the tools refuse instead of charge, and nightshift pauses and tells you.`);
+  if (checks.some((c) => !c.ok && !c.info)) process.exitCode = 1;
 }
 
 export const doctorCommand: Command = {
   name: "doctor",
   args: "[--live]",
-  summary: "Check setup; --live also sends one tiny prompt to each tool",
+  summary: "Check setup; --live also sends one tiny prompt to each available agent",
   run: (argv) => doctor(argv.includes("--live")),
 };

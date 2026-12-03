@@ -38,14 +38,30 @@ export function inspectCursorLine(line: string): { result?: CursorLine; errorTex
   return {};
 }
 
-export async function callCursor(cfg: Config["cursor"], cwd: string, prompt: string): Promise<CursorOutcome> {
+type CursorConfig = Config["agents"]["cursor"];
+
+export interface CursorCall {
+  cwd: string;
+  prompt: string;
+  model?: string;
+  /** Read-only run for planning ("plan") or review ("ask"): no --force, and Cursor's own read-only mode. */
+  readOnly?: "plan" | "ask";
+}
+
+/** The arguments for one call. Read-only runs drop --force/--yolo and add --mode. */
+export function cursorArgs(cfg: CursorConfig, call: Omit<CursorCall, "cwd">): string[] {
+  const args = call.readOnly ? [...cfg.args.filter((a) => a !== "--force" && a !== "-f" && a !== "--yolo"), "--mode", call.readOnly] : [...cfg.args];
+  if (call.model) args.push("--model", call.model);
+  args.push(call.prompt);
+  return args;
+}
+
+export async function callCursor(cfg: CursorConfig, call: CursorCall): Promise<CursorOutcome> {
   const errors: string[] = [];
   let result: CursorLine | undefined;
   let hit: LimitHit | undefined;
-
-  const args = [...cfg.args];
-  if (cfg.model) args.push("--model", cfg.model);
-  args.push(prompt);
+  const args = cursorArgs(cfg, call);
+  const cwd = call.cwd;
 
   const res = await run(cfg.command, args, {
     cwd,

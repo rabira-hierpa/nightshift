@@ -6,33 +6,37 @@
 
 <p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
 
-It runs on your own Mac. You write tasks in Notion. Claude Code plans and reviews them. Cursor writes the code. You merge the pull request.
+It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
-nightshift never goes past your plans. When a tool hits a limit or a paywall, nightshift stops, marks the task **Blocked** with the reason, and notifies you. It never buys credits and never merges.
+The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
+
+nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges.
 
 ```
-Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: plan (read-only)
+Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (read-only)
       ▲                                                     │
-      │                                    Cursor: write code ◀─┐
+      │                                         code agent ◀─┐
       │                                                     │    │ fix rounds
       │                               checks (typecheck/lint/test) │
-      │                                  Claude Code: review ──────┘
-      └──── "In review" + PR link ◀── push + PR (you merge)
+      │                                      review agent ─────────┘
+      └──── "In review" + draft PR ◀── push + PR (you merge)
 ```
 
 ## What you need
 
-- A Mac (scheduling uses launchd) with **Node 22+**, `git` and `gh`.
-- A **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key.
-- A **Cursor** subscription with its CLI (`cursor-agent`).
+- macOS, Linux or Windows with **Node 22+**, `git` and `gh`.
+- **At least one agent:**
+  - a **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key;
+  - a **Cursor** subscription with its CLI (`cursor-agent`);
+  - a **local model** served over an OpenAI-compatible API (see [Local models](#local-models)).
 - A **Notion** workspace, and the GitHub repos you want worked on, cloned locally.
 
 ## Set it up
 
-1. **Turn off paid overflow on both plans.** This is what makes "never buy credits" a hard guarantee:
+1. **Turn off paid overflow on the plans you use.** This is what makes "never buy credits" a hard guarantee:
    - Claude: claude.ai → Settings → Usage → **Usage credits: off**.
    - Cursor: dashboard → Spending → **on-demand usage: off**.
-2. **Sign in to the CLIs:** `claude auth login`, `cursor-agent login`, `gh auth login`.
+2. **Sign in to the CLIs you have:** `claude auth login`, `cursor-agent login`, and `gh auth login`.
 3. **Clone and build:**
    ```sh
    git clone <this repo> nightshift && cd nightshift
@@ -44,14 +48,28 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: 
    node dist/cli.js setup --notion-page "<link to that page>"
    ```
    This creates every field nightshift uses and saves the board's id in your config.
-5. **Your apps:** edit `apps` in `nightshift.config.json`: name (it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
+5. **Your apps:** edit `apps` in `nightshift.config.json` (or the dashboard's Settings tab): name (it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
 6. **Schedule it.** Run this **from the terminal you use every day**: the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on).
    ```sh
-   ./scripts/install.sh             # run every 15 min + at login, dashboard always on
-   node dist/cli.js doctor          # every line should be ✔
-   node dist/cli.js doctor --live   # also sends one tiny prompt to each tool
+   ./scripts/install.sh             # macOS / Linux
    ```
-   Installed a new tool or changed your PATH? Run `./scripts/install.sh` again. `doctor` tells you when the schedule's PATH differs from your terminal's.
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # Windows
+   ```
+   Both build nightshift and run `nightshift install`, which uses the OS's own scheduler:
+
+   | OS | Runs every 15 min with | Dashboard |
+   |---|---|---|
+   | macOS | launchd (`~/Library/LaunchAgents`) | launchd, always on |
+   | Linux | a systemd user timer, or cron without systemd | systemd service, or cron `@reboot` |
+   | Windows | Task Scheduler (`nightshift\…` tasks, no console window) | started at logon |
+
+   Then check everything:
+   ```sh
+   node dist/cli.js doctor          # ✔ = good, – = optional agent not installed
+   node dist/cli.js doctor --live   # also sends one tiny prompt to each available agent
+   ```
+   Installed a new tool or changed your PATH? Run `nightshift install` again. `doctor` tells you when the schedule's PATH differs from your terminal's. On Linux, `loginctl enable-linger $USER` keeps the systemd timer running while you're logged out.
 
 ## Daily use
 
@@ -60,21 +78,60 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ Claude Code: 
 - **Dashboard:** http://127.0.0.1:4777 has three tabs:
   - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
   - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
-  - **Settings:** models, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
+  - **Settings:** agents and jobs, the local model server, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
 - **App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
 
-## Models
+## Agents and jobs
 
-Claude Code plans and reviews, and Cursor writes the code. Unset means the tool's own default.
+nightshift has three jobs: **plan** and **review** (read-only) and **code**. Each job has an order of agents. It goes to the first one that is installed, turned on and not paused:
+
+| Job | Default order |
+|---|---|
+| plan | Claude Code → Cursor → local model |
+| code | Cursor → Claude Code → local model |
+| review | Claude Code → Cursor → local model |
+
+So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
 
 ```sh
-nightshift models                                   # what's in use
-nightshift models --list                            # choices (Cursor's come from `cursor-agent models`)
-nightshift models --plan opus --review sonnet --code auto
-nightshift models --code default                    # back to the tool's default
+nightshift models                                       # who does each job, with which model
+nightshift models --list                                # model choices for each agent
+nightshift models --plan claude:opus --review claude:sonnet --code cursor:auto
+nightshift models --code local:qwen3-coder              # put the local model first for coding
+nightshift models --review haiku                        # model for the job's first agent
+nightshift models --code cursor:default                 # back to the agent's default model
 ```
 
-The same fields are on the dashboard's Settings tab. Bigger models use more of your plan per task. nightshift still stops at the limit and never buys credits.
+An agent name alone (`--code claude`) moves it to the front for that job. The order and the models are also on the dashboard's Settings tab, along with an On switch per agent. Set `roles` in the config to change the full order. Bigger models use more of your plan per task. nightshift still stops at the limit and never buys credits.
+
+## Local models
+
+Any server with an OpenAI-compatible `/v1/chat/completions` endpoint works. nightshift runs the agent loop itself: the model gets tools to list, read and search files, and when coding, to write and edit files and run commands. All of them are confined to the task's worktree, and `.git` is off limits. The model **must support tool calls**. Good choices: `qwen3-coder`, `qwen2.5-coder`, `gpt-oss`, `devstral`, `llama3.1`+.
+
+**Ollama:**
+```sh
+ollama pull qwen3-coder
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve      # the 4k default is too small for coding
+```
+**LM Studio:** load a model and start the server (Developer tab). It listens on `http://localhost:1234/v1`.
+
+Then turn it on, in Settings → Local model on the dashboard, or in the config:
+```json
+"agents": {
+  "local": { "enabled": true, "baseUrl": "http://localhost:11434/v1", "model": "qwen3-coder" }
+}
+```
+
+| Setting | Default | |
+|---|---|---|
+| `baseUrl` | `http://localhost:11434/v1` | The server's OpenAI-compatible base URL. |
+| `model` | the server's first model | Default model. `models.plan/code/review` override it per job. |
+| `apiKeyEnv` | none | Name of a variable in `.env` holding a key, for servers that want one. |
+| `maxSteps` | `80` | Tool calls per job before giving up. |
+| `timeoutMinutes` | `60` | Per job. |
+| `allowRemote` | `false` | nightshift refuses servers outside this machine and your private network (LAN, Tailscale) because hosted APIs bill per token. Set to `true` only if you mean it. |
+
+Local models are free to run but slower and less capable than Claude or Cursor. They do well with small, well-specified tasks. A good setup is the local model coding and Claude reviewing, or the local model as the last fallback.
 
 ## Commands
 
@@ -82,13 +139,15 @@ The same fields are on the dashboard's Settings tab. Bigger models use more of y
 |---|---|
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
 | `nightshift status` | Window, pauses and board counts in the terminal. |
-| `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install.sh` keeps one running. |
-| `nightshift models [--plan] [--review] [--code] [--list]` | Shows or sets the planning, review and coding models. |
+| `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install` keeps one running. |
+| `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
 | `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
-| `nightshift resume [claude\|cursor\|all]` | Clears a pause after you've checked your plan. |
+| `nightshift resume [claude\|cursor\|local\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
 | `nightshift setup [--notion-page <link>]` | Creates the config and .env, and the Notion board. |
+| `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
+| `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |
 
 Use them as `node dist/cli.js <command>` or `npm link` once for a global `nightshift`.
 
@@ -96,31 +155,32 @@ Use them as `node dist/cli.js <command>` or `npm link` once for a global `nights
 
 | Guard | What it does |
 |---|---|
-| Claude's 5-hour limit | nightshift keeps starting Ready tasks until Claude Code itself reports the 5-hour limit. It then pauses Claude until the reset time Claude gives, and the task goes back to **Ready** by itself. There's no fixed task count. |
+| Claude's 5-hour limit | nightshift keeps starting Ready tasks until Claude Code itself reports the 5-hour limit. It then pauses Claude until the reset time Claude gives. Claude's jobs go to the next agent in line; with no other agent, the task goes back to **Ready** by itself after the reset. There's no fixed task count. |
 | Headroom (optional) | Set `window.stopAtUtilization` (e.g. `0.8`) to stop starting tasks at that share of Claude's window, so you keep some for yourself. The default `1` uses it all. `window.maxTasksPerWindow` adds an optional task cap. |
 | Manual reset | `nightshift reset`, or **Reset window** on the dashboard, starts a fresh window now, clears timed pauses and starts a run. Paywall pauses still need `nightshift resume`. If Claude's limit hasn't really reset, the run just stops at the limit again. |
 | Weekly limit hit | The tool is paused until its reset. The task goes back to **Ready** by itself afterwards. |
-| Paywall / plan used up | The tool is paused until you run `nightshift resume`. You get a notification and a Notion comment. |
+| Paywall / plan used up | The agent is paused until you run `nightshift resume`. You get a notification and a Notion comment. |
+| Local server limits | HTTP 429 pauses the local model until its Retry-After time. 402 (payment) and 401/403 (key refused) pause it until `nightshift resume`. |
 | Paid overage detected | Claude Code reports `isUsingOverage`. nightshift kills the run at once. |
 | Pay-per-token keys | API-key variables are removed from the agents' environment, and `doctor` fails if Claude is signed in with an API key. |
-| Missing program | A `command not found` or `ENOENT` stops the whole run, so one setup problem doesn't fail every task in the window. |
+| Missing program | A `command not found`, `ENOENT`, or a local model server that isn't answering stops the whole run, so one setup problem doesn't fail every task in the window. |
 
 Work done before a pause or failure stays on the task's branch and worktree (`~/.nightshift/worktrees`). On the next run nightshift reuses the saved plan and the code already written, so it doesn't spend usage on them again.
 
 ## Install settings
 
-Environment variables for `scripts/install.sh`:
+`nightshift install` flags, or environment variables for the install scripts:
 
-| Variable | Default | |
-|---|---|---|
-| `NIGHTSHIFT_INTERVAL_SECONDS` | `900` | How often the board is checked. |
-| `NIGHTSHIFT_DASHBOARD_PORT` | `4777` | Dashboard port. |
-| `NIGHTSHIFT_DASHBOARD` | `1` | `0` skips the always-on dashboard. |
-| `NIGHTSHIFT_LABEL` | `dev.nightshift.run` | launchd label (the dashboard is `<label>.dashboard`). |
+| Flag | Variable | Default | |
+|---|---|---|---|
+| `--interval <s>` | `NIGHTSHIFT_INTERVAL_SECONDS` | `900` | How often the board is checked (cron and Task Scheduler round to minutes). |
+| `--port <n>` | `NIGHTSHIFT_DASHBOARD_PORT` | `4777` | Dashboard port. |
+| `--no-dashboard` | `NIGHTSHIFT_DASHBOARD=0` | | Skips the always-on dashboard. |
+| `--label <l>` | `NIGHTSHIFT_LABEL` | `dev.nightshift.run` | Job name (the dashboard is `<label>.dashboard`). |
 
-The dashboard listens on 127.0.0.1 only. To reach it from another machine, run `nightshift dashboard --host 0.0.0.0` with `NIGHTSHIFT_DASHBOARD_TOKEN` set, and open `http://<mac>:4777/?token=<token>`. It refuses to listen beyond localhost without a token. Prefer a private network such as Tailscale over the open internet.
+The dashboard listens on 127.0.0.1 only. To reach it from another machine, run `nightshift dashboard --host 0.0.0.0` with `NIGHTSHIFT_DASHBOARD_TOKEN` set, and open `http://<host>:4777/?token=<token>`. It refuses to listen beyond localhost without a token. Prefer a private network such as Tailscale over the open internet.
 
-`./scripts/uninstall.sh` removes both jobs. Config, state and worktrees stay.
+`nightshift uninstall` (or `scripts/uninstall.sh` / `scripts\uninstall.ps1`) removes both jobs. Config, state and worktrees stay.
 
 ## Project layout
 
@@ -132,15 +192,17 @@ src/
   context.ts             wires config, state and the Notion board
   shared/                config, state store, process runner, notifications, command type
   features/
-    scheduler/           `run` and `resume`, usage-window rules
+    scheduler/           `run`, `reset` and `resume`, usage-window rules, who does each job
+    schedule/            `install`/`uninstall`: launchd, systemd, cron, Task Scheduler
     pipeline/            one task end to end: plan → code → checks → review → PR; prompts
-    agents/              Claude Code and Cursor CLI drivers, limit/paywall detection
+    agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
+                         agent loop and its tools), detection, limit/paywall detection
     board/               Notion Tasks board
     git/                 worktrees, branches, issues, PRs
     status/              `status` and the shared snapshot
     dashboard/           `dashboard`: HTTP server, log stats, the page (overview, board, settings)
     icons/               `icons`: logo detection, Notion page icons
-    models/              `models`: model choices for each step
+    models/              `models`: agent order and model for each job
     doctor/              `doctor`
     setup/               `setup`, Notion board creation
 ```
@@ -148,9 +210,10 @@ src/
 ## Notes
 
 - The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically.
-- Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `./scripts/install.sh` again from your terminal.
-- Logs: `~/.nightshift/nightshift.log` (also in the dashboard) and `~/.nightshift/launchd.*.log`.
-- `npm test` runs the unit tests plus an end-to-end test that uses fake `claude`, `cursor-agent` and `gh` binaries against a real git repo.
+- Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `nightshift install` again from your terminal.
+- Logs: `~/.nightshift/nightshift.log` (also in the dashboard), plus the scheduler's own output in `~/.nightshift/` (`launchd.*.log`, `systemd.*.log`, `cron.out.log` or `task.out.log`).
+- `npm test` runs the unit tests, an end-to-end test with fake `claude`, `cursor-agent` and `gh` binaries against a real git repo, and the local agent loop against a scripted OpenAI-compatible server.
+- The Linux and Windows schedulers are covered by unit tests of the files they write; the macOS one is used daily. Reports from Linux and Windows are welcome.
 
 ## License
 

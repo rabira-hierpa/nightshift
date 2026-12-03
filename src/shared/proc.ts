@@ -1,4 +1,7 @@
-import { spawn } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
+import spawn from "cross-spawn";
+import type { AgentId } from "./agents.js";
 
 export interface RunOptions {
   cwd: string;
@@ -18,7 +21,10 @@ export interface RunResult {
   stoppedEarly: boolean;
 }
 
-/** Spawns without a shell; args are passed as-is, so prompt text is never shell-parsed. */
+/**
+ * Spawns without a shell; args are passed as-is, so prompt text is never shell-parsed.
+ * cross-spawn handles Windows: PATHEXT lookup and npm's .cmd shims (with safe argument escaping).
+ */
 export function run(command: string, args: string[], opts: RunOptions): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd: opts.cwd, env: opts.env ?? process.env, stdio: ["pipe", "pipe", "pipe"] });
@@ -42,8 +48,8 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
         }, opts.timeoutMs)
       : undefined;
 
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
+    child.stdout!.setEncoding("utf8");
+    child.stdout!.on("data", (chunk: string) => {
       stdout += chunk;
       pending += chunk;
       let idx: number;
@@ -56,8 +62,8 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
         }
       }
     });
-    child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (chunk: string) => {
+    child.stderr!.setEncoding("utf8");
+    child.stderr!.on("data", (chunk: string) => {
       stderr += chunk;
     });
     child.on("error", (err) => {
@@ -69,23 +75,44 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
       if (pending && opts.onStdoutLine && !stoppedEarly) opts.onStdoutLine(pending);
       resolve({ code, signal, stdout, stderr, timedOut, stoppedEarly });
     });
-    if (opts.input !== undefined) child.stdin.end(opts.input);
-    else child.stdin.end();
+    if (opts.input !== undefined) child.stdin!.end(opts.input);
+    else child.stdin!.end();
   });
 }
 
-/** Runs a command line through the login shell, for repo checks like "npm test". */
 /**
- * Runs a setup or check command line. Not a login shell (-c, not -lc): a login shell re-reads
- * ~/.zprofile, which can reorder PATH (e.g. `brew shellenv` puts Homebrew's node first) and so pick
- * a different node than the one the schedule was installed with.
+ * Runs a setup or check command line ("npm ci && npm test").
+ * POSIX: $SHELL -c (not -lc: a login shell re-reads ~/.zprofile, which can reorder PATH and pick
+ * another node than the schedule was installed with). Windows: cmd.exe, whose && works the same.
  */
 export function runShell(commandLine: string, opts: Omit<RunOptions, "onStdoutLine">): Promise<RunResult> {
-  return run(process.env.SHELL || "/bin/zsh", ["-c", commandLine], opts);
+  if (process.platform === "win32") return run(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", commandLine], opts);
+  return run(process.env.SHELL || "/bin/sh", ["-c", commandLine], opts);
+}
+
+/** Finds a program on PATH (or the given PATH) like `which`, including Windows' PATHEXT. */
+export function findOnPath(command: string, path = process.env.PATH ?? ""): string | undefined {
+  const exts = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").map((e) => e.toLowerCase())] : [""];
+  const isFile = (f: string): boolean => {
+    try {
+      return statSync(f).isFile();
+    } catch {
+      return false;
+    }
+  };
+  if (isAbsolute(command) || command.includes("/") || command.includes("\\")) return exts.map((e) => command + e).find(isFile);
+  for (const dir of path.split(delimiter).filter(Boolean)) {
+    if (!existsSync(dir)) continue;
+    for (const ext of exts) {
+      const f = join(dir, command + ext);
+      if (isFile(f)) return f;
+    }
+  }
+  return undefined;
 }
 
 /** Environment for the agents: drops variables that would switch them to pay-per-token billing. */
-export function agentEnv(tool: "claude" | "cursor", base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function agentEnv(tool: AgentId, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env = { ...base };
   const drop =
     tool === "claude"

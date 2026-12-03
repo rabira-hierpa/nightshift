@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { AGENT_IDS, DEFAULT_ROLES } from "./agents.js";
 
-const expandHome = (p: string): string => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
+export const expandHome = (p: string): string => (p === "~" ? homedir() : /^~[/\\]/.test(p) ? join(homedir(), p.slice(2)) : p);
 
 const AppSchema = z.object({
   /** Must match the "App" select option in Notion exactly. */
@@ -29,6 +31,10 @@ const AppSchema = z.object({
 });
 export type AppConfig = z.infer<typeof AppSchema>;
 
+const RoleModels = z
+  .object({ plan: z.string().optional(), code: z.string().optional(), review: z.string().optional() })
+  .prefault({});
+
 const ConfigSchema = z.object({
   notion: z.object({
     /** The Tasks data source id (collection://… without the prefix). */
@@ -48,47 +54,126 @@ const ConfigSchema = z.object({
        */
       stopAtUtilization: z.number().min(0).max(1).default(1),
     })
-    .default({ hours: 5, stopAtUtilization: 1 }),
-  claude: z
+    .prefault({}),
+  /** The agents nightshift may use. Each one is used only if it is enabled and installed (or reachable). */
+  agents: z
     .object({
-      command: z.string().default("claude"),
-      planModel: z.string().optional(),
-      reviewModel: z.string().optional(),
-      /** Per-call safety stop, in Claude Code's estimated USD (list price). Not a bill: a runaway guard. */
-      maxEstimatedUsdPerCall: z.number().positive().optional(),
-      timeoutMinutes: z.number().positive().default(30),
+      claude: z
+        .object({
+          enabled: z.boolean().default(true),
+          command: z.string().default("claude"),
+          /** Model per role; unset = Claude Code's default. Aliases like opus, sonnet, haiku work. */
+          models: RoleModels,
+          /** Per-call safety stop, in Claude Code's estimated USD (list price). Not a bill: a runaway guard. */
+          maxEstimatedUsdPerCall: z.number().positive().optional(),
+          timeoutMinutes: z.number().positive().default(30),
+        })
+        .prefault({}),
+      cursor: z
+        .object({
+          enabled: z.boolean().default(true),
+          command: z.string().default("cursor-agent"),
+          /** Arguments placed before the prompt when Cursor writes code. Verify with `cursor-agent --help` (nightshift doctor does). */
+          args: z.array(z.string()).default(["-p", "--force", "--trust", "--output-format", "stream-json"]),
+          models: RoleModels,
+          timeoutMinutes: z.number().positive().default(45),
+        })
+        .prefault({}),
+      local: z
+        .object({
+          /** Off until you turn it on: nightshift then talks to an OpenAI-compatible server. */
+          enabled: z.boolean().default(false),
+          /** Ollama: http://localhost:11434/v1 · LM Studio: http://localhost:1234/v1 · llama.cpp: http://localhost:8080/v1 */
+          baseUrl: z.string().url().default("http://localhost:11434/v1"),
+          /** Env var with an API key, if your server wants one. */
+          apiKeyEnv: z.string().optional(),
+          /** Default model for every role. Unset: the first model the server lists. It must support tool calls. */
+          model: z.string().optional(),
+          models: RoleModels,
+          /**
+           * Hosts outside this machine and your private network may bill per token, which nightshift
+           * can't cap. They are refused unless you set this.
+           */
+          allowRemote: z.boolean().default(false),
+          /** Tool-call rounds before a coding run stops. */
+          maxSteps: z.number().int().min(5).max(400).default(80),
+          temperature: z.number().min(0).max(2).default(0.2),
+          timeoutMinutes: z.number().positive().default(60),
+        })
+        .prefault({}),
     })
-    .default({ command: "claude", timeoutMinutes: 30 }),
-  cursor: z
+    .prefault({}),
+  /** Which agent does each job, best first. The first usable one (installed, enabled, not paused) is used. */
+  roles: z
     .object({
-      command: z.string().default("cursor-agent"),
-      /** Arguments placed before the prompt. Verify with `cursor-agent --help` (nightshift doctor does). */
-      args: z.array(z.string()).default(["-p", "--force", "--trust", "--output-format", "stream-json"]),
-      model: z.string().optional(),
-      timeoutMinutes: z.number().positive().default(45),
+      plan: z.array(z.enum(AGENT_IDS)).min(1).default(DEFAULT_ROLES.plan),
+      code: z.array(z.enum(AGENT_IDS)).min(1).default(DEFAULT_ROLES.code),
+      review: z.array(z.enum(AGENT_IDS)).min(1).default(DEFAULT_ROLES.review),
     })
-    .default({ command: "cursor-agent", args: ["-p", "--force", "--trust", "--output-format", "stream-json"], timeoutMinutes: 45 }),
-  /** Rounds of "checks failed / review asked for changes → Cursor fixes it". */
+    .prefault({}),
+  /** Rounds of "checks failed / review asked for changes → the coding agent fixes it". */
   maxFixRounds: z.number().int().min(0).max(5).default(2),
   notify: z
     .object({
-      macos: z.boolean().default(true),
+      /** Desktop notifications: macOS Notification Center, notify-send on Linux, a tray balloon on Windows. */
+      desktop: z.boolean().default(true),
       /** Optional ntfy.sh topic for phone push. Pick a long random name: topics are public. */
       ntfyTopic: z.string().optional(),
     })
-    .default({ macos: true }),
+    .prefault({}),
   stateDir: z.string().default("~/.nightshift").transform(expandHome),
   apps: z.array(AppSchema).min(1),
 });
 export type Config = z.infer<typeof ConfigSchema>;
 
+/** NIGHTSHIFT_CONFIG, else nightshift.config.json in the current folder, else the one in the nightshift folder itself. */
 export function defaultConfigPath(): string {
-  return process.env.NIGHTSHIFT_CONFIG ?? resolve(process.cwd(), "nightshift.config.json");
+  if (process.env.NIGHTSHIFT_CONFIG) return process.env.NIGHTSHIFT_CONFIG;
+  const here = resolve(process.cwd(), "nightshift.config.json");
+  if (existsSync(here)) return here;
+  // dist/shared/config.js or src/shared/config.ts → the package root, two levels up.
+  return fileURLToPath(new URL("../../nightshift.config.json", import.meta.url));
+}
+
+type Raw = Record<string, unknown>;
+const isObj = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Brings an older config file up to date: top-level claude/cursor sections with planModel,
+ * reviewModel and model move into agents.*.models; notify.macos becomes notify.desktop.
+ * Returns a new object; the input is not changed.
+ */
+export function migrateConfig(raw: unknown): unknown {
+  if (!isObj(raw)) return raw;
+  const out: Raw = { ...raw };
+  if ((isObj(out.claude) || isObj(out.cursor)) && !isObj(out.agents)) {
+    const agents: Raw = {};
+    if (isObj(out.claude)) {
+      const { planModel, reviewModel, ...rest } = out.claude;
+      agents.claude = { ...rest, models: dropUndefined({ plan: planModel, review: reviewModel }) };
+    }
+    if (isObj(out.cursor)) {
+      const { model, ...rest } = out.cursor;
+      agents.cursor = { ...rest, models: dropUndefined({ code: model }) };
+    }
+    out.agents = agents;
+  }
+  delete out.claude;
+  delete out.cursor;
+  if (isObj(out.notify) && "macos" in out.notify) {
+    const { macos, ...rest } = out.notify;
+    out.notify = { desktop: macos, ...rest };
+  }
+  return out;
+}
+
+function dropUndefined(o: Raw): Raw {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 }
 
 /** The config file as written (before defaults and ~ expansion): what `models` and the settings page edit. */
 export function readRawConfig(path = defaultConfigPath()): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  return migrateConfig(JSON.parse(readFileSync(path, "utf8"))) as Record<string, unknown>;
 }
 
 /** Validates, then writes the config file. Throws (and writes nothing) when it doesn't validate. */
@@ -99,7 +184,7 @@ export function writeRawConfig(raw: unknown, path = defaultConfigPath()): Config
 }
 
 export function parseConfig(raw: unknown): Config {
-  return ConfigSchema.parse(raw);
+  return ConfigSchema.parse(migrateConfig(raw));
 }
 
 export function loadConfig(path = defaultConfigPath()): Config {
