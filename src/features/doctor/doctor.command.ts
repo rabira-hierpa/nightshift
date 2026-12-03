@@ -81,7 +81,7 @@ export async function doctor(live: boolean): Promise<void> {
         const jobPath = pathOut.ok ? pathOut.out.trim() : undefined;
         const tools = [cfg.claude.command, cfg.cursor.command, "gh", "git"];
         const found = jobPath
-          ? await probe("/bin/zsh", ["-lc", `for t in ${tools.map((t) => `'${t}'`).join(" ")}; do command -v "$t" >/dev/null || echo "$t"; done`], process.cwd(), { HOME: process.env.HOME, USER: process.env.USER, PATH: jobPath })
+          ? await probe("/bin/zsh", ["-c", `for t in ${tools.map((t) => `'${t}'`).join(" ")}; do command -v "$t" >/dev/null || echo "$t"; done`], process.cwd(), { HOME: process.env.HOME, USER: process.env.USER, PATH: jobPath })
           : undefined;
         const missing = found?.out.trim();
         add("schedule finds the tools", !!jobPath && !!found?.ok && !missing,

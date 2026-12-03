@@ -28,3 +28,12 @@ describe("helpers", () => {
     expect(appleScriptString('say "hi" \\ bye')).toBe('"say \\"hi\\" \\\\ bye"');
   });
 });
+
+describe("runShell", () => {
+  it("keeps the caller's PATH (no login-profile reordering)", async () => {
+    const { runShell } = await import("./proc.js");
+    const PATH = "/usr/bin:/bin";
+    const res = await runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: process.env.HOME, PATH } });
+    expect(res.stdout).toBe(PATH);
+  });
+});

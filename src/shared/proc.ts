@@ -75,8 +75,13 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
 }
 
 /** Runs a command line through the login shell, for repo checks like "npm test". */
+/**
+ * Runs a setup or check command line. Not a login shell (-c, not -lc): a login shell re-reads
+ * ~/.zprofile, which can reorder PATH (e.g. `brew shellenv` puts Homebrew's node first) and so pick
+ * a different node than the one the schedule was installed with.
+ */
 export function runShell(commandLine: string, opts: Omit<RunOptions, "onStdoutLine">): Promise<RunResult> {
-  return run(process.env.SHELL || "/bin/zsh", ["-lc", commandLine], opts);
+  return run(process.env.SHELL || "/bin/zsh", ["-c", commandLine], opts);
 }
 
 /** Environment for the agents: drops variables that would switch them to pay-per-token billing. */
