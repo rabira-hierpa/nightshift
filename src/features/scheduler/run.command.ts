@@ -7,6 +7,7 @@ import type { State, StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil } from "../agents/limits.js";
 import type { TaskBoard } from "../board/board.js";
 import { syncTaskIcons } from "../icons/icons.js";
+import { syncMergedPullRequests } from "../merged/merged.js";
 import { runTask } from "../pipeline/pipeline.js";
 import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../shared/agents.js";
 import { detectAgents } from "../agents/registry.js";
@@ -52,6 +53,10 @@ async function tick(dryRun: boolean): Promise<void> {
       (r) => r.updated.length && log(`Set app icons on ${r.updated.join(", ")}`),
       (e: unknown) => log(`Couldn't set app icons: ${e instanceof Error ? e.message : String(e)}`),
     );
+    // Merged PRs → Done. Best effort too, and before agents are checked: it needs none.
+    if (!dryRun) {
+      await syncMergedPullRequests(cfg, board, store, log).catch((e: unknown) => log(`Couldn't check merged PRs: ${e instanceof Error ? e.message : String(e)}`));
+    }
 
     // Which agents this machine has right now: one subscription (or a local model) is enough.
     const statuses = await detectAgents(cfg);

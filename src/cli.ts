@@ -11,11 +11,12 @@ import { modelsCommand } from "./features/models/models.command.js";
 import { resetCommand } from "./features/scheduler/reset.command.js";
 import { resumeCommand } from "./features/scheduler/resume.command.js";
 import { runCommand } from "./features/scheduler/run.command.js";
+import { syncCommand } from "./features/merged/sync.command.js";
 import { setupCommand } from "./features/setup/setup.command.js";
 import { statusCommand } from "./features/status/status.command.js";
 import type { Command } from "./shared/command.js";
 
-const COMMANDS: Command[] = [runCommand, statusCommand, dashboardCommand, resetCommand, resumeCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand, installCommand, uninstallCommand];
+const COMMANDS: Command[] = [runCommand, statusCommand, dashboardCommand, resetCommand, resumeCommand, syncCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand, installCommand, uninstallCommand];
 
 function help(): string {
   const width = Math.max(...COMMANDS.map((c) => `${c.name} ${c.args ?? ""}`.length));
