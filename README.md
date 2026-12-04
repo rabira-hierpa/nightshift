@@ -19,7 +19,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
       │                                                     │    │ fix rounds
       │                               checks (typecheck/lint/test) │
       │                                      review agent ─────────┘
-      └──── "In review" + draft PR ◀── push + PR (you merge)
+      └──── "In review" + draft PR ◀── push + PR (you merge) ─▶ "Done"
 ```
 
 ## What you need
@@ -75,6 +75,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
 
 - Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
 - Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
+- **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window.
 - **Dashboard:** http://127.0.0.1:4777 has three tabs:
   - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
   - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
@@ -138,6 +139,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | Command | What it does |
 |---|---|
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
+| `nightshift sync` | Moves tasks whose PR you merged to Done (each run does this too). |
 | `nightshift status` | Window, pauses and board counts in the terminal. |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install` keeps one running. |
 | `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
