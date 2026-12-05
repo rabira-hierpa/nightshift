@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nightshift · Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020305}
+*{box-sizing:border-box}
+a{color:#4a8fe8;text-decoration:none}a:hover{color:#7fb0f0;text-decoration:underline}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid #4a8fe8;outline-offset:2px}
+input::placeholder{color:#8a8b93}
+.ns-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ns-tiles{display:grid;gap:12px;grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:1180px){.ns-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:640px){.ns-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (pointer:coarse){button,select,input{min-height:44px}}
+@keyframes nsBreathe{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+@keyframes nsPulse{0%,100%{box-shadow:0 0 0 0 rgba(67,181,129,0)}50%{box-shadow:0 0 0 4px rgba(67,181,129,.16)}}
+@keyframes nsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #020305; color: #e8e8ea; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<dc-import name="Header" active="overview" run-state="{{runState}}" hint-size="100%,64px"></dc-import>
+<main style="max-width: 1440px; margin: 0 auto; padding: 24px clamp(16px, 2.5vw, 32px) 48px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; padding: 4px 0">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<p style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">Saturday 5 December · last night 23:00 → 07:44 · 6 runs</p>
+<h1 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.35; color: #f2f2f3">Good morning. <a href="#recent-runs" style="color: #edbd86; text-decoration: underline; text-decoration-color: rgba(237, 189, 134, 0.45); text-underline-offset: 5px">3 draft PRs are waiting for you</a>, <a href="Board.dc.html" style="color: #edbd86; text-decoration: underline; text-decoration-color: rgba(237, 189, 134, 0.45); text-underline-offset: 5px">1 task is blocked</a>.</h1>
+</div>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #8a8b93">local · 127.0.0.1:4777</span>
+</div>
+
+<div class="ns-tiles">
+<div style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">PRs ready · 7 days</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.prs}}</span>
+<span style="font-size: 12px; color: #43b581">+11 vs the week before</span>
+</div>
+<div style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">Success rate</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.success}}</span>
+<span style="font-size: 12px; color: #8a8b93">runs that ended in a PR</span>
+</div>
+<div style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">First-pass rate</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.first}}</span>
+<span style="font-size: 12px; color: #8a8b93">PRs with no fix round · 0.4 fixes/run</span>
+</div>
+<div style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">Cycle time</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.cycle}}<span style="font-size: 12px; font-weight: 400; color: #8a8b93"> median</span></span>
+<span style="font-size: 12px; color: #8a8b93">p90 21m</span>
+</div>
+<div style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">Queue</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.queue}}<span style="font-size: 12px; font-weight: 400; color: #8a8b93"> Ready</span></span>
+<span style="font-size: 12px; color: #8a8b93">19 in backlog</span>
+</div>
+<a href="#recent-runs" style="background: #101114; border: 1px solid rgba(237, 189, 134, 0.5); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; box-shadow: 0 0 28px rgba(237, 189, 134, 0.10)">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #edbd86">Awaiting your review</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #edbd86; font-variant-numeric: tabular-nums">{{v.review}}</span>
+<span style="font-size: 12px; color: #c9cad0">oldest 1d ago</span>
+</a>
+<a href="Board.dc.html" style="background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">Blocked</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 26px; font-weight: 500; line-height: 1.15; color: #f2f2f3; font-variant-numeric: tabular-nums">{{v.blocked}}</span>
+<span style="font-size: 12px; color: #4a8fe8">see the board</span>
+</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section aria-labelledby="usage-h" style="flex: 5 1 360px; min-width: 0; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 10px">
+<h2 id="usage-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Usage window</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">5 hours</span>
+</div>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer">Reset window</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="color: #f2f2f3">2h 14m left</span>
+<span style="color: #8a8b93">ends 07:20</span>
+</div>
+<div role="progressbar" aria-label="Usage window elapsed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55" aria-valuetext="2 hours 14 minutes left, ends 07:20" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden">
+<div style="width: 55%; height: 100%; background: #c9cad0; border-radius: 4px"></div>
+</div>
+<span style="font-size: 12.5px; color: #8a8b93">Tasks this window: <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #e8e8ea">3</span> · no cap</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px">
+<span style="color: #e8e8ea">Claude usage</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: {{usageFill}}">{{usagePct}}%</span>
+</div>
+<div role="meter" aria-label="Claude usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{usagePct}}" aria-valuetext="{{usagePct}} percent used, your limit is 90 percent" style="position: relative; height: 6px; background: #1b1d22; border-radius: 3px">
+<div style="width: {{usageW}}; height: 100%; background: {{usageFill}}; border-radius: 3px"></div>
+<div aria-hidden="true" style="position: absolute; left: 90%; top: -5px; width: 2px; height: 16px; background: #edbd86; border-radius: 1px"></div>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #8a8b93">
+<span>Daytime reserve 25% kept</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #edbd86">your limit 90%</span>
+</div>
+</div>
+<ul style="list-style: none; margin: 0; padding: 14px 0 0; border-top: 1px solid #1f2126; display: flex; flex-direction: column; gap: 10px">
+<li style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{claudeDot}}"></span>
+<span style="font-size: 13px; color: #e8e8ea">Claude Code</span>
+<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{claudeColor}}">{{claudeStatus}}</span>
+</li>
+<li style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #43b581"></span>
+<span style="font-size: 13px; color: #e8e8ea">Cursor</span>
+<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #43b581">available</span>
+</li>
+<li style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #43b581"></span>
+<span style="font-size: 13px; color: #e8e8ea">Local model</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #8a8b93">Ollama · qwen2.5-coder</span>
+<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #43b581">available</span>
+</li>
+</ul>
+</section>
+
+<section aria-labelledby="out-h" style="flex: 7 1 520px; min-width: 0; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<h2 id="out-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Outcomes per day</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">last 14 days</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: #c9cad0">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #43b581"></span>Ready for review <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #8a8b93">11</span></span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #edbd86"></span>Needs you <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #8a8b93">3</span></span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #edbd86 0 2px, rgba(237, 189, 134, 0.25) 2px 4px)"></span>Paused (limit) <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #8a8b93">4</span></span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #d45b5b"></span>Failed <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #8a8b93">7</span></span>
+</div>
+<div style="display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; margin-top: 10px">
+<div aria-hidden="true" style="position: relative; height: 128px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #8a8b93">
+<span style="position: absolute; right: 0; top: 0; transform: translateY(-50%)">4</span>
+<span style="position: absolute; right: 0; top: 50%; transform: translateY(-50%)">2</span>
+<span style="position: absolute; right: 0; bottom: 0; transform: translateY(50%)">0</span>
+</div>
+<div style="position: relative; height: 128px">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px dashed #22242a"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed #22242a"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid #2c2e34"></div>
+<div style="position: absolute; inset: 0; display: flex; gap: 4px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+<button type="button" aria-label="{{d.aria}}" onMouseEnter="{{d.on}}" onMouseLeave="{{d.off}}" onFocus="{{d.on}}" onBlur="{{d.off}}" style="position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 6px; background: {{d.colBg}}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: default">
+<span aria-hidden="true" style="width: 70%; max-width: 28px; display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden">
+<span style="display: block; height: {{d.hf}}px; background: #d45b5b"></span>
+<span style="display: block; height: {{d.hp}}px; background: repeating-linear-gradient(135deg, #edbd86 0 3px, rgba(237, 189, 134, 0.28) 3px 6px)"></span>
+<span style="display: block; height: {{d.hn}}px; background: #edbd86"></span>
+<span style="display: block; height: {{d.hr}}px; background: #43b581"></span>
+</span>
+<sc-if value="{{d.tip}}" hint-placeholder-val="{{ false }}">
+<span role="tooltip" style="position: absolute; bottom: {{d.tipY}}px; {{d.tipPos}}; z-index: 5; width: 176px; padding: 10px 12px; background: #15171b; border: 1px solid #2c2e34; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 12px; color: #c9cad0; pointer-events: none">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #f2f2f3">{{d.label}} · {{d.total}} {{d.runs}}</span>
+<span style="display: flex; justify-content: space-between"><span>Ready for review</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #43b581">{{d.r}}</span></span>
+<span style="display: flex; justify-content: space-between"><span>Needs you</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #edbd86">{{d.nd}}</span></span>
+<span style="display: flex; justify-content: space-between"><span>Paused (limit)</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #edbd86">{{d.pz}}</span></span>
+<span style="display: flex; justify-content: space-between"><span>Failed</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #e06a6a">{{d.f}}</span></span>
+</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+<div aria-hidden="true" style="display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px">
+<span></span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14"><span style="flex: 1 1 0; min-width: 0; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #8a8b93; white-space: nowrap">{{d.tick}}</span></sc-for>
+</div>
+</div>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-labelledby="fail-h" style="flex: 1 1 360px; min-width: 0; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<h2 id="fail-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Why runs fail</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">14 days · 7 failed</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<li style="display: grid; grid-template-columns: 136px minmax(0, 1fr) 28px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Checks</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 100%; height: 100%; background: #d45b5b; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">3</span></li>
+<li style="display: grid; grid-template-columns: 136px minmax(0, 1fr) 28px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Git push / hooks</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 66.7%; height: 100%; background: #d45b5b; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">2</span></li>
+<li style="display: grid; grid-template-columns: 136px minmax(0, 1fr) 28px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Missing program</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 33.3%; height: 100%; background: #d45b5b; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">1</span></li>
+<li style="display: grid; grid-template-columns: 136px minmax(0, 1fr) 28px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Cut off</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 33.3%; height: 100%; background: #d45b5b; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">1</span></li>
+</ul>
+</section>
+<section aria-labelledby="step-h" style="flex: 1 1 360px; min-width: 0; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px">
+<h2 id="step-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Average time per step</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">14 days</span>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Setup</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 50%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">3m</span></li>
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Plan</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 16.7%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">1m</span></li>
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Code</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 100%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">6m</span></li>
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Checks</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 4.7%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">17s</span></li>
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Review</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 16.7%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">1m</span></li>
+<li style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 12px"><span style="font-size: 13px; color: #c9cad0">Fix rounds</span><span aria-hidden="true" style="height: 8px; background: #1b1d22; border-radius: 4px; overflow: hidden"><span style="display: block; width: 66.7%; height: 100%; background: #7b7d86; border-radius: 4px"></span></span><span style="text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #e8e8ea">4m</span></li>
+</ul>
+</section>
+</div>
+
+<section aria-labelledby="app-h" style="background: #101114; border: 1px solid #25272c; border-radius: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px 12px">
+<h2 id="app-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">By app</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">last 14 days</span>
+</div>
+<div style="overflow-x: auto">
+<div role="table" aria-labelledby="app-h" style="min-width: 1000px">
+<div role="row" style="display: grid; grid-template-columns: minmax(260px, 2.4fr) repeat(9, minmax(72px, 1fr)); gap: 12px; padding: 8px 20px; border-top: 1px solid #25272c; border-bottom: 1px solid #25272c; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">
+<span role="columnheader">App</span><span role="columnheader" style="text-align: right">Queue</span><span role="columnheader" style="text-align: right">In progress</span><span role="columnheader" style="text-align: right">In review</span><span role="columnheader" style="text-align: right">Blocked</span><span role="columnheader" style="text-align: right">Runs</span><span role="columnheader" style="text-align: right">PRs</span><span role="columnheader" style="text-align: right">Failed</span><span role="columnheader" style="text-align: right">Success</span><span role="columnheader" style="text-align: right">Median</span>
+</div>
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="4">
+<div role="row" style="display: grid; grid-template-columns: minmax(260px, 2.4fr) repeat(9, minmax(72px, 1fr)); gap: 12px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #1a1c20; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #c9cad0">
+<div role="cell" style="display: flex; align-items: center; gap: 12px; min-width: 0; font-family: Inter, system-ui, sans-serif">
+<sc-if value="{{a.ns}}" hint-placeholder-val="{{ false }}">
+<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="flex: none"><rect x="0.5" y="0.5" width="27" height="27" rx="7" fill="#15161a" stroke="#2c2e34"></rect><circle cx="21" cy="7.5" r="3" fill="#edbd86"></circle><circle cx="22.6" cy="6.3" r="2.6" fill="#15161a"></circle><rect x="11" y="12" width="7.5" height="5.5" rx="1" fill="#edbd86" fill-opacity="0.85"></rect><path d="M14.75 17.5v2.2" stroke="#8a8b93" stroke-width="1.2"></path><path d="M4 21.7h20" stroke="#8a8b93" stroke-width="1.2" stroke-linecap="round"></path><circle cx="7.5" cy="13.2" r="2" fill="#c9cad0"></circle><path d="M4.6 21.7c0-3.6 1.3-5.4 2.9-5.4s2.9 1.8 2.9 5.4z" fill="#c9cad0"></path><rect x="19.6" y="16" width="4.8" height="4" rx="1.2" fill="none" stroke="#43b581" stroke-width="1.1"></rect><circle cx="21.2" cy="18" r="0.6" fill="#43b581"></circle><circle cx="22.8" cy="18" r="0.6" fill="#43b581"></circle></svg>
+</sc-if>
+<sc-if value="{{a.mono}}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #15161a; border: 1px solid #2c2e34; color: {{a.tint}}; font-size: 13px; font-weight: 600">{{a.mono}}</span>
+</sc-if>
+<div style="min-width: 0">
+<div style="font-size: 13.5px; font-weight: 500; color: #f2f2f3">{{a.name}}</div>
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #8a8b93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.repo}} · branch {{a.branch}}</div>
+</div>
+</div>
+<span role="cell" style="text-align: right">{{a.q}}</span>
+<span role="cell" style="text-align: right; color: {{a.ipC}}">{{a.ip}}</span>
+<span role="cell" style="text-align: right">{{a.rv}}</span>
+<span role="cell" style="text-align: right; color: {{a.blC}}">{{a.bl}}</span>
+<span role="cell" style="text-align: right">{{a.runs}}</span>
+<span role="cell" style="text-align: right">{{a.prs}}</span>
+<span role="cell" style="text-align: right">{{a.failed}}</span>
+<span role="cell" style="text-align: right; color: #f2f2f3">{{a.succ}}</span>
+<span role="cell" style="text-align: right">{{a.med}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="recent-runs" aria-labelledby="rr-h" style="background: #101114; border: 1px solid #25272c; border-radius: 12px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px 12px">
+<h2 id="rr-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Recent runs</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">{{runsLabel}}</span>
+</div>
+<div style="overflow-x: auto">
+<div role="table" aria-labelledby="rr-h" style="min-width: 1060px">
+<div role="row" style="display: grid; grid-template-columns: minmax(280px, 2.4fr) 112px 190px 72px 60px 84px minmax(220px, 2fr); gap: 12px; padding: 8px 20px; border-top: 1px solid #25272c; border-bottom: 1px solid #25272c; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">
+<span role="columnheader">Task</span><span role="columnheader">App</span><span role="columnheader">Result</span><span role="columnheader">Started</span><span role="columnheader">Took</span><span role="columnheader">Fix rounds</span><span role="columnheader">Detail</span>
+</div>
+<sc-for list="{{runs}}" as="r" hint-placeholder-count="6">
+<div role="row" style="display: grid; grid-template-columns: minmax(280px, 2.4fr) 112px 190px 72px 60px 84px minmax(220px, 2fr); gap: 12px; align-items: center; padding: 11px 20px; border-bottom: 1px solid #1a1c20; background: {{r.rowBg}}">
+<div role="cell" style="display: flex; align-items: baseline; gap: 10px; min-width: 0">
+<span style="flex: none; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #f2f2f3">{{r.key}}</span>
+<span style="font-size: 13.5px; color: #e8e8ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span>
+</div>
+<span role="cell" style="font-size: 13px; color: #c9cad0">{{r.app}}</span>
+<span role="cell"><span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; color: {{r.fg}}; background: {{r.bg}}; border: 1px {{r.bs}} {{r.bd}}"><sc-if value="{{r.live}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: #43b581; animation: nsBreathe 1.6s ease-in-out infinite"></span></sc-if>{{r.result}}</span></span>
+<span role="cell" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #c9cad0">{{r.started}}</span>
+<span role="cell" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #c9cad0">{{r.took}}</span>
+<span role="cell" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; color: #c9cad0">{{r.fix}}</span>
+<div role="cell" style="min-width: 0">
+<sc-if value="{{r.hasUrl}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px"><a href="{{r.url}}">Pull request</a> <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #8a8b93">{{r.prNo}}</span></span></sc-if>
+<sc-if value="{{r.hasReason}}" hint-placeholder-val="{{ false }}"><span title="{{r.detail}}" style="display: block; font-size: 13px; color: {{r.fg}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help">{{r.detail}}</span></sc-if>
+<sc-if value="{{r.live}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #43b581">{{r.detail}}</span></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="live-log" aria-labelledby="log-h" style="background: #101114; border: 1px solid #25272c; border-radius: 12px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 16px; border-bottom: 1px solid #25272c">
+<div style="display: flex; align-items: center; gap: 10px; margin-right: auto">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #43b581; animation: nsBreathe 2.4s ease-in-out infinite"></span>
+<h2 id="log-h" style="margin: 0; font-size: 14px; font-weight: 600; color: #f2f2f3">Live log</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8b93">{{logCount}} lines · streaming</span>
+</div>
+<label for="log-filter" class="ns-sr">Filter log lines</label>
+<input id="log-filter" type="search" value="{{filter}}" onChange="{{onFilter}}" placeholder="Filter, e.g. NS-2" style="height: 32px; width: 220px; max-width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<button type="button" role="switch" aria-checked="{{hideIdle}}" onClick="{{toggleIdle}}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 7px; border: 1px solid #2c2e34; border-radius: 8px; background: transparent; color: #c9cad0; font-size: 12.5px; cursor: pointer">
+<span aria-hidden="true" style="position: relative; width: 26px; height: 16px; border-radius: 999px; background: {{idleTrack}}; transition: background 0.15s"><span style="position: absolute; top: 2px; left: {{idleKnob}}px; width: 12px; height: 12px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></span>Hide idle ticks</button>
+<button type="button" role="switch" aria-checked="{{follow}}" onClick="{{toggleFollow}}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 7px; border: 1px solid #2c2e34; border-radius: 8px; background: transparent; color: #c9cad0; font-size: 12.5px; cursor: pointer">
+<span aria-hidden="true" style="position: relative; width: 26px; height: 16px; border-radius: 999px; background: {{followTrack}}; transition: background 0.15s"><span style="position: absolute; top: 2px; left: {{followKnob}}px; width: 12px; height: 12px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></span>Follow</button>
+</div>
+<div ref="{{setLogEl}}" role="log" aria-label="nightshift log" tabIndex="0" style="height: 320px; overflow-y: auto; padding: 12px 16px; background: #07080a; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 21px">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="12">
+<div style="display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px">
+<span style="color: #8a8b93">{{l.t}}</span>
+<span style="color: {{l.c}}; overflow-wrap: anywhere">{{l.pre}}<sc-if value="{{l.hasKey}}" hint-placeholder-val="{{ true }}"><span style="color: #f2f2f3; background: #1b1d22; border-radius: 4px; padding: 0 4px">{{l.key}}</span></sc-if>{{l.post}}<sc-if value="{{l.hasUrl}}" hint-placeholder-val="{{ false }}"><a href="{{l.url}}">{{l.url}}</a></sc-if></span>
+</div>
+</sc-for>
+<sc-if value="{{noLines}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: #8a8b93">No lines match this filter.</p></sc-if>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"runState":{"editor":"enum","options":["idle","running","paused"],"default":"idle","section":"State"},"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+  constructor(...a) {
+    super(...a);
+    this.state = { p: 1, hover: -1, filter: '', hideIdle: false, follow: true };
+    this.setLogEl = (el) => { this.logEl = el; };
+  }
+  componentDidMount() {
+    this.scrollLog();
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    this.setState({ p: 0 });
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 800);
+      this.setState({ p: 1 - Math.pow(1 - k, 3) });
+      if (k < 1) this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+  componentDidUpdate(pp, ps) {
+    if (ps.filter !== this.state.filter || ps.hideIdle !== this.state.hideIdle || ps.follow !== this.state.follow || pp.runState !== this.props.runState) this.scrollLog();
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  scrollLog() { if (this.state.follow && this.logEl) this.logEl.scrollTop = this.logEl.scrollHeight; }
+  renderVals() {
+    const run = this.props.runState ?? 'idle';
+    const running = run === 'running';
+    const paused = run === 'paused';
+    const p = this.state.p;
+    const n = (x) => Math.round(x * p);
+
+    const D = [
+      ['Nov 22', '', 0, 0, 0, 0], ['Nov 23', '23', 0, 0, 0, 1], ['Nov 24', '', 0, 0, 0, 0],
+      ['Nov 25', '25', 0, 0, 0, 1], ['Nov 26', '', 0, 0, 1, 1], ['Nov 27', '27', 0, 0, 0, 0],
+      ['Nov 28', '', 0, 0, 0, 1], ['Nov 29', '29', 1, 0, 0, 1], ['Nov 30', '', 2, 1, 0, 0],
+      ['Dec 1', '1', 1, 0, 1, 0], ['Dec 2', '', 2, 0, 0, 1], ['Dec 3', '3', 2, 1, 1, 0],
+      ['Dec 4', '', 1, 0, 0, 1], ['Dec 5', 'Today', 2, 1, 1, 0]
+    ];
+    const U = 32;
+    const days = D.map((row, i) => {
+      const label = row[0], r = row[2], nd = row[3], pz = row[4], f = row[5];
+      const total = r + nd + pz + f;
+      return {
+        label: label, tick: row[1], r: r, nd: nd, pz: pz, f: f, total: total,
+        runs: total === 1 ? 'run' : 'runs',
+        hr: r * U, hn: nd * U, hp: pz * U, hf: f * U,
+        tip: this.state.hover === i,
+        tipY: total * U + 10,
+        tipPos: i > 10 ? 'right: 0' : (i < 2 ? 'left: 0' : 'left: 50%; transform: translateX(-50%)'),
+        colBg: this.state.hover === i ? 'rgba(255,255,255,0.035)' : 'transparent',
+        aria: label + ': ' + r + ' ready for review, ' + nd + ' needs you, ' + pz + ' paused at limit, ' + f + ' failed',
+        on: () => this.setState({ hover: i }),
+        off: () => this.setState({ hover: -1 })
+      };
+    });
+
+    const apps = [
+      { ns: true, mono: '', tint: '', name: 'nightshift', repo: 'rabira-hierpa/nightshift', branch: 'dev', q: running ? 1 : 2, ip: running ? 1 : 0, rv: 2, bl: 0, runs: 10, prs: 6, failed: 3, succ: '67%', med: '7m' },
+      { ns: false, mono: 'D', tint: '#7cc4b8', name: 'Dandii', repo: 'rabira-hierpa/dandii', branch: 'dev', q: 0, ip: 0, rv: 0, bl: 1, runs: 5, prs: 3, failed: 1, succ: '75%', med: '5m' },
+      { ns: false, mono: 'N', tint: '#b4a0e8', name: 'Nota', repo: 'rabira-hierpa/nota', branch: 'dev', q: 0, ip: 0, rv: 1, bl: 0, runs: 6, prs: 3, failed: 2, succ: '60%', med: '8m' },
+      { ns: false, mono: 'T', tint: '#e0a0b8', name: 'TiedTheKnot', repo: 'rabira-hierpa/tiedtheknot', branch: 'dev', q: 0, ip: 0, rv: 1, bl: 0, runs: 4, prs: 2, failed: 1, succ: '67%', med: '6m' }
+    ].map((a) => Object.assign({}, a, { blC: a.bl > 0 ? '#edbd86' : '#c9cad0', ipC: a.ip > 0 ? '#43b581' : '#c9cad0' }));
+
+    const CH = {
+      ready: { fg: '#43b581', bg: 'rgba(67,181,129,0.10)', bd: 'rgba(67,181,129,0.35)', bs: 'solid' },
+      needs: { fg: '#edbd86', bg: 'rgba(237,189,134,0.10)', bd: 'rgba(237,189,134,0.40)', bs: 'solid' },
+      paused: { fg: '#edbd86', bg: 'transparent', bd: 'rgba(237,189,134,0.60)', bs: 'dashed' },
+      failed: { fg: '#e06a6a', bg: 'rgba(212,91,91,0.10)', bd: 'rgba(212,91,91,0.40)', bs: 'solid' },
+      running: { fg: '#43b581', bg: 'rgba(67,181,129,0.10)', bd: 'rgba(67,181,129,0.50)', bs: 'solid' }
+    };
+    const R = [
+      ['NS-33', 'Show fix rounds per run', 'nightshift', 'needs', 'Needs you', '07:35', '9m', '2', 'https://github.com/rabira-hierpa/nightshift/pull/14', '#14', ''],
+      ['NS-31', 'RSVP export to CSV', 'TiedTheKnot', 'ready', 'Ready for review', '03:00', '19m', '0', 'https://github.com/rabira-hierpa/tiedtheknot/pull/23', '#23', ''],
+      ['NS-28', 'Per-agent timeouts in settings', 'nightshift', 'paused', 'Paused (limit)', '02:00', '15m', '0', '', '', 'Paused (claude, window) until 07:20. No credits were bought.'],
+      ['NS-30', 'Retry failed voice transcriptions', 'Nota', 'ready', 'Ready for review', '00:20', '26m', '1', 'https://github.com/rabira-hierpa/nota/pull/8', '#8', ''],
+      ['NS-29', 'Cache offline map tiles', 'Dandii', 'failed', 'Failed', '23:44', '21m', '2', '', '', 'Checks: npm test still failing after 2 fix rounds (3 tests in tiles.spec.ts)'],
+      ['NS-27', 'Task sources beyond Notion', 'nightshift', 'ready', 'Ready for review', '23:00', '41m', '0', 'https://github.com/rabira-hierpa/nightshift/pull/12', '#12', '']
+    ];
+    if (running) R.unshift(['NS-34', 'Hide idle ticks in the live log', 'nightshift', 'running', 'Running now: coding', '07:46', '4m', '0', '', '', 'plan done · coding now · checks next']);
+    const runs = R.map((x) => {
+      const c = CH[x[3]];
+      return {
+        key: x[0], title: x[1], app: x[2], result: x[4], started: x[5], took: x[6], fix: x[7], url: x[8], prNo: x[9], detail: x[10],
+        fg: c.fg, bg: c.bg, bd: c.bd, bs: c.bs,
+        live: x[3] === 'running', hasUrl: !!x[8], hasReason: !x[8] && x[3] !== 'running',
+        rowBg: x[3] === 'running' ? 'rgba(67,181,129,0.05)' : 'transparent'
+      };
+    });
+
+    const L = [
+      ['22:45', 'Tick · queue: 2 Ready, 19 in backlog', '', '', '', 'idle'],
+      ['23:00', 'Starting ', 'NS-27', ' "Task sources beyond Notion" (nightshift)', '', 'info'],
+      ['23:01', '', 'NS-27', ': issue #31 opened · worktree and branch ready · planning with Claude Code', '', 'info'],
+      ['23:06', '', 'NS-27', ': coding with Cursor', '', 'info'],
+      ['23:21', '', 'NS-27', ': checks round 0: pass', '', 'info'],
+      ['23:24', '', 'NS-27', ': reviewing with Claude Code', '', 'info'],
+      ['23:41', '', 'NS-27', ': Ready for review. 9 files changed ', 'https://github.com/rabira-hierpa/nightshift/pull/12', 'info'],
+      ['23:44', 'Starting ', 'NS-29', ' "Cache offline map tiles" (Dandii)', '', 'info'],
+      ['00:05', '', 'NS-29', ': Failed. npm test still failing after 2 fix rounds', '', 'fail'],
+      ['00:20', 'Starting ', 'NS-30', ' "Retry failed voice transcriptions" (Nota)', '', 'info'],
+      ['00:46', '', 'NS-30', ': Ready for review. 6 files changed ', 'https://github.com/rabira-hierpa/nota/pull/8', 'info'],
+      ['01:00', 'Tick · queue empty', '', '', '', 'idle'],
+      ['01:30', 'Tick · queue empty', '', '', '', 'idle'],
+      ['02:00', 'Starting ', 'NS-28', ' "Per-agent timeouts in settings" (nightshift)', '', 'info'],
+      ['02:15', '', 'NS-28', ': Paused (claude, window) until 07:20. No credits were bought.', '', 'pause'],
+      ['02:15', 'Claude Code paused · plan and review go to Cursor until 07:20', '', '', '', 'pause'],
+      ['03:00', 'Starting ', 'NS-31', ' "RSVP export to CSV" (TiedTheKnot)', '', 'info'],
+      ['03:19', '', 'NS-31', ': Ready for review. 4 files changed ', 'https://github.com/rabira-hierpa/tiedtheknot/pull/23', 'info'],
+      ['04:00', 'Tick · queue empty', '', '', '', 'idle'],
+      ['05:00', 'Tick · queue empty', '', '', '', 'idle'],
+      ['06:00', 'Tick · queue empty', '', '', '', 'idle'],
+      ['07:20', 'Claude Code available again · new usage window', '', '', '', 'info'],
+      ['07:35', '', 'NS-33', ': follow-up round 2 with Cursor', '', 'info'],
+      ['07:44', '', 'NS-33', ': Needs you. 2 review comments still open after round 2', '', 'pause']
+    ];
+    if (running) {
+      L.push(['07:46', 'Starting ', 'NS-34', ' "Hide idle ticks in the live log" (nightshift)', '', 'info']);
+      L.push(['07:47', '', 'NS-34', ': planning with Claude Code', '', 'info']);
+      L.push(['07:50', '', 'NS-34', ': coding with Cursor', '', 'info']);
+    }
+    const TONE = { info: '#c9cad0', idle: '#8a8b93', pause: '#edbd86', fail: '#e06a6a' };
+    const fq = this.state.filter.trim().toLowerCase();
+    const lines = L
+      .filter((l) => !(this.state.hideIdle && l[5] === 'idle'))
+      .filter((l) => !fq || (l[0] + ' ' + l[1] + l[2] + l[3] + l[4]).toLowerCase().indexOf(fq) !== -1)
+      .map((l) => ({ t: l[0], pre: l[1], key: l[2], post: l[3], url: l[4], hasKey: !!l[2], hasUrl: !!l[4], c: TONE[l[5]] }));
+
+    const usage = paused ? 90 : 62;
+    return {
+      runState: run,
+      v: { prs: n(11), success: n(82) + '%', first: n(73) + '%', cycle: n(6) + 'm', queue: n(running ? 1 : 2), review: n(4), blocked: n(1) },
+      usagePct: usage,
+      usageW: usage + '%',
+      usageFill: paused ? '#edbd86' : '#c9cad0',
+      claudeDot: paused ? '#edbd86' : '#43b581',
+      claudeColor: paused ? '#edbd86' : '#43b581',
+      claudeStatus: paused ? 'paused until 07:20' : 'available',
+      days: days, apps: apps, runs: runs, lines: lines,
+      runsLabel: running ? 'last night and now · 7 runs' : 'last night · 6 runs',
+      logCount: lines.length,
+      noLines: lines.length === 0,
+      filter: this.state.filter,
+      hideIdle: this.state.hideIdle,
+      follow: this.state.follow,
+      idleTrack: this.state.hideIdle ? '#43b581' : '#2c2e34',
+      idleKnob: this.state.hideIdle ? 12 : 2,
+      followTrack: this.state.follow ? '#43b581' : '#2c2e34',
+      followKnob: this.state.follow ? 12 : 2,
+      onFilter: (e) => this.setState({ filter: e.target.value }),
+      toggleIdle: () => this.setState({ hideIdle: !this.state.hideIdle }),
+      toggleFollow: () => this.setState({ follow: !this.state.follow }),
+      setLogEl: this.setLogEl
+    };
+  }
+}
+</script>
+</body>
+</html>

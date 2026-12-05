@@ -12,6 +12,7 @@ import { syncMergedPullRequests } from "../merged/merged.js";
 import { runTask } from "../pipeline/pipeline.js";
 import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../shared/agents.js";
 import { detectAgents } from "../agents/registry.js";
+import { pickNextReady, unmetDependencies } from "./deps.js";
 import { findTask } from "./ondemand.js";
 import { decide, refresh, windowEnd, type AgentSetup } from "./window.js";
 
@@ -166,9 +167,12 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
 
     let pinned: Task | undefined;
     if (taskRef) {
-      const found = findTask(await board.listTasks(), taskRef);
+      const all = await board.listTasks();
+      const found = findTask(all, taskRef);
+      const waitsOn = found ? unmetDependencies(found, all) : [];
       if (!found || found.status !== "Ready") log(`${taskRef}: not started on demand: ${found ? `it is ${found.status}, not Ready` : "not on the board"}`);
       else if (!cfg.apps.some((a) => a.name === found.app)) log(`${found.key}: not started on demand: no app "${found.app}" in the config`);
+      else if (waitsOn.length) log(`${found.key}: not started on demand: it waits on ${waitsOn.join(", ")} (merge that first)`);
       else pinned = await board.getTask(found.pageId);
     }
 
@@ -184,11 +188,17 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
         log(`Not starting: ${d.why}`);
         return;
       }
-      const task = pinned ?? (await board.nextReady(cfg.apps.map((a) => a.name)));
+      let task = pinned;
       pinned = undefined;
       if (!task) {
-        log("No Ready tasks.");
-        return;
+        const next = pickNextReady(await board.listTasks(), cfg.apps.map((a) => a.name));
+        const held = next.waiting.map((w) => `${w.key} waits on ${w.on.join(", ")}`).join("; ");
+        if (!next.task) {
+          log(held ? `No Ready tasks to start: ${held}.` : "No Ready tasks.");
+          return;
+        }
+        if (held) log(`Holding back: ${held}.`);
+        task = await board.getTask(next.task.pageId);
       }
       const app = cfg.apps.find((a) => a.name === task.app)!;
       if (dryRun) {

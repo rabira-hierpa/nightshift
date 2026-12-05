@@ -55,6 +55,8 @@ export interface TaskSummary {
   createdAt: string;
   updatedAt: string;
   url: string;
+  /** Page IDs from the "Depends on" relation: tasks that must be Done (merged) before this one starts. */
+  dependsOn?: string[];
 }
 
 export type PageIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file_upload"; id: string };
@@ -168,6 +170,7 @@ export class TaskBoard {
           blockedReason: plain(p, "Blocked reason") || undefined,
           lastRun,
           url: r.url,
+          dependsOn: p["Depends on"]?.type === "relation" ? p["Depends on"].relation.map((x) => x.id) : undefined,
         });
       }
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;

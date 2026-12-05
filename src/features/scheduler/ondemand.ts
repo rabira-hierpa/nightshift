@@ -5,6 +5,7 @@
  */
 import type { StateStore } from "../../shared/state.js";
 import type { TaskBoard, TaskSummary } from "../board/board.js";
+import { unmetDependencies } from "./deps.js";
 import { startRunInBackground } from "./reset.js";
 
 /** Statuses a task can be started from. Planning, Coding and Verifying are already running; In review and Done are finished. */
@@ -28,8 +29,11 @@ export interface StartNowResult {
 export async function startNow(store: StateStore, board: TaskBoard, ref?: string): Promise<StartNowResult> {
   let task: TaskSummary | undefined;
   if (ref) {
-    task = findTask(await board.listTasks(), ref);
+    const all = await board.listTasks();
+    task = findTask(all, ref);
     if (!task) throw new Error(`No task ${ref} on the board.`);
+    const waitsOn = unmetDependencies(task, all);
+    if (waitsOn.length) throw new Error(`${task.key} waits on ${waitsOn.join(", ")}. Merge that pull request first.`);
     if (!STARTABLE.has(task.status)) throw new Error(`${task.key} is ${task.status}; only Backlog, Ready or Blocked tasks can be started.`);
     if (!task.app) throw new Error(`${task.key} has no App set, so nightshift doesn't know which repository to work in.`);
     if (task.status !== "Ready") await board.update(task.pageId, { status: "Ready", blockedReason: null });
