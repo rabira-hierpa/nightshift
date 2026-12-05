@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseConfig } from "../../shared/config.js";
 import { LimitReachedError } from "../agents/limits.js";
-import type { Task, TaskBoard, TaskUpdate } from "../board/board.js";
+import type { Task, TaskUpdate } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { runTask } from "./pipeline.js";
 
 const root = mkdtempSync(join(tmpdir(), "nightshift-test-"));
@@ -124,7 +125,7 @@ describe("runTask", () => {
     const board = new FakeBoard();
     const util: number[] = [];
     const task = makeTask();
-    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: (i) => i.utilization !== undefined && util.push(i.utilization) }, task, app);
+    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskSource, log: () => {}, onClaudeRateLimit: (i) => i.utilization !== undefined && util.push(i.utilization) }, task, app);
 
     expect(out.ok).toBe(true);
     expect(out.prUrl).toBe("https://github.com/acme/app/pull/7");
@@ -142,14 +143,14 @@ describe("runTask", () => {
   it("opens a draft and blocks the task when review keeps asking for changes", async () => {
     process.env.FAKE_REVIEW = "request_changes";
     const board = new FakeBoard();
-    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app);
+    const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app);
     expect(out.ok).toBe(false);
     expect(board.statuses().at(-1)).toBe("Blocked");
   });
 
   it("stops with a window limit when Claude's 5-hour window is rejected", async () => {
     process.env.FAKE_CLAUDE = "limit";
-    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LimitReachedError);
     expect((err as LimitReachedError).hit.kind).toBe("window");
     expect((err as LimitReachedError).hit.resetsAt?.getTime()).toBe(1_900_000_000_000);
@@ -157,7 +158,7 @@ describe("runTask", () => {
 
   it("stops immediately if Claude starts using paid overage", async () => {
     process.env.FAKE_CLAUDE = "overage";
-    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: new FakeBoard() as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app).catch((e: unknown) => e);
     expect((err as LimitReachedError).hit.kind).toBe("overage");
   });
 
@@ -165,12 +166,12 @@ describe("runTask", () => {
     process.env.FAKE_CURSOR = "paywall";
     const task = makeTask();
     const board = new FakeBoard();
-    const err = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app).catch((e: unknown) => e);
+    const err = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, task, app).catch((e: unknown) => e);
     expect((err as LimitReachedError).hit).toMatchObject({ tool: "cursor", kind: "paywall" });
 
     delete process.env.FAKE_CURSOR;
     const again = new FakeBoard();
-    const out = await runTask({ cfg, agents: AGENTS, board: again as unknown as TaskBoard, log: () => {}, onClaudeRateLimit: () => {} }, task, app);
+    const out = await runTask({ cfg, agents: AGENTS, board: again as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, task, app);
     expect(out.ok).toBe(true);
     expect(again.sections[0]).toBe("Review (Claude Code)"); // no second plan
     expect(JSON.parse(readFileSync(join(stateDir, "plans", `${task.key}.json`), "utf8")).summary).toBe("Add feature.txt");

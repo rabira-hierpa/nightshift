@@ -28,6 +28,22 @@ describe("config", () => {
     expect(raw.agents.cursor.models).toEqual({ code: "auto" });
     expect(raw.notify).toEqual({ desktop: false });
   });
+
+  it("defaults source to notion when unset; github needs no notion; notion without block fails", () => {
+    expect(cfg.source.type).toBe("notion");
+    const gh = parseConfig({
+      source: { type: "github" },
+      apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-org/my-app" }],
+    });
+    expect(gh.source.type).toBe("github");
+    expect(gh.notion).toBeUndefined();
+    expect(() =>
+      parseConfig({
+        source: { type: "notion" },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-org/my-app" }],
+      }),
+    ).toThrow();
+  });
 });
 
 describe("helpers", () => {

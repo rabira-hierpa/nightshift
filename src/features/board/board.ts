@@ -1,50 +1,9 @@
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { Client, isFullPage, isFullBlock, type BlockObjectRequest, type PageObjectResponse } from "@notionhq/client";
+import type { Task, TaskSummary, TaskUpdate, PageIcon, TaskSource } from "./source.js";
 
-export type TaskStatus = "Backlog" | "Ready" | "Planning" | "Coding" | "Verifying" | "Blocked" | "In review" | "Done";
-
-export interface Task {
-  pageId: string;
-  url: string;
-  /** "NS-12", from the unique ID property. */
-  key: string;
-  title: string;
-  app: string;
-  priority?: string;
-  size?: string;
-  acceptanceCriteria: string;
-  githubIssue?: string;
-  body: string;
-}
-
-export interface TaskUpdate {
-  status?: TaskStatus;
-  branch?: string;
-  pr?: string;
-  githubIssue?: string;
-  blockedReason?: string | null;
-  runLog?: string;
-  touchLastRun?: boolean;
-}
-
-export interface TaskSummary {
-  pageId: string;
-  key: string;
-  title: string;
-  app: string;
-  status: string;
-  priority?: string;
-  pr?: string;
-  blockedReason?: string;
-  lastRun?: string;
-  size?: string;
-  createdAt: string;
-  updatedAt: string;
-  url: string;
-}
-
-export type PageIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file_upload"; id: string };
+export type { TaskStatus, Task, TaskUpdate, TaskSummary, PageIcon } from "./source.js";
 
 const RICH_TEXT_LIMIT = 1900;
 
@@ -75,7 +34,7 @@ function richText(text: string): { type: "text"; text: { content: string } }[] {
   return chunks.slice(0, 100);
 }
 
-export class TaskBoard {
+export class TaskBoard implements TaskSource {
   private readonly client: Client;
 
   constructor(

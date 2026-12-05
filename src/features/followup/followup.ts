@@ -9,7 +9,8 @@ import { run, tail } from "../../shared/proc.js";
 import { recordFollowUp, type FollowUpState, type StateStore } from "../../shared/state.js";
 import { LimitReachedError } from "../agents/limits.js";
 import { driver, modelFor } from "../agents/registry.js";
-import type { TaskBoard, TaskSummary } from "../board/board.js";
+import type { TaskSummary } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import * as git from "../git/git.js";
 import { isPullRequestUrl } from "../merged/merged.js";
 import { runSetup, verifyAndFix, type PipelineContext } from "../pipeline/pipeline.js";
@@ -287,7 +288,7 @@ export async function failedCheckLogs(app: AppConfig, checks: { name: string; ur
   }
 }
 
-export async function findFollowUps(cfg: Config, board: TaskBoard, store: StateStore, log: (m: string) => void): Promise<FollowUpDecision[]> {
+export async function findFollowUps(cfg: Config, board: TaskSource, store: StateStore, log: (m: string) => void): Promise<FollowUpDecision[]> {
   if (cfg.maxFollowUpRounds === 0) return [];
 
   const appByName = new Map(cfg.apps.map((a) => [a.name, a]));
