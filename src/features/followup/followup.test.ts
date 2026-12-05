@@ -4,6 +4,7 @@ import { FOLLOW_UP_MARKER } from "../pipeline/prompts.js";
 import {
   actionableComments,
   decideFollowUp,
+  feedbackSection,
   followUpCandidates,
   isFailing,
   type PrSnapshot,
@@ -182,5 +183,24 @@ describe("actionableComments", () => {
       authorIsBot: { renovate: true },
     });
     expect(actionableComments(snap, new Set(["renovate"]), new Set())).toEqual([]);
+  });
+});
+
+describe("feedbackSection", () => {
+  it("lists comments with file and line, failing checks and conflicts", () => {
+    const text = feedbackSection({
+      prUrl: "https://github.com/o/r/pull/3",
+      conflict: true,
+      failingChecks: [{ name: "build", url: "https://ci/1" }],
+      comments: [
+        { id: "a", author: "rz", body: "Add a\nsummary", url: "https://c/a", path: "src/x.ts", line: 4, kind: "thread" },
+        { id: "b", author: "rz", body: "x".repeat(400), url: "https://c/b", kind: "review" },
+      ],
+    });
+    expect(text).toContain("From https://github.com/o/r/pull/3:");
+    expect(text).toContain("- rz on src/x.ts:4: Add a summary (https://c/a)");
+    expect(text).toContain(`- rz: ${"x".repeat(297)}... (https://c/b)`);
+    expect(text).toContain("- Failing check: build (https://ci/1)");
+    expect(text).toContain("- Merge conflict with the base branch");
   });
 });
