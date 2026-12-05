@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nightshift: overnight coding agents inside the plans you already pay for</title>
+  <meta name="description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="canonical" href="https://nightshift.rzcodes.com/">
+  <meta property="og:title" content="nightshift: overnight coding agents inside the plans you already pay for">
+  <meta property="og:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta property="og:url" content="https://nightshift.rzcodes.com/">
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --fg: #0f172a;
+      --muted: #475569;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --focus: #2563eb;
+      --radius: 0.75rem;
+      --space: clamp(1rem, 4vw, 2rem);
+      --max: 64rem;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1024;
+        --fg: #e0e7ff;
+        --muted: #a5b4d4;
+        --card: #111a36;
+        --border: #1e2a4a;
+        --accent: #60a5fa;
+        --focus: #60a5fa;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.15em;
+    }
+
+    a:hover { text-decoration-thickness: 2px; }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .skip {
+      position: absolute;
+      left: var(--space);
+      top: 0.5rem;
+      z-index: 10;
+      padding: 0.5rem 0.75rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transform: translateY(-150%);
+    }
+
+    .skip:focus {
+      transform: translateY(0);
+    }
+
+    .wrap {
+      width: min(100% - 2 * var(--space), var(--max));
+      margin-inline: auto;
+    }
+
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: var(--fg);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img { display: block; }
+
+    .site-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+    }
+
+    .site-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+
+    .site-nav a:hover { color: var(--fg); }
+
+    main { padding-bottom: 3rem; }
+
+    section {
+      padding: 3rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    section:last-of-type { border-bottom: none; }
+
+    h1, h2, h3 {
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.75rem;
+    }
+
+    h1 { font-size: clamp(2.25rem, 5vw, 3.25rem); }
+    h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
+    h3 { font-size: 1.1rem; }
+
+    .lede, .section-intro {
+      color: var(--muted);
+      max-width: 42rem;
+      margin: 0 0 1.5rem;
+      font-size: 1.125rem;
+    }
+
+    .hero {
+      display: grid;
+      gap: 2rem;
+      align-items: center;
+      padding-top: 3.5rem;
+      padding-bottom: 3.5rem;
+    }
+
+    @media (min-width: 48rem) {
+      .hero {
+        grid-template-columns: auto 1fr;
+        gap: 3rem;
+      }
+    }
+
+    .hero-logo {
+      display: block;
+      margin-inline: auto;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.7rem 1.15rem;
+      border-radius: var(--radius);
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .btn-primary { color: #0b1024; }
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      gap: 1rem;
+    }
+
+    .card, .steps > li {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+
+    .card p, .steps p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.975rem;
+    }
+
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      gap: 1rem;
+      counter-reset: step;
+    }
+
+    .steps > li {
+      counter-increment: step;
+      position: relative;
+      padding-top: 2.5rem;
+    }
+
+    .steps > li::before {
+      content: counter(step);
+      position: absolute;
+      top: 1rem;
+      left: 1.25rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .steps > li::before { color: #0b1024; }
+    }
+
+    .safety-list {
+      margin: 0;
+      padding-left: 1.25rem;
+      color: var(--muted);
+      max-width: 48rem;
+    }
+
+    .safety-list li { margin-bottom: 0.75rem; }
+    .safety-list li::marker { color: var(--accent); }
+
+    .install-steps {
+      margin: 0;
+      padding-left: 1.25rem;
+      max-width: 48rem;
+    }
+
+    .install-steps > li { margin-bottom: 1.25rem; }
+
+    pre {
+      margin: 0.75rem 0 0;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: var(--fg);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover { color: var(--fg); }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="#top">
+        <img src="logo.svg" width="40" height="40" alt="">
+        nightshift
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#how">How it works</a>
+        <a href="#agents">Agents</a>
+        <a href="#safety">Safety</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top" aria-labelledby="hero-heading">
+        <img class="hero-logo" src="logo.svg" width="160" height="160" alt="nightshift logo: a developer coding at night beside an AI agent">
+        <div>
+          <h1 id="hero-heading">nightshift</h1>
+          <p class="lede">You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/rabira-hierpa/nightshift">Get it on GitHub</a>
+            <a class="btn btn-secondary" href="#install">Install</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
+        <p class="section-intro">From a Notion task to a draft PR you merge yourself.</p>
+        <ol class="steps">
+          <li>
+            <h3>Notion task</h3>
+            <p>Write it with acceptance criteria, set Ready.</p>
+          </li>
+          <li>
+            <h3>Plan</h3>
+            <p>A read-only agent writes the plan.</p>
+          </li>
+          <li>
+            <h3>Code</h3>
+            <p>An agent implements it in its own worktree and branch, checks run.</p>
+          </li>
+          <li>
+            <h3>Review</h3>
+            <p>A read-only agent reviews; fix rounds if needed.</p>
+          </li>
+          <li>
+            <h3>Draft PR</h3>
+            <p>Pushed and linked on the task, status In review.</p>
+          </li>
+          <li>
+            <h3>You merge</h3>
+            <p>nightshift moves the task to Done.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="agents" aria-labelledby="agents-heading">
+        <h2 id="agents-heading">Supported agents</h2>
+        <p class="section-intro">One agent is enough. With several, each job goes to your preferred one and falls through to the next at its limit. Works on macOS, Linux and Windows.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Claude Code</h3>
+            <p>Claude subscription, <code>claude</code> CLI, signed in with your account, not an API key.</p>
+          </article>
+          <article class="card">
+            <h3>Cursor</h3>
+            <p><code>cursor-agent</code> CLI.</p>
+          </article>
+          <article class="card">
+            <h3>Local models</h3>
+            <p>Any OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM. The model must support tool calls.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="safety" aria-labelledby="safety-heading">
+        <h2 id="safety-heading">Safety</h2>
+        <p class="section-intro">Guards taken from how nightshift actually behaves.</p>
+        <ul class="safety-list">
+          <li>Never buys credits: paid overflow stays off, and nightshift pauses at limits or paywalls, marks the task Blocked and notifies you.</li>
+          <li>Kills a run if Claude reports paid overage.</li>
+          <li>Strips pay-per-token API keys from agents' environment.</li>
+          <li>Never merges — you do.</li>
+          <li>Agents are confined to the task's worktree; your checkout is never touched.</li>
+          <li>Local models are refused off your machine or private network unless <code>allowRemote</code> is set.</li>
+          <li>Dashboard listens on <code>127.0.0.1</code> only.</li>
+          <li>Runs on your own computer (self-hosted).</li>
+        </ul>
+      </section>
+
+      <section id="install" aria-labelledby="install-heading">
+        <h2 id="install-heading">Install</h2>
+        <p class="section-intro">Prerequisites: Node 22+, git, gh, at least one agent, and a Notion workspace.</p>
+        <ol class="install-steps">
+          <li>
+            Turn off paid overflow on the plans you use (Claude usage credits off; Cursor on-demand usage off).
+          </li>
+          <li>
+            Sign in to the CLIs you have:
+            <pre><code>claude auth login
+cursor-agent login
+gh auth login</code></pre>
+          </li>
+          <li>
+            Clone and build:
+            <pre><code>git clone https://github.com/rabira-hierpa/nightshift.git &amp;&amp; cd nightshift
+npm ci &amp;&amp; npm run build
+node dist/cli.js setup</code></pre>
+          </li>
+          <li>
+            Create a Notion integration, put its token in <code>.env</code>, share a page with it, then create the Tasks board:
+            <pre><code>node dist/cli.js setup --notion-page "&lt;link&gt;"</code></pre>
+          </li>
+          <li>
+            Schedule it from the terminal you use every day:
+            <pre><code>./scripts/install.sh</code></pre>
+            <pre><code>powershell -ExecutionPolicy Bypass -File scripts\install.ps1</code></pre>
+          </li>
+          <li>
+            Check the setup:
+            <pre><code>node dist/cli.js doctor</code></pre>
+          </li>
+        </ol>
+        <p><a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+          <!-- Skill listing: replace href with the marketplace listing URL once it is published. -->
+          <a id="skill-listing" href="https://github.com/rabira-hierpa/nightshift#readme">Skill listing</a>
+          <a href="https://github.com/rabira-hierpa/nightshift/blob/main/LICENSE">MIT license</a>
+        </nav>
+        <p>© Rabira Hierpa</p>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
