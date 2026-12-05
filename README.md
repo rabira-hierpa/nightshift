@@ -82,6 +82,18 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
   - **Settings:** agents and jobs, the local model server, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
 - **App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
 
+## Use it from your agent (skill)
+
+The `skill/` folder is an agent skill: set nightshift up, queue this conversation as a Ready task, report what happened overnight (PRs ready, blocked tasks), and resume a pause. Every step calls the nightshift CLI.
+
+Build a zip for upload with `npm run skill:zip` → `dist/nightshift-skill.zip`. The archive contains no `.env`, config, state or `node_modules`.
+
+Install it in your agent:
+
+- **Claude Code:** copy or symlink `skill/` to `~/.claude/skills/nightshift/` (or `.claude/skills/nightshift/` in a project), or upload the zip in claude.ai Settings → Capabilities → Skills.
+- **Codex:** copy it to `~/.codex/skills/nightshift/`.
+- **Cursor:** copy it to `.cursor/skills/nightshift/`, or reference `skill/SKILL.md` from a rule.
+
 ## Agents and jobs
 
 nightshift has three jobs: **plan** and **review** (read-only) and **code**. Each job has an order of agents. It goes to the first one that is installed, turned on and not paused:
@@ -140,7 +152,8 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 |---|---|
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
 | `nightshift sync` | Moves tasks whose PR you merged to Done (each run does this too). |
-| `nightshift status` | Window, pauses and board counts in the terminal. |
+| `nightshift status` | Window, pauses, board counts, PRs to review and blocked tasks with reasons. |
+| `nightshift add --title … --app … --priority … --size … --criteria … [--body …] [--backlog]` | Queue a task on the Notion board (Ready unless `--backlog`). |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install` keeps one running. |
 | `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
 | `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
@@ -189,6 +202,7 @@ The dashboard listens on 127.0.0.1 only. To reach it from another machine, run `
 Feature folders: each feature keeps its command, its logic and its tests together.
 
 ```
+skill/                   agent skill (SKILL.md): setup, queue, overnight report, resume
 src/
   cli.ts                 entry point: the command list and help
   context.ts             wires config, state and the Notion board
@@ -199,9 +213,10 @@ src/
     pipeline/            one task end to end: plan → code → checks → review → PR; prompts
     agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
                          agent loop and its tools), detection, limit/paywall detection
-    board/               Notion Tasks board
+    board/               Notion Tasks board (`add`)
     git/                 worktrees, branches, issues, PRs
     status/              `status` and the shared snapshot
+    skill/               skill zip packer (`npm run skill:zip`)
     dashboard/           `dashboard`: HTTP server, log stats, the page (overview, board, settings)
     icons/               `icons`: logo detection, Notion page icons
     models/              `models`: agent order and model for each job

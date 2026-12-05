@@ -3,6 +3,7 @@
  * nightshift's entry point: parses the subcommand and hands off to its feature.
  * Each feature folder owns its command (features/<feature>/<name>.command.ts).
  */
+import { addCommand } from "./features/board/add.command.js";
 import { dashboardCommand } from "./features/dashboard/dashboard.command.js";
 import { doctorCommand } from "./features/doctor/doctor.command.js";
 import { installCommand, uninstallCommand } from "./features/schedule/install.command.js";
@@ -16,7 +17,7 @@ import { setupCommand } from "./features/setup/setup.command.js";
 import { statusCommand } from "./features/status/status.command.js";
 import type { Command } from "./shared/command.js";
 
-const COMMANDS: Command[] = [runCommand, statusCommand, dashboardCommand, resetCommand, resumeCommand, syncCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand, installCommand, uninstallCommand];
+const COMMANDS: Command[] = [runCommand, statusCommand, addCommand, dashboardCommand, resetCommand, resumeCommand, syncCommand, modelsCommand, iconsCommand, doctorCommand, setupCommand, installCommand, uninstallCommand];
 
 function help(): string {
   const width = Math.max(...COMMANDS.map((c) => `${c.name} ${c.args ?? ""}`.length));

@@ -4,6 +4,19 @@ import { Client, isFullPage, isFullBlock, type BlockObjectRequest, type PageObje
 
 export type TaskStatus = "Backlog" | "Ready" | "Planning" | "Coding" | "Verifying" | "Blocked" | "In review" | "Done";
 
+export const PRIORITIES = ["P1", "P2", "P3"] as const;
+export const SIZES = ["S", "M", "L"] as const;
+
+export interface NewTask {
+  title: string;
+  app: string;
+  priority: "P1" | "P2" | "P3";
+  size: "S" | "M" | "L";
+  acceptanceCriteria: string;
+  body?: string;
+  status?: TaskStatus;
+}
+
 export interface Task {
   pageId: string;
   url: string;
@@ -73,6 +86,17 @@ function richText(text: string): { type: "text"; text: { content: string } }[] {
   const chunks: { type: "text"; text: { content: string } }[] = [];
   for (let i = 0; i < text.length; i += RICH_TEXT_LIMIT) chunks.push({ type: "text", text: { content: text.slice(i, i + RICH_TEXT_LIMIT) } });
   return chunks.slice(0, 100);
+}
+
+export function newTaskProperties(t: NewTask): Record<string, unknown> {
+  return {
+    Task: { title: richText(t.title) },
+    Status: { status: { name: t.status ?? "Ready" } },
+    App: { select: { name: t.app } },
+    Priority: { select: { name: t.priority } },
+    Size: { select: { name: t.size } },
+    "Acceptance criteria": { rich_text: richText(t.acceptanceCriteria) },
+  };
 }
 
 export class TaskBoard {
@@ -148,6 +172,25 @@ export class TaskBoard {
     const counts: Record<string, number> = {};
     for (const t of await this.listTasks()) counts[t.status] = (counts[t.status] ?? 0) + 1;
     return counts;
+  }
+
+  async createTask(t: NewTask): Promise<{ pageId: string; url: string; key: string }> {
+    const children: BlockObjectRequest[] = [];
+    if (t.body) {
+      for (const para of t.body.split(/\n{2,}/)) {
+        if (para.trim()) children.push({ object: "block", type: "paragraph", paragraph: { rich_text: richText(para) } });
+      }
+    }
+    const page = await this.client.pages.create({
+      parent: { type: "data_source_id", data_source_id: this.dataSourceId },
+      properties: newTaskProperties(t) as Parameters<Client["pages"]["create"]>[0]["properties"],
+      children: children.slice(0, 100),
+    });
+    const pageId = page.id;
+    if (isFullPage(page)) {
+      return { pageId, url: page.url, key: plain(page.properties, "ID") || pageId.slice(0, 8) };
+    }
+    return { pageId, url: "", key: pageId.slice(0, 8) };
   }
 
   private async toTask(page: PageObjectResponse): Promise<Task> {
