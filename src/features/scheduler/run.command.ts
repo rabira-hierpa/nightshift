@@ -5,15 +5,17 @@ import type { Config } from "../../shared/config.js";
 import { notify } from "../../shared/notify.js";
 import { recordFollowUp, type State, type StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil, type ClaudeRateLimitInfo } from "../agents/limits.js";
-import type { Task, TaskBoard } from "../board/board.js";
+import type { Task } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { findFollowUps, runFollowUp } from "../followup/followup.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { syncMergedPullRequests } from "../merged/merged.js";
 import { runTask } from "../pipeline/pipeline.js";
 import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../shared/agents.js";
 import { detectAgents } from "../agents/registry.js";
+import { pickNextReady, unmetDependencies } from "./deps.js";
 import { findTask } from "./ondemand.js";
-import { decide, refresh, windowEnd, type AgentSetup } from "./window.js";
+import { applyClaudeRateLimit, decide, refresh, windowEnd, type AgentSetup } from "./window.js";
 
 /** "plan Claude Code · code Cursor · review Claude Code" */
 export function describeAgents(agents: Record<Role, AgentId>): string {
@@ -23,7 +25,7 @@ export function describeAgents(agents: Record<Role, AgentId>): string {
 type Log = (m: string) => void;
 
 /** Puts tasks that a now-expired pause had parked back in the Ready column. */
-async function releaseExpiredPauses(before: State, after: State, board: TaskBoard, log: Log): Promise<void> {
+async function releaseExpiredPauses(before: State, after: State, board: TaskSource, log: Log): Promise<void> {
   for (const tool of AGENT_IDS) {
     const was = before.paused[tool];
     if (was?.taskId && !after.paused[tool]) {
@@ -61,7 +63,7 @@ function pauseAgent(cfg: Config, store: StateStore, hit: LimitReachedError["hit"
 async function followUpPullRequests(
   cfg: Config,
   store: StateStore,
-  board: TaskBoard,
+  board: TaskSource,
   setup: AgentSetup,
   onClaudeRateLimit: (info: ClaudeRateLimitInfo) => void,
   log: Log,
@@ -151,24 +153,17 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
     }
 
     const onClaudeRateLimit = (info: ClaudeRateLimitInfo): void => {
-      store.update((s) => {
-        if (!s.window) return s;
-        const w = { ...s.window };
-        if (info.utilization !== undefined) w.claudeUtilization = info.utilization;
-        // Align our window with Claude's real one, which may have started in your own session.
-        if (info.rateLimitType === "five_hour" && info.resetsAt) {
-          const reset = info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt;
-          w.startedAt = new Date(reset - cfg.window.hours * 3600_000).toISOString();
-        }
-        return { ...s, window: w };
-      });
+      store.update((s) => applyClaudeRateLimit(s, info, cfg.window.hours));
     };
 
     let pinned: Task | undefined;
     if (taskRef) {
-      const found = findTask(await board.listTasks(), taskRef);
+      const all = await board.listTasks();
+      const found = findTask(all, taskRef);
+      const waitsOn = found ? unmetDependencies(found, all) : [];
       if (!found || found.status !== "Ready") log(`${taskRef}: not started on demand: ${found ? `it is ${found.status}, not Ready` : "not on the board"}`);
       else if (!cfg.apps.some((a) => a.name === found.app)) log(`${found.key}: not started on demand: no app "${found.app}" in the config`);
+      else if (waitsOn.length) log(`${found.key}: not started on demand: it waits on ${waitsOn.join(", ")} (merge that first)`);
       else pinned = await board.getTask(found.pageId);
     }
 
@@ -184,11 +179,17 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
         log(`Not starting: ${d.why}`);
         return;
       }
-      const task = pinned ?? (await board.nextReady(cfg.apps.map((a) => a.name)));
+      let task = pinned;
       pinned = undefined;
       if (!task) {
-        log("No Ready tasks.");
-        return;
+        const next = pickNextReady(await board.listTasks(), cfg.apps.map((a) => a.name));
+        const held = next.waiting.map((w) => `${w.key} waits on ${w.on.join(", ")}`).join("; ");
+        if (!next.task) {
+          log(held ? `No Ready tasks to start: ${held}.` : "No Ready tasks.");
+          return;
+        }
+        if (held) log(`Holding back: ${held}.`);
+        task = await board.getTask(next.task.pageId);
       }
       const app = cfg.apps.find((a) => a.name === task.app)!;
       if (dryRun) {
@@ -232,7 +233,7 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
   }
 }
 
-async function handleLimit(cfg: Config, store: StateStore, board: TaskBoard, task: { pageId: string; key: string; title: string }, err: LimitReachedError, log: Log): Promise<void> {
+async function handleLimit(cfg: Config, store: StateStore, board: TaskSource, task: { pageId: string; key: string; title: string }, err: LimitReachedError, log: Log): Promise<void> {
   const { hit } = err;
   const untilText = pauseAgent(cfg, store, hit, task.pageId);
   const reason = `Paused (${hit.tool}, ${hit.kind}) ${untilText}. ${hit.reason} No credits were bought; work so far is kept on the branch.`;

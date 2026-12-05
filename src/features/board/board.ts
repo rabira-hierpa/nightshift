@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { Client, isFullPage, isFullBlock, type BlockObjectRequest, type PageObjectResponse } from "@notionhq/client";
+import { countTasksByStatus, type Task, type TaskSummary, type TaskUpdate, type PageIcon, type TaskSource, type TaskStatus } from "./source.js";
 
-export type TaskStatus = "Backlog" | "Ready" | "Planning" | "Coding" | "Verifying" | "Blocked" | "In review" | "Done";
+export type { TaskStatus, Task, TaskUpdate, TaskSummary, PageIcon } from "./source.js";
 
 export const PRIORITIES = ["P1", "P2", "P3"] as const;
 export const SIZES = ["S", "M", "L"] as const;
@@ -16,48 +17,6 @@ export interface NewTask {
   body?: string;
   status?: TaskStatus;
 }
-
-export interface Task {
-  pageId: string;
-  url: string;
-  /** "NS-12", from the unique ID property. */
-  key: string;
-  title: string;
-  app: string;
-  priority?: string;
-  size?: string;
-  acceptanceCriteria: string;
-  githubIssue?: string;
-  body: string;
-}
-
-export interface TaskUpdate {
-  status?: TaskStatus;
-  branch?: string;
-  pr?: string;
-  githubIssue?: string;
-  blockedReason?: string | null;
-  runLog?: string;
-  touchLastRun?: boolean;
-}
-
-export interface TaskSummary {
-  pageId: string;
-  key: string;
-  title: string;
-  app: string;
-  status: string;
-  priority?: string;
-  pr?: string;
-  blockedReason?: string;
-  lastRun?: string;
-  size?: string;
-  createdAt: string;
-  updatedAt: string;
-  url: string;
-}
-
-export type PageIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file_upload"; id: string };
 
 const RICH_TEXT_LIMIT = 1900;
 
@@ -99,7 +58,7 @@ export function newTaskProperties(t: NewTask): Record<string, unknown> {
   };
 }
 
-export class TaskBoard {
+export class TaskBoard implements TaskSource {
   private readonly client: Client;
 
   constructor(
@@ -168,6 +127,7 @@ export class TaskBoard {
           blockedReason: plain(p, "Blocked reason") || undefined,
           lastRun,
           url: r.url,
+          dependsOn: p["Depends on"]?.type === "relation" ? p["Depends on"].relation.map((x) => x.id) : undefined,
         });
       }
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
@@ -176,9 +136,7 @@ export class TaskBoard {
   }
 
   async countByStatus(): Promise<Record<string, number>> {
-    const counts: Record<string, number> = {};
-    for (const t of await this.listTasks()) counts[t.status] = (counts[t.status] ?? 0) + 1;
-    return counts;
+    return countTasksByStatus(this);
   }
 
   async createTask(t: NewTask): Promise<{ pageId: string; url: string; key: string }> {

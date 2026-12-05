@@ -12,11 +12,22 @@ const cfg = parseConfig({
 describe("config", () => {
   it("fills defaults and expands ~", () => {
     expect(cfg.window.hours).toBe(5);
+    expect(cfg.window.weeklyMaxUtilization).toBe(0.8);
     expect(cfg.agents.cursor.args).toContain("-p");
     expect(cfg.agents.local.enabled).toBe(false);
     expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
     expect(cfg.maxFollowUpRounds).toBe(3);
+  });
+
+  it("rejects weeklyMaxUtilization above 1", () => {
+    expect(() =>
+      parseConfig({
+        notion: { dataSourceId: "ds" },
+        window: { weeklyMaxUtilization: 1.1 },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app" }],
+      }),
+    ).toThrow();
   });
 
   it("migrates the old claude/cursor model settings", () => {
@@ -27,6 +38,22 @@ describe("config", () => {
     expect(raw.agents.claude.timeoutMinutes).toBe(20);
     expect(raw.agents.cursor.models).toEqual({ code: "auto" });
     expect(raw.notify).toEqual({ desktop: false });
+  });
+
+  it("defaults source to notion when unset; github needs no notion; notion without block fails", () => {
+    expect(cfg.source.type).toBe("notion");
+    const gh = parseConfig({
+      source: { type: "github" },
+      apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-org/my-app" }],
+    });
+    expect(gh.source.type).toBe("github");
+    expect(gh.notion).toBeUndefined();
+    expect(() =>
+      parseConfig({
+        source: { type: "notion" },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-org/my-app" }],
+      }),
+    ).toThrow();
   });
 });
 

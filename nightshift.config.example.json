@@ -1,11 +1,13 @@
 {
+  "source": { "type": "notion" },
   "notion": {
     "dataSourceId": "run `nightshift setup --notion-page <link>` to create the board and fill this in",
     "tokenEnv": "NOTION_TOKEN"
   },
   "window": {
     "hours": 5,
-    "stopAtUtilization": 1
+    "stopAtUtilization": 1,
+    "weeklyMaxUtilization": 0.8
   },
   "agents": {
     "claude": {

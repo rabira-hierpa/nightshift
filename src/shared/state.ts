@@ -34,8 +34,17 @@ export interface FollowUpState {
   conflictSha?: string;
 }
 
+export interface ClaudeWeeklyState {
+  utilization: number; /* 0–1 */
+  resetsAt?: string; /* ISO */
+  type?: string; /* e.g. seven_day, seven_day_opus */
+  updatedAt: string; /* ISO */
+}
+
 export interface State {
   window?: WindowState;
+  /** Latest share of Claude's weekly limit used, from its seven_day rate-limit events. Kept across windows. */
+  claudeWeekly?: ClaudeWeeklyState;
   paused: Partial<Record<Tool, Pause>>;
   month: string;
   tasksThisMonth: number;

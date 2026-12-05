@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nightshift · Board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020305}
+*{box-sizing:border-box}
+a{color:#4a8fe8;text-decoration:none}a:hover{color:#7fb0f0;text-decoration:underline}
+button,input,select{font:inherit}
+:focus-visible{outline:2px solid #4a8fe8;outline-offset:2px}
+input::placeholder{color:#8a8b93}
+select option{background:#101114;color:#e8e8ea}
+.ns-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (pointer:coarse){button,select,input{min-height:44px}}
+@keyframes nsBreathe{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+@keyframes nsPulse{0%,100%{box-shadow:0 0 0 0 rgba(67,181,129,0)}50%{box-shadow:0 0 0 4px rgba(67,181,129,.16)}}
+@keyframes nsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #020305; color: #e8e8ea; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<dc-import name="Header" active="board" run-state="{{hdrState}}" run-key="{{runKey}}" show-toast="{{toast}}" hint-size="100%,64px"></dc-import>
+<main style="max-width: 1600px; margin: 0 auto; padding: 24px clamp(16px, 2.5vw, 32px) 48px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: #f2f2f3">Board</h1>
+<span style="font-size: 13px; color: #8a8b93">Mirrors your Notion board. Move tasks in Notion, or start one from here.</span>
+<a href="https://www.notion.so/" style="margin-left: auto; font-size: 13px">Open in Notion</a>
+</div>
+
+<sc-if value="{{notionError}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px 10px 14px; border: 1px solid rgba(212, 91, 91, 0.4); background: rgba(212, 91, 91, 0.07); border-radius: 10px; font-size: 13px; color: #e8e8ea">
+<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex: none"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="#e06a6a" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="#e06a6a" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="#e06a6a"></circle></svg>
+<span><span style="font-weight: 600; color: #e06a6a">Notion error:</span> request to api.notion.com timed out after 15s · showing the last copy from 10m ago</span>
+<button type="button" onClick="{{refresh}}" style="margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer">Try again</button>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+<div role="group" aria-label="Filter by app" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{chips}}" as="ch" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{ch.on}}" onClick="{{ch.pick}}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 6px; border-radius: 999px; border: 1px solid {{ch.bd}}; background: {{ch.bg}}; color: {{ch.fg}}; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap">
+<sc-if value="{{ch.isAll}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #1b1d22"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="4" height="4" rx="1" fill="#8a8b93"></rect><rect x="7" y="1" width="4" height="4" rx="1" fill="#8a8b93"></rect><rect x="1" y="7" width="4" height="4" rx="1" fill="#8a8b93"></rect><rect x="7" y="7" width="4" height="4" rx="1" fill="#8a8b93"></rect></svg></span></sc-if>
+<sc-if value="{{ch.isNs}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 28 28" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="27" rx="7" fill="#15161a" stroke="#2c2e34"></rect><circle cx="21" cy="7.5" r="3" fill="#edbd86"></circle><circle cx="22.6" cy="6.3" r="2.6" fill="#15161a"></circle><rect x="11" y="12" width="7.5" height="5.5" rx="1" fill="#edbd86" fill-opacity="0.85"></rect><path d="M4 21.7h20" stroke="#8a8b93" stroke-width="1.4" stroke-linecap="round"></path><circle cx="7.5" cy="13.2" r="2" fill="#c9cad0"></circle><path d="M4.6 21.7c0-3.6 1.3-5.4 2.9-5.4s2.9 1.8 2.9 5.4z" fill="#c9cad0"></path><rect x="19.6" y="16" width="4.8" height="4" rx="1.2" fill="none" stroke="#43b581" stroke-width="1.3"></rect></svg></sc-if>
+<sc-if value="{{ch.mono}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #15161a; border: 1px solid #2c2e34; color: {{ch.tint}}; font-size: 11px; font-weight: 600">{{ch.mono}}</span></sc-if>
+{{ch.label}}<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #8a8b93">{{ch.n}}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto">
+<label for="board-search" class="ns-sr">Search tasks</label>
+<div style="position: relative">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="position: absolute; left: 10px; top: 9px"><circle cx="6" cy="6" r="4.3" fill="none" stroke="#8a8b93" stroke-width="1.4"></circle><path d="M9.3 9.3l3 3" stroke="#8a8b93" stroke-width="1.4" stroke-linecap="round"></path></svg>
+<input id="board-search" type="search" value="{{q}}" onChange="{{onQ}}" placeholder="Search tasks or keys" style="height: 32px; width: 200px; padding: 0 10px 0 30px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-size: 12.5px">
+</div>
+<label for="board-prio" class="ns-sr">Priority</label>
+<select id="board-prio" value="{{prio}}" onChange="{{onPrio}}" style="height: 32px; padding: 0 8px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-size: 12.5px">
+<option value="all">All priorities</option>
+<option value="P1">P1</option>
+<option value="P2">P2</option>
+<option value="P3">P3</option>
+</select>
+<button type="button" role="switch" aria-checked="{{showDone}}" onClick="{{toggleDone}}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 7px; border: 1px solid #2c2e34; border-radius: 8px; background: transparent; color: #c9cad0; font-size: 12.5px; cursor: pointer">
+<span aria-hidden="true" style="position: relative; width: 26px; height: 16px; border-radius: 999px; background: {{doneTrack}}; transition: background 0.15s"><span style="position: absolute; top: 2px; left: {{doneKnob}}px; width: 12px; height: 12px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></span>Show Done</button>
+<button type="button" onClick="{{refresh}}" style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer">
+<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7a5 5 0 1 1-1.5-3.6M12 1.8v2.6H9.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>{{refreshLabel}}</button>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #8a8b93; white-space: nowrap">34 tasks · {{fetched}}</span>
+</div>
+</div>
+
+<div style="overflow-x: auto; padding-bottom: 8px">
+<div style="display: flex; gap: 12px; align-items: flex-start; min-width: min-content">
+<sc-for list="{{cols}}" as="col" hint-placeholder-count="7">
+<section aria-label="{{col.name}}" style="flex: {{col.flex}}; min-width: {{col.minW}}px; max-width: 340px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 6px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{col.dot}}"></span>
+<h2 style="margin: 0; font-size: 12.5px; font-weight: 600; color: #e8e8ea">{{col.name}}</h2>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #8a8b93">{{col.count}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; min-height: 72px; padding: 6px; border-radius: 12px; background: #0a0b0d; border: 1px solid #16171b">
+<sc-for list="{{col.cards}}" as="c" hint-placeholder-count="2">
+<article style="background: #101114; border: 1px solid {{c.bd}}; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; animation: {{c.anim}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<sc-if value="{{c.isNs}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 28 28" aria-hidden="true"><rect x="0.5" y="0.5" width="27" height="27" rx="7" fill="#15161a" stroke="#2c2e34"></rect><circle cx="21" cy="7.5" r="3" fill="#edbd86"></circle><circle cx="22.6" cy="6.3" r="2.6" fill="#15161a"></circle><rect x="11" y="12" width="7.5" height="5.5" rx="1" fill="#edbd86" fill-opacity="0.85"></rect><path d="M4 21.7h20" stroke="#8a8b93" stroke-width="1.4" stroke-linecap="round"></path><circle cx="7.5" cy="13.2" r="2" fill="#c9cad0"></circle><path d="M4.6 21.7c0-3.6 1.3-5.4 2.9-5.4s2.9 1.8 2.9 5.4z" fill="#c9cad0"></path><rect x="19.6" y="16" width="4.8" height="4" rx="1.2" fill="none" stroke="#43b581" stroke-width="1.3"></rect></svg></sc-if>
+<sc-if value="{{c.mono}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: #15161a; border: 1px solid #2c2e34; color: {{c.tint}}; font-size: 10px; font-weight: 600">{{c.mono}}</span></sc-if>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #f2f2f3">{{c.key}}</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; color: {{c.pFg}}; background: {{c.pBg}}">{{c.prio}}</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; padding: 0 5px; border-radius: 4px; border: 1px solid #2c2e34; color: #8a8b93">{{c.size}}</span>
+<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #8a8b93; white-space: nowrap">edited {{c.edited}}</span>
+</div>
+<a href="https://www.notion.so/" style="font-size: 13px; font-weight: 500; line-height: 1.4; color: #e8e8ea">{{c.title}}</a>
+<sc-if value="{{c.live}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #43b581"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: #43b581; animation: nsBreathe 1.6s ease-in-out infinite"></span>coding with Cursor · 4m</div></sc-if>
+<sc-if value="{{c.hasReason}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; line-height: 1.45; color: #e06a6a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{c.reason}}</p></sc-if>
+<sc-if value="{{c.hasNote}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; line-height: 1.45; color: {{c.noteC}}">{{c.note}}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: #8a8b93">
+<span>{{c.app}}</span>
+<sc-if value="{{c.hasPr}}" hint-placeholder-val="{{ false }}"><a href="{{c.prUrl}}">Pull request</a></sc-if>
+<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: nowrap">{{c.ran}}</span>
+</div>
+<sc-if value="{{c.canStart}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.start}}" aria-label="Start now: {{c.key}}" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid #2c2e34; border-radius: 7px; background: #15171b; color: #e8e8ea; font-size: 12px; font-weight: 500; cursor: pointer"><svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" fill="#edbd86"></path></svg>Start now</button></sc-if>
+</article>
+</sc-for>
+<sc-if value="{{col.empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 18px 6px; text-align: center; font-size: 12px; color: #8a8b93">Nothing here</p></sc-if>
+<sc-if value="{{col.more}}" hint-placeholder-val="{{ false }}"><button type="button" style="height: 32px; border: 1px dashed #2c2e34; border-radius: 8px; background: transparent; color: #c9cad0; font-size: 12.5px; cursor: pointer">Show {{col.moreN}} more</button></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"runState":{"editor":"enum","options":["idle","running","paused"],"default":"idle","section":"State"},"notionError":{"editor":"boolean","default":false,"section":"State"},"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  constructor(...a) {
+    super(...a);
+    this.state = { app: 'all', q: '', prio: 'all', showDone: false, running: undefined, toast: false, refreshing: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); clearTimeout(this.r); }
+  renderVals() {
+    const APP = {
+      nightshift: { mono: '', tint: '' },
+      Dandii: { mono: 'D', tint: '#7cc4b8' },
+      Nota: { mono: 'N', tint: '#b4a0e8' },
+      TiedTheKnot: { mono: 'T', tint: '#e0a0b8' }
+    };
+    const T = [
+      ['NS-29', 'Dandii', 'P2', 'M', '8h ago', 'Cache offline map tiles', 'backlog', '', 'ran 8h ago', '', 'Last run failed: checks', 'red'],
+      ['NS-35', 'Nota', 'P2', 'M', '5h ago', 'Export notes as Markdown', 'backlog', '', 'not run yet', '', '', ''],
+      ['NS-36', 'nightshift', 'P2', 'M', '1d ago', 'Linear as a task source', 'backlog', '', 'not run yet', '', '', ''],
+      ['NS-37', 'TiedTheKnot', 'P2', 'L', '2d ago', 'Seating chart drag and drop', 'backlog', '', 'not run yet', '', '', ''],
+      ['NS-38', 'Dandii', 'P3', 'S', '2d ago', 'Dark map style toggle', 'backlog', '', 'not run yet', '', '', ''],
+      ['NS-39', 'Nota', 'P3', 'S', '3d ago', 'Search inside voice notes', 'backlog', '', 'not run yet', '', '', ''],
+      ['NS-34', 'nightshift', 'P1', 'S', '2h ago', 'Hide idle ticks in the live log', 'ready', '', 'not run yet', '', '', ''],
+      ['NS-28', 'nightshift', 'P1', 'M', '6h ago', 'Per-agent timeouts in settings', 'ready', '', 'ran 5h ago', '', 'Paused at Claude’s limit at 02:15', 'amber'],
+      ['NS-25', 'Dandii', 'P2', 'M', '1d ago', 'Route planner: avoid closed roads', 'blocked', '', 'ran 1d ago', 'Paused (cursor, paywall). Run nightshift resume after you’ve checked your plan.', '', ''],
+      ['NS-33', 'nightshift', 'P2', 'S', '1d ago', 'Show fix rounds per run', 'review', 'https://github.com/rabira-hierpa/nightshift/pull/14', 'ran 12m ago', '', 'Needs you · 2 review comments open', 'amber'],
+      ['NS-31', 'TiedTheKnot', 'P3', 'S', '5h ago', 'RSVP export to CSV', 'review', 'https://github.com/rabira-hierpa/tiedtheknot/pull/23', 'ran 5h ago', '', '', ''],
+      ['NS-30', 'Nota', 'P2', 'M', '7h ago', 'Retry failed voice transcriptions', 'review', 'https://github.com/rabira-hierpa/nota/pull/8', 'ran 7h ago', '', '', ''],
+      ['NS-27', 'nightshift', 'P1', 'L', '8h ago', 'Task sources beyond Notion', 'review', 'https://github.com/rabira-hierpa/nightshift/pull/12', 'ran 8h ago', '', '', ''],
+      ['NS-32', 'Nota', 'P2', 'S', '2d ago', 'Fix Amharic font fallback', 'done', 'https://github.com/rabira-hierpa/nota/pull/7', 'ran 2d ago', '', '', ''],
+      ['NS-26', 'nightshift', 'P2', 'S', '3d ago', 'Notion icon sync', 'done', 'https://github.com/rabira-hierpa/nightshift/pull/11', 'ran 3d ago', '', '', ''],
+      ['NS-24', 'TiedTheKnot', 'P2', 'M', '4d ago', 'Guest list import', 'done', 'https://github.com/rabira-hierpa/tiedtheknot/pull/21', 'ran 4d ago', '', '', ''],
+      ['NS-23', 'Dandii', 'P3', 'S', '4d ago', 'Bus stop search', 'done', 'https://github.com/rabira-hierpa/dandii/pull/15', 'ran 5d ago', '', '', ''],
+      ['NS-22', 'Nota', 'P2', 'M', '5d ago', 'Tag suggestions after summarising', 'done', 'https://github.com/rabira-hierpa/nota/pull/6', 'ran 5d ago', '', '', ''],
+      ['NS-21', 'nightshift', 'P1', 'L', '6d ago', 'Local model support', 'done', 'https://github.com/rabira-hierpa/nightshift/pull/9', 'ran 6d ago', '', '', ''],
+      ['NS-20', 'nightshift', 'P1', 'S', '6d ago', 'Draft PRs only, never merge', 'done', 'https://github.com/rabira-hierpa/nightshift/pull/8', 'ran 6d ago', '', '', ''],
+      ['NS-19', 'nightshift', 'P2', 'M', '7d ago', 'Usage window card', 'done', 'https://github.com/rabira-hierpa/nightshift/pull/7', 'ran 7d ago', '', '', '']
+    ];
+    const HIDDEN = { all: 13, nightshift: 0, Dandii: 2, Nota: 6, TiedTheKnot: 5 };
+    const COLS = [
+      ['backlog', 'Backlog', '#4a4c54'], ['ready', 'Ready', '#43b581'], ['planning', 'Planning', '#8a8b93'],
+      ['coding', 'Coding', '#8a8b93'], ['verifying', 'Verifying', '#8a8b93'], ['blocked', 'Blocked', '#d45b5b'],
+      ['review', 'In review', '#edbd86'], ['done', 'Done', '#4a4c54']
+    ];
+    const s = this.state;
+    const runKey = s.running !== undefined ? s.running : ((this.props.runState ?? 'idle') === 'running' ? 'NS-34' : null);
+    const err = this.props.notionError ?? false;
+    const q = s.q.trim().toLowerCase();
+    const filtered = !!q || s.prio !== 'all';
+    const cards = T
+      .filter((t) => s.app === 'all' || t[1] === s.app)
+      .filter((t) => !q || (t[0] + ' ' + t[5]).toLowerCase().indexOf(q) !== -1)
+      .filter((t) => s.prio === 'all' || t[2] === s.prio)
+      .map((t) => {
+        const live = t[0] === runKey;
+        const col = live ? 'coding' : t[6];
+        const a = APP[t[1]];
+        return {
+          col: col, key: t[0], app: t[1], prio: t[2], size: t[3], edited: t[4], title: t[5],
+          prUrl: t[7], hasPr: !!t[7], ran: live ? 'running now' : t[8],
+          reason: t[9], hasReason: !!t[9] && !live,
+          note: t[10], hasNote: !!t[10] && !live, noteC: t[11] === 'red' ? '#e06a6a' : '#edbd86',
+          isNs: t[1] === 'nightshift', mono: a.mono, tint: a.tint,
+          live: live,
+          bd: live ? 'rgba(67,181,129,0.55)' : (col === 'blocked' ? 'rgba(212,91,91,0.35)' : '#25272c'),
+          anim: live ? 'nsPulse 2.4s ease-in-out infinite' : 'none',
+          pFg: t[2] === 'P1' ? '#edbd86' : '#8a8b93',
+          pBg: t[2] === 'P1' ? 'rgba(237,189,134,0.12)' : '#1b1d22',
+          canStart: !live && (col === 'backlog' || col === 'ready' || col === 'blocked'),
+          start: () => {
+            clearTimeout(this.t);
+            this.setState({ running: t[0], toast: true });
+            this.t = setTimeout(() => this.setState({ toast: false }), 5000);
+          }
+        };
+      });
+    const cols = COLS
+      .filter((c) => c[0] !== 'done' || s.showDone)
+      .map((c) => {
+        const list = cards.filter((x) => x.col === c[0]);
+        const moreN = c[0] === 'backlog' && !filtered ? HIDDEN[s.app] : 0;
+        const empty = list.length === 0 && moreN === 0;
+        return {
+          name: c[1], dot: c[2], cards: list, count: list.length + moreN,
+          empty: empty, more: moreN > 0, moreN: moreN,
+          flex: empty ? '0.6 0 140px' : '1 0 196px', minW: empty ? 140 : 196
+        };
+      });
+    const CH = [['all', 'All apps', 34], ['nightshift', 'nightshift', 9], ['Dandii', 'Dandii', 6], ['Nota', 'Nota', 11], ['TiedTheKnot', 'TiedTheKnot', 8]];
+    const chips = CH.map((c) => {
+      const on = s.app === c[0];
+      const a = APP[c[0]] || { mono: '', tint: '' };
+      return {
+        label: c[1], n: c[2], on: on, isAll: c[0] === 'all', isNs: c[0] === 'nightshift', mono: a.mono, tint: a.tint,
+        bd: on ? 'rgba(74,143,232,0.55)' : '#25272c', bg: on ? 'rgba(74,143,232,0.10)' : '#101114', fg: on ? '#f2f2f3' : '#c9cad0',
+        pick: () => this.setState({ app: c[0] })
+      };
+    });
+    return {
+      chips: chips, cols: cols,
+      hdrState: runKey ? 'running' : (this.props.runState ?? 'idle'),
+      runKey: runKey || 'NS-34',
+      toast: s.toast,
+      notionError: err,
+      fetched: err ? 'fetched 10m ago' : (s.refreshing ? 'fetching…' : 'fetched 2m ago'),
+      refreshLabel: s.refreshing ? 'Refreshing…' : 'Refresh',
+      q: s.q, prio: s.prio, showDone: s.showDone,
+      doneTrack: s.showDone ? '#43b581' : '#2c2e34',
+      doneKnob: s.showDone ? 12 : 2,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      onPrio: (e) => this.setState({ prio: e.target.value }),
+      toggleDone: () => this.setState({ showDone: !s.showDone }),
+      refresh: () => {
+        clearTimeout(this.r);
+        this.setState({ refreshing: true });
+        this.r = setTimeout(() => this.setState({ refreshing: false }), 900);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

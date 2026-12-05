@@ -8,6 +8,7 @@ import { findOnPath, run } from "../../shared/proc.js";
 import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
+import { snapshot } from "../status/snapshot.js";
 
 interface Check {
   name: string;
@@ -42,10 +43,12 @@ export async function doctor(live: boolean): Promise<void> {
   }
   if (ctx) {
     const { cfg, board } = ctx;
+    const kind = cfg.source.type;
+    const taskHint = kind === "github" ? "(gh must be signed in with access to each app's repo)" : kind === "markdown" ? "(run nightshift setup --source markdown)" : "(share the Tasks database with your integration)";
     try {
-      add("notion", true, `connected to "${await board.ping()}"`);
+      add(`tasks (${kind})`, true, `connected: ${await board.ping()}`);
     } catch (e) {
-      add("notion", false, `${message(e)} (share the Tasks database with your integration)`);
+      add(`tasks (${kind})`, false, `${message(e)} ${taskHint}`);
     }
 
     // Agents: one is enough. Missing ones are information, not failures.
@@ -58,6 +61,24 @@ export async function doctor(live: boolean): Promise<void> {
       add(`${role} job`, !!id, id ? `${AGENT_LABELS[id]} · ${modelFor(cfg, id, role) ?? "default model"}` : `no usable agent among ${cfg.roles[role].join(", ")}`);
     }
     if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, or a local model server (see README)");
+
+    const snap = snapshot(cfg, ctx.store);
+    add(
+      "claude 5-hour usage",
+      true,
+      snap.window?.claudeUtilization === undefined
+        ? "not reported yet"
+        : `${Math.round(snap.window.claudeUtilization * 100)}% (stops at ${Math.round(cfg.window.stopAtUtilization * 100)}%)`,
+      true,
+    );
+    add(
+      "claude weekly usage",
+      true,
+      snap.claudeWeekly
+        ? `${Math.round(snap.claudeWeekly.utilization * 100)}% of ${snap.claudeWeekly.type ?? "weekly"}${snap.claudeWeekly.resetsAt ? `, resets ${new Date(snap.claudeWeekly.resetsAt).toLocaleString()}` : ""} (reserve from ${Math.round(cfg.window.weeklyMaxUtilization * 100)}%)`
+        : "not reported yet",
+      true,
+    );
 
     if (usable.has("claude")) {
       const auth = await probe(cfg.agents.claude.command, ["auth", "status", "--json"]);
@@ -113,7 +134,12 @@ export async function doctor(live: boolean): Promise<void> {
             schema,
             prompt: "Reply with ok=true. Do not read or change any files.",
             model: modelFor(cfg, id, "review"),
-            onClaudeRateLimit: (i) => add("claude window", i.status !== "rejected", `status=${i.status} type=${i.rateLimitType ?? "?"} utilization=${i.utilization ?? "?"}`),
+            onClaudeRateLimit: (i) =>
+              add(
+                i.rateLimitType?.startsWith("seven_day") ? "claude weekly" : "claude window",
+                i.status !== "rejected",
+                `status=${i.status} type=${i.rateLimitType ?? "?"} utilization=${i.utilization ?? "?"}`,
+              ),
           });
           add(`${AGENT_LABELS[id]} live call`, r.ok === true, "structured answer parsed");
         } catch (e) {

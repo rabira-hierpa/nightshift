@@ -19,8 +19,17 @@ import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { startNow } from "../scheduler/ondemand.js";
 import { snapshot } from "../status/snapshot.js";
-import { LOGO_SVG, PAGE } from "./page.js";
+import { ASSETS, LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
+
+/** Serves a fixed dashboard asset (CSS, JS, fonts). Returns false when the path isn't one. */
+export function serveAsset(pathname: string, res: ServerResponse): boolean {
+  const a = ASSETS[pathname];
+  if (!a) return false;
+  res.writeHead(200, { "content-type": a.type, "cache-control": a.cache, "x-content-type-options": "nosniff" });
+  res.end(a.body);
+  return true;
+}
 
 export interface DashboardOptions {
   host: string;
@@ -187,12 +196,13 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    // The logo is public (it's in the repo), so the browser can fetch the favicon without the token.
+    // The logo and dashboard assets are public (they're in the repo), so the browser can fetch them without the token.
     if (url.pathname === "/favicon.svg") {
       res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
       res.end(LOGO_SVG);
       return;
     }
+    if (serveAsset(url.pathname, res)) return;
     if (!authorized(req, url, opts.token)) {
       res.writeHead(401, { "content-type": "text/plain" });
       res.end("Unauthorized: add ?token=… to the URL.");
@@ -234,7 +244,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
             return json(res, { error: "The config didn't validate; nothing was saved.", issues: configErrors(e) }, 400);
           }
           reload();
-          return json(res, { ok: true, addedAppOptions: await board.ensureAppOptions(cfg.apps.map((a) => a.name)).catch(() => []) });
+          return json(res, { ok: true, addedAppOptions: (await board.ensureAppOptions?.(cfg.apps.map((a) => a.name)).catch(() => [])) ?? [] });
         case "/api/agents":
           return json(res, { agents: await agents(url.searchParams.has("refresh")), jobs: await jobs() });
         case "/api/local/test": {

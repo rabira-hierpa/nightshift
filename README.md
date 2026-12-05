@@ -6,7 +6,7 @@
 
 <p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
 
-It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
+It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion, GitHub Issues, or a local `tasks.md`. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
 The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
@@ -29,7 +29,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
   - a **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key;
   - a **Cursor** subscription with its CLI (`cursor-agent`);
   - a **local model** served over an OpenAI-compatible API (see [Local models](#local-models)).
-- A **Notion** workspace, and the GitHub repos you want worked on, cloned locally.
+- A **task source** — Notion, GitHub Issues, or a `tasks.md` file — and the GitHub repos you want worked on, cloned locally.
 
 ## Set it up
 
@@ -43,12 +43,12 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
    npm ci && npm run build
    node dist/cli.js setup        # creates nightshift.config.json and .env
    ```
-4. **Notion:** create an internal integration at notion.so/profile/integrations with *Read, Update and Insert content* and *Read and Insert comments*. Put its secret in `.env` as `NOTION_TOKEN=…`. Make a page for nightshift, share it with the integration (••• → Connections), then create the Tasks board on it:
+4. **Task source:** pick one (default Notion). See [Task sources](#task-sources). For Notion: create an internal integration at notion.so/profile/integrations with *Read, Update and Insert content* and *Read and Insert comments*. Put its secret in `.env` as `NOTION_TOKEN=…`. Make a page for nightshift, share it with the integration (••• → Connections), then create the Tasks board on it:
    ```sh
    node dist/cli.js setup --notion-page "<link to that page>"
    ```
-   This creates every field nightshift uses and saves the board's id in your config.
-5. **Your apps:** edit `apps` in `nightshift.config.json` (or the dashboard's Settings tab): name (it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
+   This creates every field nightshift uses and saves the board's id in your config. For GitHub Issues or `tasks.md`: `node dist/cli.js setup --source github` or `--source markdown`.
+5. **Your apps:** edit `apps` in `nightshift.config.json` (or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
 6. **Schedule it.** Run this **from the terminal you use every day**: the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on).
    ```sh
    ./scripts/install.sh             # macOS / Linux
@@ -71,9 +71,48 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
    ```
    Installed a new tool or changed your PATH? Run `nightshift install` again. `doctor` tells you when the schedule's PATH differs from your terminal's. On Linux, `loginctl enable-linger $USER` keeps the systemd timer running while you're logged out.
 
+## Task sources
+
+Config:
+
+```json
+"source": { "type": "notion" | "github" | "markdown", "path": "tasks.md" }
+```
+
+`path` is used only for markdown (relative to each app's `repoPath`, or absolute). Unset `source` means Notion, so older configs keep working.
+
+### GitHub Issues
+
+`nightshift setup --source github` creates the `nightshift:*` status labels in each app's repo. Label an issue `nightshift:ready` to queue it. nightshift moves the label through planning / coding / verifying / in-review / blocked / done, and posts the plan, review, result and PR link as comments. Optional labels: `P1` / `P2` / `P3` (or `priority:P1`) and `size:S` / `size:M` / `size:L`. Put an `## Acceptance criteria` section in the issue body for the definition of done. Very large repos are listed with `--limit 300`; older labelled issues may not appear on the dashboard.
+
+### Markdown (`tasks.md`)
+
+`nightshift setup --source markdown` writes a `tasks.md` in each app repo:
+
+```md
+# Tasks
+
+## MD-1: Add dark mode
+Status: Ready
+Priority: P1
+Size: S
+
+Free text brief…
+
+### Acceptance criteria
+- …
+```
+
+Set `Status: Ready` to queue a task. Prefer a `KEY-n:` heading prefix so renaming the title doesn't orphan plan files or branches. nightshift edits `tasks.md` in your main clone (not committed, not in the PR); worktrees branch from `origin/<base>`, so the PR is unaffected.
+
+### Notion-only features
+
+Page icons and syncing **App** select options apply only to the Notion source; GitHub and markdown skip them.
+
 ## Daily use
 
 - Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
+- **Order and dependencies:** to make tasks that edit the same files run one after another, link them with the optional **Depends on** relation (add it to the board as a relation to the board itself; its other side can be called **Blocks**). A Ready task waits until every task it depends on is **Done**, that is until you merge that PR, so each one starts from a base branch that already has the work before it and the PRs don't conflict. Start now refuses a task that is still waiting.
 - Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
 - **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window.
 - **After the PR:** each run, before new tasks, checks the open PR of every **In review** task for failing CI, merge conflicts with the base branch, and unresolved review comments or "changes requested" reviews. Only comments from people with write access to the repo count; bots and nightshift's own replies are ignored. The code agent fixes the PR in the task's worktree on the same branch. The CI log tail and the comment text go in its prompt as data, not instructions. Then the checks and the review agent run, nightshift pushes to the same branch (never force) and replies on the PR with what changed. Each comment is handled once. After `maxFollowUpRounds` rounds (default 3; `0` turns follow-ups off) the task goes to **Blocked** with the reason. It uses the same jobs, window, pauses and limits as new tasks. It never merges and never marks a draft ready. A merge conflict is resolved by merging the base branch in, never by rebasing.
@@ -161,7 +200,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
 | `nightshift resume [claude\|cursor\|local\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
-| `nightshift setup [--notion-page <link>]` | Creates the config and .env, and the Notion board. |
+| `nightshift setup [--source notion\|github\|markdown] [--notion-page <link>]` | Creates the config and .env, and sets up the task source. |
 | `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
 | `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |
 
@@ -172,7 +211,7 @@ Use them as `node dist/cli.js <command>` or `npm link` once for a global `nights
 | Guard | What it does |
 |---|---|
 | Claude's 5-hour limit | nightshift keeps starting Ready tasks until Claude Code itself reports the 5-hour limit. It then pauses Claude until the reset time Claude gives. Claude's jobs go to the next agent in line; with no other agent, the task goes back to **Ready** by itself after the reset. There's no fixed task count. |
-| Headroom (optional) | Set `window.stopAtUtilization` (e.g. `0.8`) to stop starting tasks at that share of Claude's window, so you keep some for yourself. The default `1` uses it all. `window.maxTasksPerWindow` adds an optional task cap. |
+| Headroom (optional) | Set `window.stopAtUtilization` (e.g. `0.8`) to stop starting tasks at that share of Claude's window, so you keep some for yourself. The default `1` uses it all. `window.maxTasksPerWindow` adds an optional task cap. `window.weeklyMaxUtilization` (default `0.8`) stops starting Claude jobs at that share of Claude's weekly limit, and other agents can still take the job. |
 | Manual reset | `nightshift reset`, or **Reset window** on the dashboard, starts a fresh window now, clears timed pauses and starts a run. Paywall pauses still need `nightshift resume`. If Claude's limit hasn't really reset, the run just stops at the limit again. |
 | Weekly limit hit | The tool is paused until its reset. The task goes back to **Ready** by itself afterwards. |
 | Paywall / plan used up | The agent is paused until you run `nightshift resume`. You get a notification and a Notion comment. |
@@ -206,7 +245,7 @@ Feature folders: each feature keeps its command, its logic and its tests togethe
 skill/                   agent skill (SKILL.md): setup, queue, overnight report, resume
 src/
   cli.ts                 entry point: the command list and help
-  context.ts             wires config, state and the Notion board
+  context.ts             wires config, state and the task source (Notion, GitHub Issues or tasks.md)
   shared/                config, state store, process runner, notifications, command type
   features/
     scheduler/           `run`, `reset` and `resume`, usage-window rules, who does each job
@@ -215,7 +254,7 @@ src/
     followup/            after the PR: CI failures, conflicts, review comments → fix, push, reply
     agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
                          agent loop and its tools), detection, limit/paywall detection
-    board/               Notion Tasks board (`add`)
+    board/               task sources: Notion (`add`), GitHub Issues, tasks.md
     git/                 worktrees, branches, issues, PRs
     status/              `status` and the shared snapshot
     skill/               skill zip packer (`npm run skill:zip`)

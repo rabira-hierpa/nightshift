@@ -1,4 +1,4 @@
-/** `nightshift status`: the window, the agents, pauses and the Notion board at a glance. */
+/** `nightshift status`: the window, the agents, pauses and the task board at a glance. */
 import { createContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
@@ -12,8 +12,15 @@ async function status(): Promise<void> {
   console.log(`Last tick: ${s.lastTick ? new Date(s.lastTick).toLocaleString() : "never"}${s.runningPid ? ` (running now, pid ${s.runningPid})` : ""}`);
   if (s.window) {
     const util = s.window.claudeUtilization === undefined ? "unknown" : `${Math.round(s.window.claudeUtilization * 100)}%`;
-    console.log(`Window: started ${new Date(s.window.startedAt).toLocaleString()}, ends ${new Date(s.window.endsAt).toLocaleString()}, ${s.window.tasksStarted}${s.window.maxTasks ? `/${s.window.maxTasks}` : ""} task(s) started, Claude usage ${util}`);
+    console.log(`Window: started ${new Date(s.window.startedAt).toLocaleString()}, ends ${new Date(s.window.endsAt).toLocaleString()}, ${s.window.tasksStarted}${s.window.maxTasks ? `/${s.window.maxTasks}` : ""} task(s) started, Claude 5-hour usage ${util}`);
   } else console.log("Window: none open (the next task opens one)");
+  {
+    const util = s.claudeWeekly === undefined ? "unknown" : `${Math.round(s.claudeWeekly.utilization * 100)}%`;
+    const resetsAt = s.claudeWeekly?.resetsAt ? `, resets ${new Date(s.claudeWeekly.resetsAt).toLocaleString()}` : "";
+    const stop =
+      s.weeklyMaxUtilization >= 1 ? "no reserve" : `new Claude jobs stop at ${Math.round(s.weeklyMaxUtilization * 100)}%`;
+    console.log(`Claude weekly: ${util}${resetsAt}; ${stop}`);
+  }
 
   const agents = await detectAgents(cfg);
   console.log("\nAgents:");
@@ -34,8 +41,8 @@ async function status(): Promise<void> {
   const tasks = await board.listTasks();
   const counts: Record<string, number> = {};
   for (const t of tasks) counts[t.status] = (counts[t.status] ?? 0) + 1;
-  console.log("Board:", JSON.stringify(counts));
+  console.log(`Tasks (${cfg.source.type}):`, JSON.stringify(counts));
   console.log(`\n${overnightReport(tasks).join("\n")}`);
 }
 
-export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the Notion board at a glance", run: () => status() };
+export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the task board at a glance", run: () => status() };

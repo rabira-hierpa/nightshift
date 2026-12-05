@@ -1,7 +1,7 @@
 /** `nightshift add`: queue a task on the Notion board (Ready unless --backlog). */
 import { createContext } from "../../context.js";
 import { flag, type Command } from "../../shared/command.js";
-import { PRIORITIES, SIZES, type NewTask } from "./board.js";
+import { PRIORITIES, SIZES, TaskBoard, type NewTask } from "./board.js";
 
 export function parseAddArgs(argv: string[], appNames: string[]): NewTask {
   const title = flag(argv, "title");
@@ -40,6 +40,9 @@ export function parseAddArgs(argv: string[], appNames: string[]): NewTask {
 
 async function add(argv: string[]): Promise<void> {
   const { cfg, board } = createContext();
+  if (!(board instanceof TaskBoard)) {
+    throw new Error(`nightshift add only works with the Notion task source (current: ${cfg.source.type}); create the task in GitHub Issues or tasks.md instead`);
+  }
   const task = parseAddArgs(
     argv,
     cfg.apps.map((a) => a.name),

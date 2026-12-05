@@ -9,6 +9,8 @@ export interface Snapshot {
   lastTick?: string;
   runningPid?: number;
   window?: { startedAt: string; endsAt: string; tasksStarted: number; maxTasks?: number; claudeUtilization?: number; stopAtUtilization: number };
+  claudeWeekly?: { utilization: number; resetsAt?: string; type?: string; updatedAt: string };
+  weeklyMaxUtilization: number;
   pauses: { tool: Tool; until: string | "manual"; reason: string }[];
   month: string;
   tasksThisMonth: number;
@@ -28,6 +30,8 @@ export function snapshot(cfg: Config, store: StateStore, now = new Date()): Snap
       claudeUtilization: s.window.claudeUtilization,
       stopAtUtilization: cfg.window.stopAtUtilization,
     },
+    claudeWeekly: s.claudeWeekly,
+    weeklyMaxUtilization: cfg.window.weeklyMaxUtilization,
     pauses: AGENT_IDS.flatMap((tool) => {
       const p = s.paused[tool];
       return p ? [{ tool, until: p.until, reason: p.reason }] : [];
