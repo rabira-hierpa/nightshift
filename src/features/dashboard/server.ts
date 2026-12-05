@@ -234,7 +234,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
             return json(res, { error: "The config didn't validate; nothing was saved.", issues: configErrors(e) }, 400);
           }
           reload();
-          return json(res, { ok: true, addedAppOptions: await board.ensureAppOptions(cfg.apps.map((a) => a.name)).catch(() => []) });
+          return json(res, { ok: true, addedAppOptions: (await board.ensureAppOptions?.(cfg.apps.map((a) => a.name)).catch(() => [])) ?? [] });
         case "/api/agents":
           return json(res, { agents: await agents(url.searchParams.has("refresh")), jobs: await jobs() });
         case "/api/local/test": {

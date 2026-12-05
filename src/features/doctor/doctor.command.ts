@@ -42,10 +42,12 @@ export async function doctor(live: boolean): Promise<void> {
   }
   if (ctx) {
     const { cfg, board } = ctx;
+    const kind = cfg.source.type;
+    const taskHint = kind === "github" ? "(gh must be signed in with access to each app's repo)" : kind === "markdown" ? "(run nightshift setup --source markdown)" : "(share the Tasks database with your integration)";
     try {
-      add("notion", true, `connected to "${await board.ping()}"`);
+      add(`tasks (${kind})`, true, `connected: ${await board.ping()}`);
     } catch (e) {
-      add("notion", false, `${message(e)} (share the Tasks database with your integration)`);
+      add(`tasks (${kind})`, false, `${message(e)} ${taskHint}`);
     }
 
     // Agents: one is enough. Missing ones are information, not failures.

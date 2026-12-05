@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Config } from "../../shared/config.js";
-import type { TaskBoard } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { appIcon, iconKey, type AppIcon } from "./logo.js";
 
 interface IconState {
@@ -30,7 +30,10 @@ function load(file: string): IconState {
   }
 }
 
-export async function syncTaskIcons(cfg: Config, board: TaskBoard, opts: { force?: boolean } = {}): Promise<IconSyncResult> {
+export async function syncTaskIcons(cfg: Config, board: TaskSource, opts: { force?: boolean } = {}): Promise<IconSyncResult> {
+  if (!board.setIcon || !board.uploadFile) return { updated: [], skipped: [] };
+  const setIcon = board.setIcon.bind(board);
+  const uploadFile = board.uploadFile.bind(board);
   const file = join(cfg.stateDir, "icons.json");
   const state = load(file);
   const result: IconSyncResult = { updated: [], skipped: [] };
@@ -43,7 +46,7 @@ export async function syncTaskIcons(cfg: Config, board: TaskBoard, opts: { force
 
   const upload = async (key: string, path: string, fresh: boolean): Promise<string> => {
     if (!fresh && state.uploads[key]) return state.uploads[key]!;
-    const id = await board.uploadFile(path);
+    const id = await uploadFile(path);
     state.uploads[key] = id;
     return id;
   };
@@ -55,12 +58,12 @@ export async function syncTaskIcons(cfg: Config, board: TaskBoard, opts: { force
       const { icon, key } = entry;
       if (icon.type === "file") {
         try {
-          await board.setIcon(task.pageId, { type: "file_upload", id: await upload(key, icon.path, false) });
+          await setIcon(task.pageId, { type: "file_upload", id: await upload(key, icon.path, false) });
         } catch {
           // A cached upload Notion no longer accepts: upload again once.
-          await board.setIcon(task.pageId, { type: "file_upload", id: await upload(key, icon.path, true) });
+          await setIcon(task.pageId, { type: "file_upload", id: await upload(key, icon.path, true) });
         }
-      } else await board.setIcon(task.pageId, icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "external", url: icon.url });
+      } else await setIcon(task.pageId, icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "external", url: icon.url });
       state.pages[task.pageId] = key;
       result.updated.push(task.key);
     }

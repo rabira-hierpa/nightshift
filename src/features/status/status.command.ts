@@ -1,4 +1,4 @@
-/** `nightshift status`: the window, the agents, pauses and the Notion board at a glance. */
+/** `nightshift status`: the window, the agents, pauses and the task board at a glance. */
 import { createContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
@@ -30,7 +30,7 @@ async function status(): Promise<void> {
   }
   if (missing.length) console.log(`  Tasks won't start until something can ${missing.join(", ")}.`);
   console.log(`\nTasks this month: ${s.tasksThisMonth}`);
-  console.log("Board:", JSON.stringify(await board.countByStatus()));
+  console.log(`Tasks (${cfg.source.type}):`, JSON.stringify(await board.countByStatus()));
 }
 
-export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the Notion board at a glance", run: () => status() };
+export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the task board at a glance", run: () => status() };

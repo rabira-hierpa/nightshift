@@ -8,7 +8,8 @@ import { join } from "node:path";
 import type { AppConfig, Config } from "../../shared/config.js";
 import { run } from "../../shared/proc.js";
 import type { StateStore } from "../../shared/state.js";
-import type { TaskBoard, TaskSummary } from "../board/board.js";
+import type { TaskSummary } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { branchName } from "../git/git.js";
 
 export type PrState = "OPEN" | "MERGED" | "CLOSED";
@@ -66,7 +67,7 @@ export interface SyncResult {
   unknown: string[];
 }
 
-export async function syncMergedPullRequests(cfg: Config, board: TaskBoard, store: StateStore, log: (m: string) => void, getState = pullRequestState): Promise<SyncResult> {
+export async function syncMergedPullRequests(cfg: Config, board: TaskSource, store: StateStore, log: (m: string) => void, getState = pullRequestState): Promise<SyncResult> {
   const candidates = tasksToCheck(await board.listTasks());
   const states = new Map<string, PrState>();
   const unknown: string[] = [];
