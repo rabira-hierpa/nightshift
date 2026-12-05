@@ -290,6 +290,8 @@ export function followUpReply(o: {
   diffStat: string;
   checkReport: string;
   review?: Review;
+  /** Real verifyAndFix outcome — do not re-infer from the review/check text. */
+  ok: boolean;
   pushed: boolean;
   agents: Credits;
 }): string {
@@ -297,8 +299,11 @@ export function followUpReply(o: {
   for (const c of o.work.failingChecks) addressed.push(`failing check \`${c.name}\``);
   if (o.work.conflict) addressed.push("merge conflict with the base branch");
   for (const c of o.work.comments) addressed.push(`[@${c.author}](${c.url})`);
-  const blocked = !(o.review?.verdict === "approve") || /\bFAIL\b/.test(o.checkReport);
-  const notPushedReason = blocked ? (o.review?.verdict === "approve" ? "checks still fail" : "the reviewer still requests changes") : "nothing new to push";
+  const notPushedReason = !o.ok
+    ? o.review?.verdict === "approve"
+      ? "checks still fail"
+      : "the reviewer still requests changes"
+    : "nothing new to push";
   return [
     FOLLOW_UP_MARKER,
     `**nightshift follow-up (round ${o.round} of ${o.max})**`,
@@ -317,7 +322,7 @@ export function followUpReply(o: {
     `### Review (${o.agents.review})`,
     o.review ? renderReview(o.review) : "Not reviewed.",
     "",
-    o.pushed ? "Pushed to this branch." : blocked ? `Not pushed: ${notPushedReason}; the task is Blocked in Notion.` : `Not pushed: ${notPushedReason}.`,
+    o.pushed ? "Pushed to this branch." : !o.ok ? `Not pushed: ${notPushedReason}; the task is Blocked in Notion.` : `Not pushed: ${notPushedReason}.`,
     "",
     "nightshift never merges; a human does.",
   ].join("\n");

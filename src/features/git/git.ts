@@ -72,10 +72,6 @@ export async function prepareFollowUpWorkspace(app: AppConfig, task: Task, state
   return ws;
 }
 
-export async function headSha(dir: string): Promise<string> {
-  return git(dir, ["rev-parse", "HEAD"]);
-}
-
 /**
  * Merges the base branch into the worktree (never rebases). Returns true when clean
  * (merge commit or already up to date); false when conflicts are left for the coder.

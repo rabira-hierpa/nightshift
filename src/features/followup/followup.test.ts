@@ -144,6 +144,22 @@ describe("decideFollowUp", () => {
     }
   });
 
+  it("includes COMMENTED reviews with a body and excludes empty ones", () => {
+    const snap = pr({
+      reviews: [
+        { id: "r1", author: "alice", state: "COMMENTED", body: "please rename this", url: "ur1" },
+        { id: "r2", author: "alice", state: "COMMENTED", body: "  ", url: "ur2" },
+      ],
+    });
+    const d = decideFollowUp(t, snap, writers, undefined, 3);
+    expect(d?.action).toBe("work");
+    if (d?.action === "work") {
+      expect(d.work.comments).toEqual([
+        { id: "r1", author: "alice", body: "please rename this", url: "ur1", kind: "review" },
+      ]);
+    }
+  });
+
   it("blocks when rounds are exhausted with pending work", () => {
     const snap = pr({ checks: [{ name: "ci", conclusion: "FAILURE" }] });
     const d = decideFollowUp(t, snap, writers, { rounds: 3, handled: [] }, 3);

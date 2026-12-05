@@ -76,4 +76,14 @@ describe("recordFollowUp", () => {
     expect(other.followUps?.["page-a"]?.rounds).toBe(3);
     expect(other.followUps?.["page-b"]).toEqual({ rounds: 1, handled: ["x"], ciSha: undefined, conflictSha: undefined });
   });
+
+  it("does not mutate the input state beyond the first call", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const base = emptyState(now);
+    const first = recordFollowUp(base, "page-a", { commentIds: ["c1"], ciSha: "abc" });
+    const firstSnapshot = structuredClone(first);
+    recordFollowUp(first, "page-a", { commentIds: ["c2"], ciSha: "def" });
+    expect(base.followUps).toBeUndefined();
+    expect(first).toEqual(firstSnapshot);
+  });
 });

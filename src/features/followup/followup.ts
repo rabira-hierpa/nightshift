@@ -7,6 +7,7 @@
 import type { AppConfig, Config } from "../../shared/config.js";
 import { run, tail } from "../../shared/proc.js";
 import { recordFollowUp, type FollowUpState, type StateStore } from "../../shared/state.js";
+import { LimitReachedError } from "../agents/limits.js";
 import { driver, modelFor } from "../agents/registry.js";
 import type { TaskBoard, TaskSummary } from "../board/board.js";
 import * as git from "../git/git.js";
@@ -360,85 +361,96 @@ export async function runFollowUp(
   const task = await board.getTask(pageId);
   await board.update(pageId, { touchLastRun: true });
 
-  const ws = await git.prepareFollowUpWorkspace(app, task, cfg.stateDir, decision.branch);
-  await runSetup(app, ws);
+  // Keep status In review for the whole round so a crash or usage limit leaves the PR watched
+  // (verifyAndFix briefly sets Verifying/Coding; restore on LimitReachedError before rethrowing).
+  try {
+    const ws = await git.prepareFollowUpWorkspace(app, task, cfg.stateDir, decision.branch);
+    await runSetup(app, ws);
 
-  if (work.failingChecks.length) await failedCheckLogs(app, work.failingChecks);
+    if (work.failingChecks.length) await failedCheckLogs(app, work.failingChecks);
 
-  if (work.conflict) {
-    const clean = await git.mergeBaseBranch(ws);
-    if (clean) work.conflict = false;
-  }
+    if (work.conflict) {
+      const clean = await git.mergeBaseBranch(ws);
+      if (clean) work.conflict = false;
+    }
 
-  const round = (store.read().followUps?.[pageId]?.rounds ?? 0) + 1;
-  log(`${task.key}: follow-up round ${round} with ${coder.label}`);
+    const round = (store.read().followUps?.[pageId]?.rounds ?? 0) + 1;
+    log(`${task.key}: follow-up round ${round} with ${coder.label}`);
 
-  let coderSummary = "";
-  if (work.failingChecks.length || work.conflict || work.comments.length) {
-    const edited = await coder.edit({
-      cwd: ws.dir,
-      prompt: P.followUpPrompt(task, work, app.checks),
-      model: modelFor(cfg, coder.id, "code"),
-      onClaudeRateLimit,
+    let coderSummary = "";
+    if (work.failingChecks.length || work.conflict || work.comments.length) {
+      const edited = await coder.edit({
+        cwd: ws.dir,
+        prompt: P.followUpPrompt(task, work, app.checks),
+        model: modelFor(cfg, coder.id, "code"),
+        onClaudeRateLimit,
+      });
+      coderSummary = edited.summary;
+    }
+
+    const left = await git.conflictMarkers(ws.dir);
+    if (left.length) throw new Error(`Conflict markers left in: ${left.join(", ")}`);
+    await git.commitAll(ws.dir, `${task.key}: address PR feedback (follow-up round ${round})`);
+
+    const v = await verifyAndFix(ctx, task, app, ws, {
+      review: (d, r) => P.followUpReviewPrompt(task, work, d, r),
+      fix: (p) => P.followUpFixPrompt(task, work, p),
+      commitLabel: (k, n) => `${task.key}: follow-up ${k} (round ${round}.${n})`,
     });
-    coderSummary = edited.summary;
+
+    store.update((s) =>
+      recordFollowUp(s, pageId, {
+        commentIds: work.comments.map((c) => c.id),
+        ciSha: decision.ciSha,
+        conflictSha: decision.conflictSha,
+      }),
+    );
+
+    let pushed = false;
+    if (v.ok && (await git.commitsAhead(ws)) > 0) {
+      await git.push(ws);
+      pushed = true;
+    }
+
+    const labels: P.Credits = { plan: planner.label, code: coder.label, review: reviewer.label };
+    const summary = v.ok
+      ? pushed
+        ? `follow-up round ${round} pushed`
+        : `follow-up round ${round} ok (nothing to push)`
+      : `Follow-up round ${round}: ${v.checks.ok ? "the reviewer still requests changes" : "checks still fail"}; not pushed. Work is in the worktree.`;
+
+    await git.commentOnPullRequest(
+      app,
+      decision.task.pr!,
+      P.followUpReply({
+        round,
+        max: cfg.maxFollowUpRounds,
+        work,
+        coderSummary: coderSummary || "(no code changes this round)",
+        diffStat: await git.diffStat(ws),
+        checkReport: v.checks.report,
+        review: v.review,
+        ok: v.ok,
+        pushed,
+        agents: labels,
+      }),
+    );
+
+    if (!v.ok) {
+      await board.update(pageId, { status: "Blocked", blockedReason: summary, touchLastRun: true });
+    } else {
+      // verifyAndFix sets Verifying; put the task back so the next run still watches this PR.
+      await board.update(pageId, { status: "In review", blockedReason: null, touchLastRun: true });
+    }
+
+    await board.appendSection(pageId, `Follow-up ${round}`, `${summary}\n\n${v.checks.report}`).catch(() => undefined);
+
+    return { ok: v.ok, pushed, summary };
+  } catch (err) {
+    if (err instanceof LimitReachedError) {
+      await board.update(pageId, { status: "In review" }).catch(() => undefined);
+      throw err;
+    }
+    throw err;
   }
-
-  const left = await git.conflictMarkers(ws.dir);
-  if (left.length) throw new Error(`Conflict markers left in: ${left.join(", ")}`);
-  await git.commitAll(ws.dir, `${task.key}: address PR feedback (follow-up round ${round})`);
-
-  const v = await verifyAndFix(ctx, task, app, ws, {
-    review: (d, r) => P.followUpReviewPrompt(task, work, d, r),
-    fix: (p) => P.followUpFixPrompt(task, work, p),
-    commitLabel: (k, n) => `${task.key}: follow-up ${k} (round ${round}.${n})`,
-  });
-
-  store.update((s) =>
-    recordFollowUp(s, pageId, {
-      commentIds: work.comments.map((c) => c.id),
-      ciSha: decision.ciSha,
-      conflictSha: decision.conflictSha,
-    }),
-  );
-
-  let pushed = false;
-  if (v.ok && (await git.commitsAhead(ws)) > 0) {
-    await git.push(ws);
-    pushed = true;
-  }
-
-  const labels: P.Credits = { plan: planner.label, code: coder.label, review: reviewer.label };
-  const summary = v.ok
-    ? pushed
-      ? `follow-up round ${round} pushed`
-      : `follow-up round ${round} ok (nothing to push)`
-    : `Follow-up round ${round}: ${v.checks.ok ? "the reviewer still requests changes" : "checks still fail"}; not pushed. Work is in the worktree.`;
-
-  await git.commentOnPullRequest(
-    app,
-    decision.task.pr!,
-    P.followUpReply({
-      round,
-      max: cfg.maxFollowUpRounds,
-      work,
-      coderSummary: coderSummary || "(no code changes this round)",
-      diffStat: await git.diffStat(ws),
-      checkReport: v.checks.report,
-      review: v.review,
-      pushed,
-      agents: labels,
-    }),
-  );
-
-  if (!v.ok) {
-    await board.update(pageId, { status: "Blocked", blockedReason: summary, touchLastRun: true });
-  } else {
-    // verifyAndFix sets Verifying; put the task back so the next run still watches this PR.
-    await board.update(pageId, { status: "In review", blockedReason: null, touchLastRun: true });
-  }
-
-  await board.appendSection(pageId, `Follow-up ${round}`, `${summary}\n\n${v.checks.report}`).catch(() => undefined);
-
-  return { ok: v.ok, pushed, summary };
 }
