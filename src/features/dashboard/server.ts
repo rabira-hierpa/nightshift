@@ -17,6 +17,7 @@ import { listLocalModels } from "../agents/local.js";
 import { ROLES } from "../../shared/agents.js";
 import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
+import { startNow } from "../scheduler/ondemand.js";
 import { snapshot } from "../status/snapshot.js";
 import { LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
@@ -273,6 +274,18 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
           json(res, await resetUsageWindow(store, board, { startRun: url.searchParams.get("run") !== "0" }));
           return;
+        case "/api/run": {
+          // Run now, or with ?task=<pageId|NS-12>: put that task in Ready and start it first.
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          try {
+            const r = await startNow(store, board, url.searchParams.get("task") ?? undefined);
+            boardCache = undefined;
+            return json(res, r);
+          } catch (e) {
+            return json(res, { error: e instanceof Error ? e.message : String(e) }, 400);
+          }
+        }
         case "/api/logs":
           streamLog(req, res);
           return;
