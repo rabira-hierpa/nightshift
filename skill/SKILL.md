@@ -26,7 +26,7 @@ Call the CLI as `nightshift <cmd>` if it is on PATH, otherwise `node <nightshift
 ## Report overnight
 
 1. Run `nightshift status`.
-2. Tell the user which PRs are ready for review (with links), which tasks are blocked and why, which agents are paused and why, and the window usage.
+2. For each app in the overnight section, relay its three points: PRs ready for review (with links), blocked tasks and why, and in-progress work. Also mention paused agents and window usage.
 3. Suggest a next step for each blocked task.
 4. Mention `nightshift sync` to pick up merges right away.
 

@@ -152,7 +152,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 |---|---|
 | `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
 | `nightshift sync` | Moves tasks whose PR you merged to Done (each run does this too). |
-| `nightshift status` | Window, pauses, board counts, PRs to review and blocked tasks with reasons. |
+| `nightshift status` | Window, pauses, board counts, and a three-point overnight summary per app (PRs to review, blocked with reasons, in progress). |
 | `nightshift add --title … --app … --priority … --size … --criteria … [--body …] [--backlog]` | Queue a task on the Notion board (Ready unless `--backlog`). |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install` keeps one running. |
 | `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
