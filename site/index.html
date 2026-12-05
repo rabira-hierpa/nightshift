@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nightshift: overnight coding agents inside the plans you already pay for</title>
+  <meta name="description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="canonical" href="https://nightshift.rzcodes.com/">
+  <meta property="og:title" content="nightshift: overnight coding agents inside the plans you already pay for">
+  <meta property="og:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta property="og:url" content="https://nightshift.rzcodes.com/">
+  <style>
+    :root {
+      --bg: #eef2f8;
+      --bg-elevated: #f7f9fc;
+      --bg-deep: #dfe6f2;
+      --fg: #0d1526;
+      --muted: #4b5872;
+      --surface: #ffffff;
+      --border: #c5d0e4;
+      --border-strong: #9aabc8;
+      --accent: #1d4ed8;
+      --accent-soft: #dbe6ff;
+      --accent-ink: #0b1024;
+      --focus: #1d4ed8;
+      --ok: #0f766e;
+      --hero-fg: #e8eeff;
+      --hero-muted: #a9b8dc;
+      --hero-0: #1a2750;
+      --hero-1: #0b1024;
+      --hero-2: #060914;
+      --glow: rgba(59, 130, 246, 0.38);
+      --star: rgba(224, 231, 255, 0.85);
+      --terminal: #0a1020;
+      --terminal-fg: #d7e0f5;
+      --terminal-muted: #8090b0;
+      --radius: 0.75rem;
+      --radius-lg: 1.25rem;
+      --space: clamp(1rem, 4vw, 2rem);
+      --max: 70rem;
+      --font: "Segoe UI Variable Display", "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-soft: 0 24px 60px rgba(13, 21, 38, 0.1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1024;
+        --bg-elevated: #0f1630;
+        --bg-deep: #070b18;
+        --fg: #e0e7ff;
+        --muted: #9aabcc;
+        --surface: #111a36;
+        --border: #243156;
+        --border-strong: #334872;
+        --accent: #60a5fa;
+        --accent-soft: #152347;
+        --accent-ink: #0b1024;
+        --focus: #60a5fa;
+        --ok: #2dd4bf;
+        --hero-fg: #e8eeff;
+        --hero-muted: #a5b4d4;
+        --hero-0: #152047;
+        --hero-1: #0b1024;
+        --hero-2: #05070f;
+        --glow: rgba(96, 165, 250, 0.3);
+        --star: rgba(224, 231, 255, 0.7);
+        --terminal: #070b18;
+        --terminal-fg: #d7e0f5;
+        --terminal-muted: #7f90b3;
+        --shadow-soft: 0 24px 60px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background:
+        radial-gradient(1000px 420px at 8% -8%, color-mix(in srgb, var(--accent-soft) 80%, transparent), transparent 60%),
+        radial-gradient(800px 360px at 100% 0%, color-mix(in srgb, var(--accent-soft) 45%, transparent), transparent 55%),
+        var(--bg);
+      color: var(--fg);
+      line-height: 1.6;
+      min-height: 100dvh;
+      text-rendering: optimizeLegibility;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.18em;
+    }
+
+    a:hover { text-decoration-thickness: 2px; }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .skip {
+      position: absolute;
+      left: var(--space);
+      top: 0.5rem;
+      z-index: 40;
+      padding: 0.55rem 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      transform: translateY(-160%);
+      font-weight: 600;
+    }
+
+    .skip:focus { transform: translateY(0); }
+
+    .wrap {
+      width: min(100% - 2 * var(--space), var(--max));
+      margin-inline: auto;
+    }
+
+    /* Floating island nav; hero pulls under it for a full-bleed night plane */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: 0.85rem var(--space) 0;
+    }
+
+    .site-header-inner {
+      width: min(100%, var(--max));
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.55rem 0.55rem 0.55rem 0.9rem;
+      border: 1px solid color-mix(in srgb, white 16%, transparent);
+      border-radius: 999px;
+      background: color-mix(in srgb, #0b1024 55%, transparent);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+      color: var(--hero-fg);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .site-header-inner {
+        background: #0b1024;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: inherit;
+      text-decoration: none;
+      font-weight: 720;
+      font-size: 1rem;
+      letter-spacing: -0.03em;
+    }
+
+    .brand img {
+      display: block;
+      border-radius: 0.55rem;
+    }
+
+    .site-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.15rem;
+    }
+
+    .site-nav a {
+      color: color-mix(in srgb, currentColor 72%, transparent);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 550;
+      padding: 0.45rem 0.7rem;
+      border-radius: 999px;
+      transition: color 0.25s var(--ease), background 0.25s var(--ease);
+    }
+
+    .site-nav a:hover {
+      color: currentColor;
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+
+    .nav-github {
+      color: var(--accent-ink) !important;
+      background: var(--accent);
+      font-weight: 650 !important;
+      margin-left: 0.25rem;
+    }
+
+    .nav-github:hover {
+      background: color-mix(in srgb, var(--accent) 88%, white) !important;
+      color: var(--accent-ink) !important;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .nav-github {
+        color: #0b1024 !important;
+      }
+    }
+
+    @media (max-width: 48rem) {
+      .site-header-inner {
+        border-radius: var(--radius-lg);
+        flex-direction: column;
+        align-items: stretch;
+        padding: 0.75rem;
+      }
+
+      .site-nav {
+        justify-content: flex-start;
+      }
+
+      .nav-github {
+        margin-left: 0;
+      }
+    }
+
+    main { padding-bottom: 0; }
+
+    /* Full-bleed night hero */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      color: var(--hero-fg);
+      overflow: clip;
+      min-height: min(100dvh, 56rem);
+      display: grid;
+      align-items: end;
+      margin-top: -4.35rem;
+      background:
+        radial-gradient(ellipse 65% 50% at 78% 42%, var(--glow), transparent 68%),
+        radial-gradient(circle at 16% 20%, rgba(252, 211, 77, 0.14), transparent 16%),
+        linear-gradient(168deg, var(--hero-0), var(--hero-1) 52%, var(--hero-2));
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image:
+        radial-gradient(1.6px 1.6px at 10% 16%, var(--star), transparent),
+        radial-gradient(1px 1px at 22% 38%, color-mix(in srgb, var(--star) 70%, transparent), transparent),
+        radial-gradient(1.5px 1.5px at 38% 12%, var(--star), transparent),
+        radial-gradient(1px 1px at 54% 28%, color-mix(in srgb, var(--star) 55%, transparent), transparent),
+        radial-gradient(1.7px 1.7px at 71% 18%, var(--star), transparent),
+        radial-gradient(1px 1px at 86% 34%, color-mix(in srgb, var(--star) 45%, transparent), transparent),
+        radial-gradient(1.3px 1.3px at 93% 12%, var(--star), transparent);
+      opacity: 0.95;
+      pointer-events: none;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 7rem;
+      background: linear-gradient(to bottom, transparent, var(--bg));
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0); }
+      to { transform: translate3d(-1.2%, 1.5%, 0); }
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 2;
+      width: min(100% - 2 * var(--space), var(--max));
+      margin-inline: auto;
+      display: grid;
+      gap: clamp(1.5rem, 4vw, 3rem);
+      padding: clamp(5.5rem, 12vw, 7.5rem) 0 clamp(3.5rem, 8vw, 5.5rem);
+      align-items: end;
+    }
+
+    @media (min-width: 54rem) {
+      .hero-inner {
+        grid-template-columns: minmax(0, 1.2fr) minmax(14rem, 0.72fr);
+        align-items: center;
+      }
+    }
+
+    .hero-copy { animation: rise 760ms var(--ease) both; }
+
+    .hero-logo {
+      display: block;
+      width: min(100%, 22rem);
+      height: auto;
+      margin-inline: auto;
+      border-radius: 1.85rem;
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, white 12%, transparent),
+        0 40px 90px rgba(0, 0, 0, 0.4);
+      animation: rise 900ms var(--ease) 110ms both;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(1.4rem); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1, h2, h3 {
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+      margin: 0 0 0.75rem;
+      text-wrap: balance;
+    }
+
+    h1 {
+      font-size: clamp(3.2rem, 10vw, 6rem);
+      font-weight: 760;
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+      font-weight: 720;
+    }
+
+    h3 {
+      font-size: 1.08rem;
+      letter-spacing: -0.025em;
+      font-weight: 680;
+    }
+
+    .lede, .section-intro {
+      color: var(--muted);
+      max-width: 38rem;
+      margin: 0 0 1.5rem;
+      font-size: 1.125rem;
+      text-wrap: pretty;
+    }
+
+    .hero .lede {
+      color: var(--hero-muted);
+      font-size: clamp(1.05rem, 2.1vw, 1.28rem);
+      max-width: 34rem;
+      margin-bottom: 0;
+      line-height: 1.55;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1.85rem;
+      animation: rise 860ms var(--ease) 170ms both;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      padding: 0.85rem 1.2rem;
+      border-radius: 999px;
+      font-weight: 670;
+      letter-spacing: -0.015em;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition:
+        background 0.25s var(--ease),
+        color 0.25s var(--ease),
+        border-color 0.25s var(--ease),
+        transform 0.2s var(--ease);
+    }
+
+    .btn:active { transform: translateY(1px) scale(0.98); }
+
+    .btn-primary {
+      background: #93c5fd;
+      color: #0b1024;
+    }
+
+    .btn-primary:hover { background: #bfdbfe; }
+
+    .btn-primary .btn-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 999px;
+      background: rgba(11, 16, 36, 0.12);
+      font-size: 0.9rem;
+      line-height: 1;
+      transition: transform 0.25s var(--ease);
+    }
+
+    .btn-primary:hover .btn-icon {
+      transform: translate(1px, -1px) scale(1.05);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--hero-fg);
+      border-color: color-mix(in srgb, var(--hero-fg) 28%, transparent);
+    }
+
+    .btn-secondary:hover {
+      border-color: color-mix(in srgb, var(--hero-fg) 55%, transparent);
+      background: color-mix(in srgb, var(--hero-fg) 8%, transparent);
+    }
+
+    .section {
+      padding: clamp(3.5rem, 8vw, 6rem) 0;
+    }
+
+    .section + .section {
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      margin-bottom: 2rem;
+      max-width: 40rem;
+    }
+
+    .section-kicker {
+      margin: 0 0 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    /* Anatomy timeline */
+    .pipeline {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0;
+      counter-reset: step;
+      position: relative;
+    }
+
+    .pipeline > li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 4.5rem 1fr;
+      gap: 1rem;
+      padding: 1.35rem 0;
+      border-bottom: 1px solid var(--border);
+      align-items: start;
+      position: relative;
+    }
+
+    .pipeline > li:last-child { border-bottom: none; }
+
+    .pipeline .time {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      line-height: 1.5;
+      padding-top: 0.2rem;
+    }
+
+    .pipeline .time::before {
+      content: counter(step, decimal-leading-zero);
+      display: block;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 0.2rem;
+      opacity: 0.85;
+    }
+
+    .pipeline h3 { margin-bottom: 0.3rem; }
+
+    .pipeline p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 42rem;
+    }
+
+    @media (min-width: 58rem) {
+      .pipeline {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        background:
+          linear-gradient(180deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--bg-elevated) 70%, transparent));
+        box-shadow: var(--shadow-soft);
+      }
+
+      .pipeline > li {
+        grid-template-columns: 1fr;
+        gap: 0.7rem;
+        padding: 1.35rem 1.05rem 1.5rem;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+        min-height: 100%;
+      }
+
+      .pipeline > li:last-child { border-right: none; }
+
+      .pipeline .time { padding-top: 0; }
+    }
+
+    /* Agents */
+    .agent-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .agent-list > li {
+      display: grid;
+      gap: 0.4rem;
+      padding: 1.4rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    @media (min-width: 48rem) {
+      .agent-list > li {
+        grid-template-columns: minmax(10rem, 15rem) 1fr;
+        gap: 1.75rem;
+        align-items: baseline;
+      }
+    }
+
+    .agent-list h3 {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      letter-spacing: -0.02em;
+      font-weight: 650;
+    }
+
+    .agent-list p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 44rem;
+    }
+
+    /* Safety contract */
+    .safety-intro {
+      max-width: 42rem;
+    }
+
+    .safety-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    @media (min-width: 42rem) {
+      .safety-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .safety-grid li {
+      background: var(--surface);
+      padding: 1.25rem 1.3rem 1.35rem;
+      color: var(--muted);
+    }
+
+    .safety-grid strong {
+      display: block;
+      color: var(--fg);
+      font-weight: 680;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.35rem;
+    }
+
+    /* Install terminal */
+    .install-shell {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--terminal);
+      color: var(--terminal-fg);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .install-chrome {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid color-mix(in srgb, white 8%, transparent);
+      background: color-mix(in srgb, white 4%, transparent);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--terminal-muted);
+    }
+
+    .install-dot {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, white 18%, transparent);
+    }
+
+    .install-dot:nth-child(1) { background: #f87171; }
+    .install-dot:nth-child(2) { background: #fbbf24; }
+    .install-dot:nth-child(3) { background: #34d399; }
+
+    .install-body {
+      padding: clamp(1.25rem, 3vw, 1.75rem);
+    }
+
+    .install-prereq {
+      margin: 0 0 1.25rem;
+      color: var(--terminal-muted);
+      font-size: 0.95rem;
+      max-width: 48rem;
+    }
+
+    .install-steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: install;
+      display: grid;
+      gap: 1.35rem;
+    }
+
+    .install-steps > li {
+      counter-increment: install;
+      position: relative;
+      padding-left: 2.4rem;
+      color: var(--terminal-fg);
+    }
+
+    .install-steps > li::before {
+      content: counter(install);
+      position: absolute;
+      left: 0;
+      top: 0.05rem;
+      width: 1.7rem;
+      height: 1.7rem;
+      border-radius: 0.45rem;
+      background: color-mix(in srgb, white 8%, transparent);
+      color: #93c5fd;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .install-shell pre {
+      margin: 0.7rem 0 0;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      background: color-mix(in srgb, black 35%, transparent);
+      border: 1px solid color-mix(in srgb, white 8%, transparent);
+      border-radius: 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: #c7d6f5;
+    }
+
+    .install-shell code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: #93c5fd;
+    }
+
+    .install-note {
+      margin: 1.5rem 0 0;
+      font-weight: 600;
+    }
+
+    .install-note a {
+      color: #93c5fd;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 2.25rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+      background: color-mix(in srgb, var(--bg-deep) 60%, transparent);
+    }
+
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 550;
+    }
+
+    .footer-links a:hover { color: var(--fg); }
+
+    .footer-row > p { margin: 0; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="#top">
+        <img src="logo.svg" width="32" height="32" alt="">
+        nightshift
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#how">How it works</a>
+        <a href="#agents">Agents</a>
+        <a href="#safety">Safety</a>
+        <a href="#install">Install</a>
+        <a class="nav-github" href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-heading">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-heading">nightshift</h1>
+          <p class="lede">You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/rabira-hierpa/nightshift">
+              Get it on GitHub
+              <span class="btn-icon" aria-hidden="true">↗</span>
+            </a>
+            <a class="btn btn-secondary" href="#install">Install</a>
+          </div>
+        </div>
+        <img class="hero-logo" src="logo.svg" width="320" height="320" alt="nightshift logo: a developer coding at night beside an AI agent">
+      </div>
+    </section>
+
+    <div class="wrap">
+      <section class="section" id="how" aria-labelledby="how-heading">
+        <div class="section-head">
+          <p class="section-kicker">Anatomy of a night</p>
+          <h2 id="how-heading">How it works</h2>
+          <p class="section-intro">From a Notion task to a draft PR you merge yourself. One pipeline, six handoffs.</p>
+        </div>
+        <ol class="pipeline">
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>Notion task</h3>
+              <p>Write it with acceptance criteria, set Ready.</p>
+            </div>
+          </li>
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>Plan</h3>
+              <p>A read-only agent writes the plan.</p>
+            </div>
+          </li>
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>Code</h3>
+              <p>An agent implements it in its own worktree and branch, checks run.</p>
+            </div>
+          </li>
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>Review</h3>
+              <p>A read-only agent reviews; fix rounds if needed.</p>
+            </div>
+          </li>
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>Draft PR</h3>
+              <p>Pushed and linked on the task, status In review.</p>
+            </div>
+          </li>
+          <li>
+            <div class="time" aria-hidden="true"></div>
+            <div>
+              <h3>You merge</h3>
+              <p>nightshift moves the task to Done.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section" id="agents" aria-labelledby="agents-heading">
+        <div class="section-head">
+          <h2 id="agents-heading">Supported agents</h2>
+          <p class="section-intro">One agent is enough. With several, each job goes to your preferred one and falls through to the next at its limit. Works on macOS, Linux and Windows.</p>
+        </div>
+        <ul class="agent-list">
+          <li>
+            <h3>Claude Code</h3>
+            <p>Claude subscription, <code>claude</code> CLI, signed in with your account, not an API key.</p>
+          </li>
+          <li>
+            <h3>Cursor</h3>
+            <p><code>cursor-agent</code> CLI.</p>
+          </li>
+          <li>
+            <h3>Local models</h3>
+            <p>Any OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM. The model must support tool calls.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section" id="safety" aria-labelledby="safety-heading">
+        <div class="section-head safety-intro">
+          <h2 id="safety-heading">You merge. Here is the contract.</h2>
+          <p class="section-intro">Guards taken from how nightshift actually behaves. No silent spend, no merges on your behalf.</p>
+        </div>
+        <ul class="safety-grid">
+          <li>
+            <strong>Never buys credits</strong>
+            Paid overflow stays off. At limits or paywalls, nightshift pauses, marks the task Blocked and notifies you.
+          </li>
+          <li>
+            <strong>Kills paid overage</strong>
+            A run is stopped if Claude reports paid overage.
+          </li>
+          <li>
+            <strong>No pay-per-token keys</strong>
+            Pay-per-token API keys are stripped from agents' environment.
+          </li>
+          <li>
+            <strong>Never merges</strong>
+            You do. nightshift stops at a draft PR.
+          </li>
+          <li>
+            <strong>Worktree confinement</strong>
+            Agents stay in the task's worktree. Your checkout is never touched.
+          </li>
+          <li>
+            <strong>Local models stay local</strong>
+            Refused off your machine or private network unless <code>allowRemote</code> is set.
+          </li>
+          <li>
+            <strong>Local dashboard</strong>
+            Listens on <code>127.0.0.1</code> only.
+          </li>
+          <li>
+            <strong>Self-hosted</strong>
+            Runs on your own computer.
+          </li>
+        </ul>
+      </section>
+
+      <section class="section" id="install" aria-labelledby="install-heading">
+        <div class="section-head">
+          <h2 id="install-heading">Install</h2>
+          <p class="section-intro">Clone, set up Notion, schedule the overnight run. Full detail stays in the repo guide.</p>
+        </div>
+        <div class="install-shell">
+          <div class="install-chrome" aria-hidden="true">
+            <span class="install-dot"></span>
+            <span class="install-dot"></span>
+            <span class="install-dot"></span>
+            <span>nightshift · setup</span>
+          </div>
+          <div class="install-body">
+            <p class="install-prereq">Prerequisites: Node 22+, git, gh, at least one agent, and a Notion workspace.</p>
+            <ol class="install-steps">
+              <li>
+                Turn off paid overflow on the plans you use (Claude usage credits off; Cursor on-demand usage off).
+              </li>
+              <li>
+                Sign in to the CLIs you have:
+                <pre><code>claude auth login
+cursor-agent login
+gh auth login</code></pre>
+              </li>
+              <li>
+                Clone and build:
+                <pre><code>git clone https://github.com/rabira-hierpa/nightshift.git &amp;&amp; cd nightshift
+npm ci &amp;&amp; npm run build
+node dist/cli.js setup</code></pre>
+              </li>
+              <li>
+                Create a Notion integration, put its token in <code>.env</code>, share a page with it, then create the Tasks board:
+                <pre><code>node dist/cli.js setup --notion-page "&lt;link&gt;"</code></pre>
+              </li>
+              <li>
+                Schedule it from the terminal you use every day:
+                <pre><code>./scripts/install.sh</code></pre>
+                <pre><code>powershell -ExecutionPolicy Bypass -File scripts\install.ps1</code></pre>
+              </li>
+              <li>
+                Check the setup:
+                <pre><code>node dist/cli.js doctor</code></pre>
+              </li>
+            </ol>
+            <p class="install-note"><a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+        <!-- Skill listing: replace href with the marketplace listing URL once it is published. -->
+        <a id="skill-listing" href="https://github.com/rabira-hierpa/nightshift#readme">Skill listing</a>
+        <a href="https://github.com/rabira-hierpa/nightshift/blob/main/LICENSE">MIT license</a>
+      </nav>
+      <p>© Rabira Hierpa</p>
+    </div>
+  </footer>
+</body>
+</html>
