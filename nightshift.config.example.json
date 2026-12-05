@@ -5,7 +5,8 @@
   },
   "window": {
     "hours": 5,
-    "stopAtUtilization": 1
+    "stopAtUtilization": 1,
+    "weeklyMaxUtilization": 0.8
   },
   "agents": {
     "claude": {

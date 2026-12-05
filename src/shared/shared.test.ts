@@ -12,11 +12,22 @@ const cfg = parseConfig({
 describe("config", () => {
   it("fills defaults and expands ~", () => {
     expect(cfg.window.hours).toBe(5);
+    expect(cfg.window.weeklyMaxUtilization).toBe(0.8);
     expect(cfg.agents.cursor.args).toContain("-p");
     expect(cfg.agents.local.enabled).toBe(false);
     expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
     expect(cfg.maxFollowUpRounds).toBe(3);
+  });
+
+  it("rejects weeklyMaxUtilization above 1", () => {
+    expect(() =>
+      parseConfig({
+        notion: { dataSourceId: "ds" },
+        window: { weeklyMaxUtilization: 1.1 },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app" }],
+      }),
+    ).toThrow();
   });
 
   it("migrates the old claude/cursor model settings", () => {
