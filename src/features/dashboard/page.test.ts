@@ -90,6 +90,72 @@ describe("dashboard assets", () => {
   });
 });
 
+describe("overview tab", () => {
+  const overviewHtml = PAGE.slice(PAGE.indexOf('id="view-overview"'), PAGE.indexOf('id="view-board"'));
+  const overviewJs = ASSETS["/assets/overview.js"]!.body.toString("utf8");
+  const dashboardCss = ASSETS["/assets/dashboard.css"]!.body.toString("utf8");
+
+  it("has the Overview ids, switch roles, and filter label", () => {
+    for (const id of [
+      "tiles", "window", "ov-agents", "reset", "reset-msg", "outcome-legend", "days",
+      "reasons", "phases", "apps", "runs", "recent-runs", "log", "log-filter",
+      "log-quiet", "log-follow", "log-count",
+    ]) {
+      expect(overviewHtml).toContain(`id="${id}"`);
+    }
+    expect(overviewHtml).toMatch(/id="log-quiet"[^>]*role="switch"|role="switch"[^>]*id="log-quiet"/);
+    expect(overviewHtml).toMatch(/id="log-follow"[^>]*role="switch"|role="switch"[^>]*id="log-follow"/);
+    expect(overviewHtml).toContain('<label for="log-filter"');
+  });
+
+  it("overview.js uses HTML bars, agents, and filter empty state", () => {
+    expect(overviewJs).toContain("No lines match this filter.");
+    expect(overviewJs).toContain('role="tooltip"');
+    expect(overviewJs).toContain("ov-tip");
+    expect(overviewJs).toContain("ov-sr");
+    expect(overviewJs).toContain("aria-label");
+    expect(overviewJs).toContain("/api/agents");
+    expect(overviewJs).toContain("paused until");
+    expect(overviewJs).not.toContain("<svg");
+    expect(overviewJs).not.toContain("css(");
+  });
+
+  it("Overview CSS block is scoped to #view-overview or ov- classes", () => {
+    expect(dashboardCss).toContain("/* ───── Overview ───── */");
+    expect(dashboardCss).toContain(".ov-c-paused");
+    expect(dashboardCss).toContain("repeating-linear-gradient");
+    const start = dashboardCss.indexOf("/* ───── Overview ───── */");
+    const end = dashboardCss.indexOf("/* Board */", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const slice = dashboardCss.slice(start, end);
+    for (const line of slice.split("\n")) {
+      if (!/[{}]/.test(line) && !line.trim()) continue;
+      const trimmed = line.replace(/^\s+/, "");
+      if (!trimmed || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("//")) continue;
+      // Rule-start lines: selectors or at-rules / closing braces
+      if (line.includes("{") || /^\s*@media/.test(line) || /^\s*}/.test(line)) {
+        expect(line).toMatch(/^(#view-overview|\.ov-|@media|\}|\s)/);
+      }
+    }
+  });
+
+  it("lineHtml highlights task keys, links URLs, and escapes HTML", () => {
+    const escImpl = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const idleMatch = overviewJs.match(/^const IDLE = .+$/m);
+    const fnMatch = overviewJs.match(/function lineHtml[\s\S]*?\n}\n/);
+    expect(idleMatch).toBeTruthy();
+    expect(fnMatch).toBeTruthy();
+    const lineHtml = new Function("esc", idleMatch![0] + "\n" + fnMatch![0] + "; return lineHtml;")(escImpl) as (raw: string) => string;
+    const linked = lineHtml("2026-12-06T07:00:00Z NS-27: Ready for review https://github.com/o/r/pull/12");
+    expect(linked).toContain('<span class="k">NS-27</span>');
+    expect(linked).toContain('<a href="https://github.com/o/r/pull/12"');
+    const escaped = lineHtml("2026-12-06T07:00:00Z x <img>");
+    expect(escaped).toContain("x &lt;img&gt;");
+    expect(escaped).not.toContain("<img>");
+  });
+});
+
 describe("serveAsset", () => {
   it("serves known assets and 404s unknown or traversal paths", async () => {
     const server = createServer((req, res) => {
