@@ -30,51 +30,87 @@
 <main>
   <!-- ───────────── Overview ───────────── -->
   <section class="view" id="view-overview">
-    <section class="grid tiles" id="tiles"></section>
+    <div class="ov-tiles" id="tiles"></div>
 
-    <section class="grid two">
-      <div class="card">
-        <div class="card-head"><h2>Usage window</h2><button id="reset" title="Start a fresh window now and kick off a run. Use it when Claude's limit has reset or you know there's room.">Reset window</button></div>
+    <div class="ov-row">
+      <section class="card ov-card ov-usage" aria-labelledby="usage-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="usage-h">Usage window</h2>
+            <span class="ov-meta" id="window-len"></span>
+          </div>
+          <button id="reset" class="ov-btn" type="button" title="Start a fresh window now and kick off a run. Use it when Claude's limit has reset or you know there's room.">Reset window</button>
+        </div>
         <div id="window"></div>
-        <div class="small muted" id="reset-msg"></div>
+        <ul class="ov-agents" id="ov-agents"></ul>
+        <div class="ov-note" id="reset-msg" role="status"></div>
+      </section>
+      <section class="card ov-card ov-outcomes" aria-labelledby="out-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="out-h">Outcomes per day</h2>
+            <span class="ov-meta">last 14 days</span>
+          </div>
+        </div>
+        <div class="ov-legend" id="outcome-legend"></div>
+        <div class="ov-chart" id="days"></div>
+      </section>
+    </div>
+
+    <div class="ov-row ov-even">
+      <section class="card ov-card" aria-labelledby="fail-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="fail-h">Why runs fail</h2>
+            <span class="ov-meta" id="reasons-meta"></span>
+          </div>
+        </div>
+        <ul class="ov-hbars" id="reasons"></ul>
+      </section>
+      <section class="card ov-card" aria-labelledby="step-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="step-h">Average time per step</h2>
+            <span class="ov-meta">finished runs</span>
+          </div>
+        </div>
+        <ul class="ov-hbars ov-steps" id="phases"></ul>
+      </section>
+    </div>
+
+    <section class="card ov-card ov-flush" aria-labelledby="app-h">
+      <div class="ov-head">
+        <div class="ov-title">
+          <h2 id="app-h">By app</h2>
+          <span class="ov-meta" id="apps-meta"></span>
+        </div>
       </div>
-      <div class="card">
-        <h2>Outcomes per day · last 14 days</h2>
-        <div class="legend" id="outcome-legend"></div>
-        <div class="chart-wrap" id="days"><div class="tooltip"></div></div>
-      </div>
+      <div class="ov-scroll" id="apps"></div>
     </section>
 
-    <section class="grid two-even">
-      <div class="card">
-        <h2>Why runs fail</h2>
-        <div id="reasons"></div>
+    <section class="card ov-card ov-flush" id="recent-runs" aria-labelledby="rr-h">
+      <div class="ov-head">
+        <div class="ov-title">
+          <h2 id="rr-h">Recent runs</h2>
+          <span class="ov-meta" id="runs-meta"></span>
+        </div>
       </div>
-      <div class="card">
-        <h2>Average time per step</h2>
-        <div id="phases"></div>
-      </div>
+      <div class="ov-scroll ov-scroll-y" id="runs"></div>
     </section>
 
-    <section class="card">
-      <h2>By app</h2>
-      <div class="scroll" id="apps"></div>
-    </section>
-
-    <section class="card">
-      <h2>Recent runs</h2>
-      <div class="scroll" id="runs"></div>
-    </section>
-
-    <section class="card">
-      <div class="toolbar">
-        <h2>Live log</h2>
-        <span class="spacer"></span>
-        <input id="log-filter" placeholder="Filter, e.g. NS-2" size="18">
-        <label class="small muted"><input type="checkbox" id="log-quiet"> Hide idle ticks</label>
-        <label class="small muted"><input type="checkbox" id="log-follow" checked> Follow</label>
+    <section class="card ov-card ov-flush ov-logcard" id="live-log" aria-labelledby="log-h">
+      <div class="ov-logbar">
+        <div class="ov-title">
+          <span class="dot" id="log-live" aria-hidden="true"></span>
+          <h2 id="log-h">Live log</h2>
+          <span class="ov-meta" id="log-count"></span>
+        </div>
+        <label for="log-filter" class="ov-sr">Filter log lines</label>
+        <input id="log-filter" type="search" placeholder="Filter, e.g. NS-2" autocomplete="off">
+        <label class="ov-switch"><input type="checkbox" role="switch" id="log-quiet"><span class="ov-knob" aria-hidden="true"></span>Hide idle ticks</label>
+        <label class="ov-switch"><input type="checkbox" role="switch" id="log-follow" checked><span class="ov-knob" aria-hidden="true"></span>Follow</label>
       </div>
-      <div id="log"></div>
+      <div id="log" class="ov-log" role="log" aria-label="nightshift log" tabindex="0"></div>
     </section>
   </section>
 
