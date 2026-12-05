@@ -42,6 +42,29 @@ const STATS_BYTES = 8 * 1024 * 1024;
 const BACKLOG_LINES = 400;
 const BOARD_TTL_MS = 60_000;
 
+/** What the server remembers of the board: the last good list, when it was fetched (okAt), and the last error. */
+export interface BoardCache { at: number; okAt?: number; tasks?: TaskSummary[]; error?: string }
+export interface BoardResponse { tasks?: TaskSummary[]; error?: string; fetchedAt?: string }
+
+/** Returns prev while it is fresh (unless force). Otherwise asks the source again; a failure keeps the last list and okAt and records the error. */
+export async function readBoard(prev: BoardCache | undefined, list: () => Promise<TaskSummary[]>, opts: { force?: boolean; ttlMs?: number; now?: () => number } = {}): Promise<BoardCache> {
+  const now = opts.now ?? Date.now;
+  const ttl = opts.ttlMs ?? BOARD_TTL_MS;
+  if (prev && !opts.force && now() - prev.at <= ttl) return prev;
+  try {
+    const tasks = await list();
+    const t = now();
+    return { at: t, okAt: t, tasks };
+  } catch (e) {
+    return { at: now(), okAt: prev?.okAt, tasks: prev?.tasks, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** fetchedAt is when the list shown was fetched (the last good fetch), or undefined if none has worked yet. */
+export function boardResponse(c: BoardCache): BoardResponse {
+  return { tasks: c.tasks, error: c.error, fetchedAt: c.okAt !== undefined ? new Date(c.okAt).toISOString() : undefined };
+}
+
 /** Reads up to maxBytes from the end of a file, dropping a cut-off first line. */
 export function readTail(file: string, maxBytes: number): string[] {
   if (!existsSync(file)) return [];
@@ -143,17 +166,11 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
       const icon = appIcon(a);
       return { name: a.name, githubRepo: a.githubRepo, baseBranch: a.baseBranch, icon: icon ? (icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "image" }) : undefined };
     });
-  let boardCache: { at: number; tasks?: TaskSummary[]; error?: string } | undefined;
+  let boardCache: BoardCache | undefined;
 
-  async function boardTasks(): Promise<{ tasks?: TaskSummary[]; error?: string; fetchedAt?: string }> {
-    if (!boardCache || Date.now() - boardCache.at > BOARD_TTL_MS) {
-      try {
-        boardCache = { at: Date.now(), tasks: await board.listTasks() };
-      } catch (e) {
-        boardCache = { at: Date.now(), tasks: boardCache?.tasks, error: e instanceof Error ? e.message : String(e) };
-      }
-    }
-    return { tasks: boardCache.tasks, error: boardCache.error, fetchedAt: new Date(boardCache.at).toISOString() };
+  async function boardTasks(force = false): Promise<BoardResponse> {
+    boardCache = await readBoard(boardCache, () => board.listTasks(), { force });
+    return boardResponse(boardCache);
   }
 
   function streamLog(req: IncomingMessage, res: ServerResponse): void {
@@ -276,8 +293,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
           return json(res, await syncTaskIcons(cfg, board, { force: url.searchParams.has("force") }));
         case "/api/board":
-          if (url.searchParams.has("refresh")) boardCache = undefined;
-          json(res, await boardTasks());
+          json(res, await boardTasks(url.searchParams.has("refresh")));
           return;
         case "/api/reset":
           if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
