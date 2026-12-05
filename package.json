@@ -1,7 +1,7 @@
 {
   "name": "nightshift",
   "version": "0.1.0",
-  "description": "Notion tasks, worked overnight by coding agents (Claude Code, Cursor, or a local model) within your subscriptions; draft PRs in the morning.",
+  "description": "Tasks from Notion, GitHub Issues or a tasks.md, worked overnight by coding agents (Claude Code, Cursor, or a local model) within your subscriptions; draft PRs in the morning.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -5,13 +5,14 @@ import type { AppConfig, Config } from "../../shared/config.js";
 import { driver, modelFor } from "../agents/registry.js";
 import * as git from "../git/git.js";
 import type { ClaudeRateLimitInfo } from "../agents/limits.js";
-import type { Task, TaskBoard } from "../board/board.js";
+import type { Task } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { runShell, tail } from "../../shared/proc.js";
 import * as P from "./prompts.js";
 
 export interface PipelineContext {
   cfg: Config;
-  board: TaskBoard;
+  board: TaskSource;
   log: (msg: string) => void;
   onClaudeRateLimit: (info: ClaudeRateLimitInfo) => void;
   /** Which agent does each job for this task (the scheduler picks them). */

@@ -1,4 +1,4 @@
-/** `nightshift status`: the window, the agents, pauses and the Notion board at a glance. */
+/** `nightshift status`: the window, the agents, pauses and the task board at a glance. */
 import { createContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
@@ -41,8 +41,8 @@ async function status(): Promise<void> {
   const tasks = await board.listTasks();
   const counts: Record<string, number> = {};
   for (const t of tasks) counts[t.status] = (counts[t.status] ?? 0) + 1;
-  console.log("Board:", JSON.stringify(counts));
+  console.log(`Tasks (${cfg.source.type}):`, JSON.stringify(counts));
   console.log(`\n${overnightReport(tasks).join("\n")}`);
 }
 
-export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the Notion board at a glance", run: () => status() };
+export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the task board at a glance", run: () => status() };

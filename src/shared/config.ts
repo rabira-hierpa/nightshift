@@ -35,13 +35,24 @@ const RoleModels = z
   .object({ plan: z.string().optional(), code: z.string().optional(), review: z.string().optional() })
   .prefault({});
 
-const ConfigSchema = z.object({
-  notion: z.object({
-    /** The Tasks data source id (collection://… without the prefix). */
-    dataSourceId: z.string().min(1),
-    /** Env var holding the Notion internal integration secret. */
-    tokenEnv: z.string().default("NOTION_TOKEN"),
-  }),
+const ConfigSchema = z
+  .object({
+  /** Where tasks come from. Unset: Notion (configs from before this option). */
+  source: z
+    .object({
+      type: z.enum(["notion", "github", "markdown"]).default("notion"),
+      /** markdown only: the task file, relative to each app's repoPath (or absolute). */
+      path: z.string().default("tasks.md"),
+    })
+    .prefault({}),
+  notion: z
+    .object({
+      /** The Tasks data source id (collection://… without the prefix). */
+      dataSourceId: z.string().min(1),
+      /** Env var holding the Notion internal integration secret. */
+      tokenEnv: z.string().default("NOTION_TOKEN"),
+    })
+    .optional(),
   window: z
     .object({
       /** Length of one usage window. Claude's subscription windows are 5 hours. */
@@ -129,8 +140,14 @@ const ConfigSchema = z.object({
     .prefault({}),
   stateDir: z.string().default("~/.nightshift").transform(expandHome),
   apps: z.array(AppSchema).min(1),
-});
+})
+  .superRefine((c, ctx) => {
+    if (c.source.type === "notion" && !c.notion) {
+      ctx.addIssue({ code: "custom", path: ["notion"], message: "notion.dataSourceId is required when source.type is notion" });
+    }
+  });
 export type Config = z.infer<typeof ConfigSchema>;
+export type SourceType = Config["source"]["type"];
 
 /** NIGHTSHIFT_CONFIG, else nightshift.config.json in the current folder, else the one in the nightshift folder itself. */
 export function defaultConfigPath(): string {

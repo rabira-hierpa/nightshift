@@ -5,7 +5,8 @@ import type { Config } from "../../shared/config.js";
 import { notify } from "../../shared/notify.js";
 import { recordFollowUp, type State, type StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil, type ClaudeRateLimitInfo } from "../agents/limits.js";
-import type { Task, TaskBoard } from "../board/board.js";
+import type { Task } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { findFollowUps, runFollowUp } from "../followup/followup.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { syncMergedPullRequests } from "../merged/merged.js";
@@ -24,7 +25,7 @@ export function describeAgents(agents: Record<Role, AgentId>): string {
 type Log = (m: string) => void;
 
 /** Puts tasks that a now-expired pause had parked back in the Ready column. */
-async function releaseExpiredPauses(before: State, after: State, board: TaskBoard, log: Log): Promise<void> {
+async function releaseExpiredPauses(before: State, after: State, board: TaskSource, log: Log): Promise<void> {
   for (const tool of AGENT_IDS) {
     const was = before.paused[tool];
     if (was?.taskId && !after.paused[tool]) {
@@ -62,7 +63,7 @@ function pauseAgent(cfg: Config, store: StateStore, hit: LimitReachedError["hit"
 async function followUpPullRequests(
   cfg: Config,
   store: StateStore,
-  board: TaskBoard,
+  board: TaskSource,
   setup: AgentSetup,
   onClaudeRateLimit: (info: ClaudeRateLimitInfo) => void,
   log: Log,
@@ -232,7 +233,7 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
   }
 }
 
-async function handleLimit(cfg: Config, store: StateStore, board: TaskBoard, task: { pageId: string; key: string; title: string }, err: LimitReachedError, log: Log): Promise<void> {
+async function handleLimit(cfg: Config, store: StateStore, board: TaskSource, task: { pageId: string; key: string; title: string }, err: LimitReachedError, log: Log): Promise<void> {
   const { hit } = err;
   const untilText = pauseAgent(cfg, store, hit, task.pageId);
   const reason = `Paused (${hit.tool}, ${hit.kind}) ${untilText}. ${hit.reason} No credits were bought; work so far is kept on the branch.`;

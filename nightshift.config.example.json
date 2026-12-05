@@ -1,4 +1,5 @@
 {
+  "source": { "type": "notion" },
   "notion": {
     "dataSourceId": "run `nightshift setup --notion-page <link>` to create the board and fill this in",
     "tokenEnv": "NOTION_TOKEN"

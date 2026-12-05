@@ -4,7 +4,7 @@ import { openSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { StateStore } from "../../shared/state.js";
-import type { TaskBoard } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { resetWindow } from "./window.js";
 
 export interface ResetResult {
@@ -16,7 +16,7 @@ export interface ResetResult {
   runStarted: boolean;
 }
 
-export async function resetUsageWindow(store: StateStore, board: TaskBoard, opts: { startRun: boolean }): Promise<ResetResult> {
+export async function resetUsageWindow(store: StateStore, board: TaskSource, opts: { startRun: boolean }): Promise<ResetResult> {
   const { state, released } = resetWindow(store.read());
   store.write(state);
   for (const r of released) {

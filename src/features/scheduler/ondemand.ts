@@ -4,7 +4,8 @@
  * still apply; nothing here bypasses a pause or buys credits.
  */
 import type { StateStore } from "../../shared/state.js";
-import type { TaskBoard, TaskSummary } from "../board/board.js";
+import type { TaskSummary } from "../board/board.js";
+import type { TaskSource } from "../board/source.js";
 import { unmetDependencies } from "./deps.js";
 import { startRunInBackground } from "./reset.js";
 
@@ -26,7 +27,7 @@ export interface StartNowResult {
   task?: string;
 }
 
-export async function startNow(store: StateStore, board: TaskBoard, ref?: string): Promise<StartNowResult> {
+export async function startNow(store: StateStore, board: TaskSource, ref?: string): Promise<StartNowResult> {
   let task: TaskSummary | undefined;
   if (ref) {
     const all = await board.listTasks();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { notionPageId, taskProperties } from "./setup.command.js";
+import { parseTasks } from "../board/markdown.js";
+import { notionPageId, taskProperties, TASKS_MD_TEMPLATE } from "./setup.command.js";
 
 describe("setup", () => {
   it("reads page ids from links and dashed ids", () => {
@@ -13,5 +14,11 @@ describe("setup", () => {
     for (const name of ["Task", "ID", "Status", "App", "Priority", "Size", "Acceptance criteria", "GitHub issue", "PR", "Branch", "Blocked reason", "Run log", "Last run"]) {
       expect(props).toHaveProperty([name]);
     }
+  });
+
+  it("TASKS_MD_TEMPLATE parses to one task with a status", () => {
+    const tasks = parseTasks(TASKS_MD_TEMPLATE);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.fields.status).toBeTruthy();
   });
 });
