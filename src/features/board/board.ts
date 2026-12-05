@@ -1,9 +1,22 @@
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { Client, isFullPage, isFullBlock, type BlockObjectRequest, type PageObjectResponse } from "@notionhq/client";
-import type { Task, TaskSummary, TaskUpdate, PageIcon, TaskSource } from "./source.js";
+import { countTasksByStatus, type Task, type TaskSummary, type TaskUpdate, type PageIcon, type TaskSource, type TaskStatus } from "./source.js";
 
 export type { TaskStatus, Task, TaskUpdate, TaskSummary, PageIcon } from "./source.js";
+
+export const PRIORITIES = ["P1", "P2", "P3"] as const;
+export const SIZES = ["S", "M", "L"] as const;
+
+export interface NewTask {
+  title: string;
+  app: string;
+  priority: "P1" | "P2" | "P3";
+  size: "S" | "M" | "L";
+  acceptanceCriteria: string;
+  body?: string;
+  status?: TaskStatus;
+}
 
 const RICH_TEXT_LIMIT = 1900;
 
@@ -32,6 +45,17 @@ function richText(text: string): { type: "text"; text: { content: string } }[] {
   const chunks: { type: "text"; text: { content: string } }[] = [];
   for (let i = 0; i < text.length; i += RICH_TEXT_LIMIT) chunks.push({ type: "text", text: { content: text.slice(i, i + RICH_TEXT_LIMIT) } });
   return chunks.slice(0, 100);
+}
+
+export function newTaskProperties(t: NewTask): Record<string, unknown> {
+  return {
+    Task: { title: richText(t.title) },
+    Status: { status: { name: t.status ?? "Ready" } },
+    App: { select: { name: t.app } },
+    Priority: { select: { name: t.priority } },
+    Size: { select: { name: t.size } },
+    "Acceptance criteria": { rich_text: richText(t.acceptanceCriteria) },
+  };
 }
 
 export class TaskBoard implements TaskSource {
@@ -111,9 +135,26 @@ export class TaskBoard implements TaskSource {
   }
 
   async countByStatus(): Promise<Record<string, number>> {
-    const counts: Record<string, number> = {};
-    for (const t of await this.listTasks()) counts[t.status] = (counts[t.status] ?? 0) + 1;
-    return counts;
+    return countTasksByStatus(this);
+  }
+
+  async createTask(t: NewTask): Promise<{ pageId: string; url: string; key: string }> {
+    const children: BlockObjectRequest[] = [];
+    if (t.body) {
+      for (const para of t.body.split(/\n{2,}/)) {
+        if (para.trim()) children.push({ object: "block", type: "paragraph", paragraph: { rich_text: richText(para) } });
+      }
+    }
+    const page = await this.client.pages.create({
+      parent: { type: "data_source_id", data_source_id: this.dataSourceId },
+      properties: newTaskProperties(t) as Parameters<Client["pages"]["create"]>[0]["properties"],
+      children: children.slice(0, 100),
+    });
+    const pageId = page.id;
+    if (isFullPage(page)) {
+      return { pageId, url: page.url, key: plain(page.properties, "ID") || pageId.slice(0, 8) };
+    }
+    return { pageId, url: "", key: pageId.slice(0, 8) };
   }
 
   private async toTask(page: PageObjectResponse): Promise<Task> {

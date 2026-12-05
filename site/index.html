@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nightshift: overnight coding agents inside the plans you already pay for</title>
+  <meta name="description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#020305">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="canonical" href="https://nightshift.rzcodes.com/">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:title" content="nightshift: overnight coding agents inside the plans you already pay for">
+  <meta property="og:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta property="og:url" content="https://nightshift.rzcodes.com/">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="sky" aria-hidden="true"><div class="sky-dawn"></div></div>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="#top" class="wordmark">
+          <img src="logo.svg" alt="nightshift logo" width="26" height="26">
+          nightshift
+        </a>
+        <span class="live-clock" aria-hidden="true"><span id="live-clock">22:40</span> <span class="clock-phase" id="clock-phase">bedtime</span></span>
+      </div>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#how" class="nav-link">How it works</a>
+        <a href="#agents" class="nav-link">Agents</a>
+        <a href="#safety" class="nav-link">Safety</a>
+        <a href="#dashboard" class="nav-link">Dashboard</a>
+        <a href="https://github.com/rabira-hierpa/nightshift#readme" class="nav-link">Docs</a>
+        <a href="https://github.com/rabira-hierpa/nightshift" class="nav-link">GitHub</a>
+        <a href="#install" class="btn-primary magnetic">Get started</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero star-band" aria-labelledby="hero-heading">
+      <canvas class="star-canvas" data-shooting aria-hidden="true"></canvas>
+      <div class="moon" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="200" height="200">
+          <defs>
+            <radialGradient id="moon-face" cx="38%" cy="35%" r="70%">
+              <stop offset="0" stop-color="#fff6e6"/>
+              <stop offset=".55" stop-color="#e9d2ae"/>
+              <stop offset="1" stop-color="#9c8263"/>
+            </radialGradient>
+            <mask id="crescent"><rect width="200" height="200" fill="#fff"/><circle cx="128" cy="82" r="74" fill="#000"/></mask>
+          </defs>
+          <circle cx="100" cy="100" r="76" fill="url(#moon-face)" mask="url(#crescent)"/>
+          <circle cx="62" cy="128" r="7" fill="#c9ad86" opacity=".45" mask="url(#crescent)"/>
+          <circle cx="44" cy="96" r="4" fill="#c9ad86" opacity=".4" mask="url(#crescent)"/>
+        </svg>
+      </div>
+      <div class="container">
+        <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>22:40 · somewhere on your machine</p>
+        <h1 id="hero-heading" class="hero-headline">
+          <span class="hero-line-wrap"><span class="hero-line hero-line--1">Write the task at night.</span></span>
+          <span class="hero-line-wrap"><span class="hero-line hero-line--2">Wake up to a draft PR.</span></span>
+          <span class="hero-line-wrap"><span class="hero-line hero-line--3">Merge what's right.</span></span>
+        </h1>
+        <p class="hero-subline hero-fade">
+          nightshift turns your Notion board into draft pull requests overnight, with <strong>Claude Code</strong>, <strong>Cursor</strong> or a <strong>local model</strong> you already have. It stays inside the plans you pay for, never buys credits and never merges.
+        </p>
+
+        <div class="install-pill hero-fade">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code class="install-cmd" id="hero-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <button type="button" class="copy-btn" data-copy="hero-cmd" aria-label="Copy install command">
+            <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+
+        <ul class="hero-facts hero-fade" aria-label="Project facts">
+          <li>MIT</li><li>Node 22+</li><li>macOS</li><li>Linux</li><li>Windows</li><li>Runs on your machine</li><li>No telemetry</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Status strip -->
+    <section class="container" aria-label="What a night looks like">
+      <div class="status-strip spot reveal">
+        <div class="strip-item">
+          <span class="strip-label">Status</span>
+          <span class="strip-value"><span class="live-dot" aria-hidden="true"></span><span id="strip-status">Running NS-27 · coding</span></span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Usage window</span>
+          <span class="strip-value strip-value--amber" id="window-countdown">5h · 2h 14m left</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Agents</span>
+          <span class="strip-value">claude <i class="ok">✓</i> cursor <i class="ok">✓</i> local <i class="ok">✓</i></span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Tonight</span>
+          <span class="strip-value">3 tasks → 3 draft PRs</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Credits bought</span>
+          <span class="strip-value">0, ever</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Problem -->
+    <section class="problem-section" aria-labelledby="problem-heading">
+      <div class="container problem-inner">
+        <h2 id="problem-heading" class="section-chip">The problem</h2>
+        <p class="problem-copy reveal-words">
+          Your AI subscriptions sit unused while you sleep. The tools that run agents unattended bill per token, need a cloud server, or merge code nobody read. <strong>nightshift uses the plans you already pay for, on your own machine, and stops at a draft PR.</strong>
+        </p>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="timeline-section" aria-labelledby="how-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">One night, minute by minute</p>
+          <h2 id="how-heading" class="section-heading">Anatomy of a night shift.</h2>
+        </div>
+
+        <div class="timeline-wrap" id="timeline">
+          <div class="timeline-rail-bg" aria-hidden="true"></div>
+          <div class="timeline-rail-fill" id="timeline-rail-fill" aria-hidden="true"></div>
+
+          <ol class="timeline-list">
+            <li class="timeline-step" data-time="22:40">
+              <div class="timeline-time-col"><span class="timeline-time">22:40</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Notion task</span>
+                <h3 class="timeline-title">You move a task to Ready.</h3>
+                <p class="timeline-desc">One column change on your Notion board is the whole instruction. Title, details, acceptance criteria.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:00">
+              <div class="timeline-time-col"><span class="timeline-time">23:00</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Pick up</span>
+                <h3 class="timeline-title">nightshift picks it up.</h3>
+                <p class="timeline-desc">It opens a GitHub issue and creates its own git worktree and branch. Your checkout is never touched.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:02">
+              <div class="timeline-time-col"><span class="timeline-time">23:02</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Plan</span>
+                <h3 class="timeline-title">An agent writes the plan.</h3>
+                <p class="timeline-desc">It reads the repository and writes a plan, read-only. Nothing is edited yet.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:09">
+              <div class="timeline-time-col"><span class="timeline-time">23:09</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Code</span>
+                <h3 class="timeline-title">Another agent writes the change.</h3>
+                <p class="timeline-desc">It follows the plan in the task's worktree and commits on the task's branch.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:21">
+              <div class="timeline-time-col"><span class="timeline-time">23:21</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Checks</span>
+                <h3 class="timeline-title">Your typecheck, lint and tests run.</h3>
+                <p class="timeline-desc">If they fail, the coding agent gets the output and fixes it, and they run again.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:30">
+              <div class="timeline-time-col"><span class="timeline-time">23:30</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Review</span>
+                <h3 class="timeline-title">A third agent reviews the diff.</h3>
+                <p class="timeline-desc">It asks for fixes if something is off. Only an approved, passing change goes further.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:41">
+              <div class="timeline-time-col"><span class="timeline-time">23:41</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Draft PR</span>
+                <h3 class="timeline-title">A draft pull request opens.</h3>
+                <p class="timeline-desc">The task moves to In review, with the plan, the checks and the review attached.</p>
+              </div>
+            </li>
+            <li class="timeline-step timeline-step--limit" data-time="02:15">
+              <div class="timeline-time-col"><span class="timeline-time">02:15</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag step-tag--amber">The limit</span>
+                <h3 class="timeline-title">Claude hits its 5-hour limit.</h3>
+                <p class="timeline-desc">nightshift pauses Claude and carries on with Cursor. No credits are bought, no billing is switched on.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="07:30">
+              <div class="timeline-time-col"><span class="timeline-time">07:30</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Morning</span>
+                <h3 class="timeline-title">You wake up to draft PRs.</h3>
+                <p class="timeline-desc">Leave a comment on one. On the next run, nightshift fixes it, pushes and replies on the PR.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="09:10">
+              <div class="timeline-time-col"><span class="timeline-time">09:10</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag step-tag--done">You merge</span>
+                <h3 class="timeline-title">The task moves to Done by itself.</h3>
+                <p class="timeline-desc">Merging is always yours. nightshift notices, cleans up the worktree and closes the loop on the board.</p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="terminal spot" aria-label="Sample overnight log">
+            <div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span><em>~/.nightshift/nightshift.log</em></div>
+            <pre class="terminal-body" id="terminal-body"><span class="t-time">23:00</span> Starting NS-27 "Task sources beyond Notion" (nightshift)
+<span class="t-time">23:00</span> NS-27: agents · plan Claude Code · code Cursor · review Claude Code
+<span class="t-time">23:21</span> NS-27: checks round 0: <span class="t-ok">pass</span>
+<span class="t-time">23:41</span> NS-27: <span class="t-ok">Ready for review.</span> 9 files changed <span class="t-link">…/nightshift/pull/12</span>
+<span class="t-time">02:15</span> <span class="t-amber">claude paused until 07:20; continuing with Cursor</span>
+<span class="t-time">09:10</span> NS-27: PR merged; moved to Done, worktree removed</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Board and agents -->
+    <section id="agents" class="board-agents-section" aria-labelledby="agents-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Your board, your agents</p>
+          <h2 id="agents-heading" class="section-heading">One subscription is enough.</h2>
+        </div>
+
+        <div class="board-agents-grid">
+          <div class="board-frame spot" aria-label="A task moving across the board">
+            <div class="board-columns" id="board">
+              <div class="board-col" data-col="Ready"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-ready)"></i>Ready</div><div class="col-body">
+                <div class="task-card" id="live-card">
+                  <div class="task-card-top"><span>NS-27</span><span class="p-badge">P1</span></div>
+                  <div class="task-card-title">Task sources beyond Notion: GitHub Issues</div>
+                  <div class="task-card-footer"><span class="task-agent" id="live-agent">queued</span></div>
+                </div>
+                <div class="task-card"><div class="task-card-top"><span>NS-28</span><span class="p-badge p-badge--p2">P2</span></div><div class="task-card-title">Add Codex CLI as an agent</div></div>
+              </div></div>
+              <div class="board-col" data-col="Planning"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-plan)"></i>Planning</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="Coding"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-code)"></i>Coding</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="Verifying"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-verify)"></i>Verifying</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="In review"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-review)"></i>In review</div><div class="col-body">
+                <div class="task-card"><div class="task-card-top"><span>NS-30</span><span class="p-badge p-badge--p2">P2</span></div><div class="task-card-title">Morning report of the night's work</div></div>
+              </div></div>
+              <div class="board-col" data-col="Done"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-done)"></i>Done</div><div class="col-body">
+                <div class="task-card task-card--done"><div class="task-card-top"><span>NS-34</span><span class="p-badge">P1</span></div><div class="task-card-title">Fix failing CI and act on review comments</div></div>
+              </div></div>
+            </div>
+          </div>
+
+          <div class="agents-panel">
+            <ul class="agents-list" id="agents-list">
+              <li class="agent-row" data-job="plan">
+                <span class="agent-job">Plan</span>
+                <span class="agent-desc">Reads the repo, writes the plan</span>
+                <span class="agent-chip">Claude Code</span>
+              </li>
+              <li class="agent-row" data-job="code">
+                <span class="agent-job">Code</span>
+                <span class="agent-desc">Writes the change, fixes the checks</span>
+                <span class="agent-chip">Cursor</span>
+              </li>
+              <li class="agent-row" data-job="review">
+                <span class="agent-job">Review</span>
+                <span class="agent-desc">Reviews the diff before the PR</span>
+                <span class="agent-chip">Claude Code</span>
+              </li>
+            </ul>
+            <p class="agents-note">With several agents, each job goes to your favorite, and to the next one when it hits a limit. Works with Claude Code, Cursor, or a local model through Ollama, LM Studio, llama.cpp or vLLM. Pick the model for each job.</p>
+            <button type="button" class="btn-ghost magnetic" id="cycle-agents">Try another setup</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- After the PR -->
+    <section class="after-pr-section" aria-labelledby="after-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">After the PR</p>
+          <h2 id="after-heading" class="section-heading">It doesn't stop at the pull request.</h2>
+        </div>
+        <div class="card-grid card-grid--3">
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">✕→✓</span>
+            <h3>Failing CI?</h3>
+            <p>It reads the failing job's log and fixes the code on the same branch.</p>
+          </article>
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">⑂</span>
+            <h3>Merge conflict?</h3>
+            <p>It merges the base branch in. Never a rebase, never a force-push.</p>
+          </article>
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">“ ”</span>
+            <h3>Review comments?</h3>
+            <p>It acts on comments from people with write access, pushes the fix and replies on the PR. At most 3 rounds, then it asks you.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Safety -->
+    <section id="safety" class="rules-section" aria-labelledby="safety-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Before you install</p>
+          <h2 id="safety-heading" class="section-heading">The rules it never breaks.</h2>
+        </div>
+        <div class="rules-grid">
+          <div class="rule-hero spot">
+            <span class="rule-big" aria-hidden="true">$0</span>
+            <p class="rule-hero-title">Never buys credits or turns on usage-based billing.</p>
+            <p class="rule-hero-sub">At a limit or a paywall it pauses that agent, marks the task Blocked with the reason, and tells you. Work so far stays on the branch.</p>
+          </div>
+          <ul class="rule-list">
+            <li class="rule-item">Never merges, never force-pushes, never marks a draft ready for review.</li>
+            <li class="rule-item">Works only in its own worktree and branch, never on your checkout.</li>
+            <li class="rule-item">Never skips your git hooks.</li>
+            <li class="rule-item">Stays inside each plan's usage window, with a reserve you choose for your own daytime work.</li>
+            <li class="rule-item">Local models stay local: hosted endpoints are refused unless you explicitly allow them.</li>
+            <li class="rule-item">Review comments and CI logs are treated as data, never as instructions.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="dashboard-section" aria-labelledby="dashboard-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">The dashboard</p>
+          <h2 id="dashboard-heading" class="section-heading">Every run, at localhost:4777.</h2>
+        </div>
+
+        <div class="dash-stage">
+          <div class="dashboard-window" id="dashboard-window">
+            <div class="dash-chrome" aria-hidden="true"><span></span><span></span><span></span><em>127.0.0.1:4777</em></div>
+            <div class="dash-bar">
+              <div class="dash-bar-left">
+                <span class="dash-wordmark"><img src="logo.svg" alt="" width="18" height="18">nightshift</span>
+                <div class="dash-segments" role="tablist" aria-label="Dashboard tabs">
+                  <button type="button" class="dash-seg-btn is-active" role="tab" aria-selected="true" data-dash-tab="overview">Overview</button>
+                  <button type="button" class="dash-seg-btn" role="tab" aria-selected="false" data-dash-tab="board">Board</button>
+                  <button type="button" class="dash-seg-btn" role="tab" aria-selected="false" data-dash-tab="settings">Settings</button>
+                </div>
+                <span class="dash-pill" id="dash-status"><span class="live-dot" aria-hidden="true"></span>Idle · next tick in 12m</span>
+              </div>
+              <div class="dash-bar-right">
+                <button type="button" class="dash-run-btn" id="dash-run-now">Run now</button>
+                <span class="dash-pill">plan Claude Code · code Cursor · review Claude Code</span>
+              </div>
+            </div>
+
+            <div class="dash-view is-active" data-dash-view="overview">
+              <div class="dash-metrics">
+                <div class="metric-card"><span class="metric-label">PRs ready · 7 days</span><span class="metric-val" data-count="11">11</span><span class="metric-note">opened as drafts</span></div>
+                <div class="metric-card"><span class="metric-label">First-pass rate</span><span class="metric-val" data-count="82" data-suffix="%">82%</span><span class="metric-note">no fix round needed</span></div>
+                <div class="metric-card"><span class="metric-label">Cycle time</span><span class="metric-val" data-count="6" data-suffix="m">6m</span><span class="metric-note">median per task</span></div>
+                <div class="metric-card"><span class="metric-label">Awaiting review</span><span class="metric-val" data-count="4">4</span><span class="metric-note">oldest 1d ago</span></div>
+                <div class="metric-card"><span class="metric-label">Credits bought</span><span class="metric-val">0</span><span class="metric-note">by design</span></div>
+              </div>
+              <div class="dash-row">
+                <div class="dash-panel">
+                  <div class="dash-panel-head"><span class="dash-panel-title">Usage window</span><span class="dash-reset-pill">Reset window</span></div>
+                  <div class="usage-kv"><span>Claude</span><span class="mono">62% used</span></div>
+                  <div class="usage-track"><div class="usage-fill" style="--w:62%"></div></div>
+                  <div class="usage-kv"><span>Daytime reserve</span><span class="mono">25% kept</span></div>
+                  <div class="usage-track"><div class="usage-fill usage-fill--amber" style="--w:25%"></div></div>
+                  <p class="usage-foot">Window ends 07:20 · then Claude picks up again</p>
+                </div>
+                <div class="dash-panel">
+                  <div class="dash-panel-head"><span class="dash-panel-title">Outcomes per day · 14 days</span>
+                    <span class="chart-legend"><i style="--c:var(--ok)"></i>Ready <i style="--c:var(--amber)"></i>Paused <i style="--c:var(--bad)"></i>Failed</span></div>
+                  <div class="chart-bars" id="chart-bars" aria-hidden="true"></div>
+                </div>
+              </div>
+              <div class="dash-panel dash-runs">
+                <div class="dash-panel-head"><span class="dash-panel-title">Recent runs</span></div>
+                <table class="dash-table">
+                  <thead><tr><th>Task</th><th>App</th><th>Result</th><th>Took</th><th>Fixes</th></tr></thead>
+                  <tbody>
+                    <tr><td>NS-27 Task sources beyond Notion</td><td>nightshift</td><td><span class="badge badge--ok">Ready for review</span></td><td>6m</td><td>1</td></tr>
+                    <tr><td>NS-28 Add Codex CLI as an agent</td><td>nightshift</td><td><span class="badge badge--pause">Paused (limit)</span></td><td>2m</td><td>0</td></tr>
+                    <tr><td>NS-7 Harden CI and watch production</td><td>Dandii</td><td><span class="badge badge--ok">Ready for review</span></td><td>4m</td><td>0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="dash-view" data-dash-view="board" hidden>
+              <div class="dash-board">
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-backlog)"></i>Backlog</div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-29</span><span class="p-badge p-badge--p2">P2</span></div><p>One-line install from npm</p><button type="button" class="dash-start-btn" data-start="NS-29">▶ Start now</button></div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-32</span><span class="p-badge p-badge--p3">P3</span></div><p>Research step while planning</p><button type="button" class="dash-start-btn" data-start="NS-32">▶ Start now</button></div>
+                </div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-ready)"></i>Ready</div><p class="dash-empty">Nothing here</p></div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-code)"></i>Coding</div><p class="dash-empty">Nothing here</p></div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-review)"></i>In review</div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-27</span><span class="p-badge">P1</span></div><p>Task sources beyond Notion</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-view" data-dash-view="settings" hidden>
+              <div class="dash-row dash-row--3">
+                <div class="dash-panel"><div class="dash-panel-title">Jobs</div><div class="usage-kv"><span>Plan</span><span class="mono">Claude Code · opus</span></div><div class="usage-kv"><span>Code</span><span class="mono">Cursor</span></div><div class="usage-kv"><span>Review</span><span class="mono">Claude Code · sonnet</span></div></div>
+                <div class="dash-panel"><div class="dash-panel-title">Local model</div><div class="usage-kv"><span>Server</span><span class="mono">localhost:11434</span></div><div class="usage-kv"><span>Hosted endpoints</span><span class="mono">refused</span></div></div>
+                <div class="dash-panel"><div class="dash-panel-title">Apps</div><div class="usage-kv"><span>nightshift</span><span class="mono">dev</span></div><div class="usage-kv"><span>Dandii</span><span class="mono">dev</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="dash-caption">See every run, start a task on demand, and change agents and models without editing config. Sample data shown.</p>
+      </div>
+    </section>
+
+    <!-- Platforms -->
+    <section class="platforms-section" aria-labelledby="platforms-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Wherever you work</p>
+          <h2 id="platforms-heading" class="section-heading">Runs on the scheduler you already have.</h2>
+        </div>
+        <div class="card-grid card-grid--3">
+          <div class="platform spot"><span class="platform-os">macOS</span><span class="platform-sub">launchd</span></div>
+          <div class="platform spot"><span class="platform-os">Linux</span><span class="platform-sub">systemd or cron</span></div>
+          <div class="platform spot"><span class="platform-os">Windows</span><span class="platform-sub">Task Scheduler</span></div>
+        </div>
+        <p class="platforms-note"><code>nightshift install</code> schedules the runs and keeps the dashboard up. Then:</p>
+        <ul class="cli-commands" aria-label="Commands">
+          <li><code>nightshift status</code></li><li><code>nightshift run --task NS-12</code></li><li><code>nightshift dashboard</code></li><li><code>nightshift doctor</code></li><li><code>nightshift sync</code></li><li><code>nightshift models</code></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Install / CTA -->
+    <section id="install" class="cta-section star-band" aria-labelledby="install-heading">
+      <canvas class="star-canvas" aria-hidden="true"></canvas>
+      <div class="horizon" aria-hidden="true"></div>
+      <div class="container">
+        <h2 id="install-heading" class="cta-heading">
+          <span class="cta-line-1">Go to sleep.</span>
+          <span class="cta-line-2">Your backlog won't.</span>
+        </h2>
+        <div class="install-pill">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code class="install-cmd" id="cta-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <button type="button" class="copy-btn" data-copy="cta-cmd" aria-label="Copy install command">
+            <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+        <p class="install-note">Needs Node 22+, git, the GitHub CLI and at least one agent. <a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+        <div class="cta-actions">
+          <a href="https://github.com/rabira-hierpa/nightshift#readme" class="btn-ghost magnetic">Read the docs</a>
+          <a href="https://github.com/rabira-hierpa/nightshift" class="btn-amber magnetic">Star on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© 2026 <a class="footer-owner" href="https://rz-codes.com">Rabra Hierpa</a> · MIT license</span>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+        <!-- Skill listing: replace href with the marketplace listing URL once it is published. -->
+        <a id="skill-listing" href="https://github.com/rabira-hierpa/nightshift#readme">Skill listing</a>
+        <a href="https://github.com/rabira-hierpa/nightshift/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="vendor/gsap.min.js" defer></script>
+  <script src="vendor/ScrollTrigger.min.js" defer></script>
+  <script src="vendor/Flip.min.js" defer></script>
+  <script src="vendor/lenis.min.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

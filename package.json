@@ -10,7 +10,8 @@
     "doctor": "node dist/cli.js doctor",
     "status": "node dist/cli.js status",
     "dashboard": "node dist/cli.js dashboard",
-    "setup": "node dist/cli.js setup"
+    "setup": "node dist/cli.js setup",
+    "skill:zip": "node scripts/build.mjs && node scripts/pack-skill.mjs"
   },
   "license": "MIT",
   "dependencies": {
