@@ -6,6 +6,9 @@ const cname = readFileSync(new URL("../../../site/CNAME", import.meta.url), "utf
 const siteLogo = readFileSync(new URL("../../../site/logo.svg", import.meta.url), "utf8");
 const docsLogo = readFileSync(new URL("../../../docs/logo.svg", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("../../../.github/workflows/pages.yml", import.meta.url), "utf8");
+const robots = readFileSync(new URL("../../../site/robots.txt", import.meta.url), "utf8");
+const sitemap = readFileSync(new URL("../../../site/sitemap.xml", import.meta.url), "utf8");
+const ogImage = readFileSync(new URL("../../../site/og-image.png", import.meta.url));
 
 describe("product site", () => {
   it("has the one-liner, every section and the links", () => {
@@ -40,12 +43,19 @@ describe("product site", () => {
 
   it("loads only its own scripts and no third-party resources", () => {
     // Motion libraries are vendored into site/vendor (no CDN, no tracking); inline scripts are not allowed.
-    const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+    // JSON-LD structured data is allowed; executable inline/remote scripts are not.
+    const scripts = [...html.matchAll(/<script\b[^>]*>/gi)]
+      .map((m) => m[0])
+      .filter((tag) => !/type="application\/ld\+json"/i.test(tag));
     for (const tag of scripts) {
       const src = tag.match(/\bsrc="([^"]+)"/i)?.[1];
       expect(src, `inline or remote script: ${tag}`).toMatch(/^(vendor\/)?[\w.-]+\.js$/);
     }
-    expect(html).not.toMatch(/<script\b[^>]*>(?!\s*<\/script>)/i);
+    const htmlNoLd = html.replace(
+      /<script\b[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi,
+      "",
+    );
+    expect(htmlNoLd).not.toMatch(/<script\b[^>]*>(?!\s*<\/script>)/i);
     expect(html).not.toMatch(/<iframe/i);
     expect(html.toLowerCase()).not.toContain("googletagmanager");
     expect(html.toLowerCase()).not.toContain("analytics");
@@ -89,5 +99,75 @@ describe("product site", () => {
     expect(workflow).toContain("pages: write");
     expect(workflow).toContain("id-token: write");
     expect(workflow).toContain("branches: [main]");
+  });
+
+  it("has complete SEO and social sharing metadata", () => {
+    const meta = (attr: "name" | "property", key: string) =>
+      html.match(new RegExp(`<meta\\s+${attr}="${key.replace(/[.:]/g, "\\$&")}"\\s+content="([^"]*)"`))?.[1];
+
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+    const description = meta("name", "description");
+    expect(title).toBeTruthy();
+    expect(description).toBeTruthy();
+    expect(description!.length).toBeGreaterThanOrEqual(50);
+    expect(description!.length).toBeLessThanOrEqual(160);
+
+    expect(meta("name", "robots")).toContain("index, follow");
+
+    const canonical = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/)?.[1];
+    expect(canonical).toBe("https://nightshift.rzcodes.com/");
+
+    expect(meta("property", "og:title")).toBeTruthy();
+    expect(meta("property", "og:description")).toBeTruthy();
+    expect(meta("property", "og:type")).toBe("website");
+    expect(meta("property", "og:url")).toBe(canonical);
+    expect(meta("property", "og:site_name")).toBeTruthy();
+    expect(meta("property", "og:locale")).toBeTruthy();
+    const ogImageUrl = meta("property", "og:image");
+    expect(ogImageUrl).toBeTruthy();
+    expect(ogImageUrl).toMatch(/^https:\/\/nightshift\.rzcodes\.com\/.+\.png$/);
+    expect(meta("property", "og:image:width")).toBe("1200");
+    expect(meta("property", "og:image:height")).toBe("630");
+    expect(meta("property", "og:image:alt")).toBeTruthy();
+
+    expect(meta("name", "twitter:card")).toBe("summary_large_image");
+    expect(meta("name", "twitter:title")).toBeTruthy();
+    expect(meta("name", "twitter:description")).toBeTruthy();
+    const twitterImage = meta("name", "twitter:image");
+    expect(twitterImage).toBeTruthy();
+    expect(twitterImage).toBe(ogImageUrl);
+    expect(meta("name", "twitter:image:alt")).toBeTruthy();
+  });
+
+  it("ships the social share image at 1200x630", () => {
+    expect(ogImage.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    expect(ogImage.readUInt32BE(16)).toBe(1200);
+    expect(ogImage.readUInt32BE(20)).toBe(630);
+    expect(ogImage.length).toBeLessThan(1_000_000);
+
+    const ogImageUrl = html.match(/property="og:image"\s+content="([^"]+)"/)?.[1];
+    expect(ogImageUrl?.split("/").pop()).toBe("og-image.png");
+  });
+
+  it("has valid JSON-LD structured data", () => {
+    const block = html.match(
+      /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i,
+    )?.[1];
+    expect(block).toBeTruthy();
+    const data = JSON.parse(block!);
+    expect(data["@context"]).toBe("https://schema.org");
+    const graph = data["@graph"] as Array<Record<string, unknown>>;
+    expect(graph.some((item) => item["@type"] === "WebSite")).toBe(true);
+    const app = graph.find((item) => item["@type"] === "SoftwareApplication");
+    expect(app).toBeTruthy();
+    expect(app!.url).toBe("https://nightshift.rzcodes.com/");
+    expect(app!.name).toBe("nightshift");
+  });
+
+  it("has robots.txt and a sitemap", () => {
+    expect(robots).toContain("User-agent: *");
+    expect(robots).toContain("Sitemap: https://nightshift.rzcodes.com/sitemap.xml");
+    expect(sitemap).toContain("<loc>https://nightshift.rzcodes.com/</loc>");
+    expect(sitemap).toContain("http://www.sitemaps.org/schemas/sitemap/0.9");
   });
 });
