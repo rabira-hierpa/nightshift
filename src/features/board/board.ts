@@ -127,6 +127,7 @@ export class TaskBoard implements TaskSource {
           blockedReason: plain(p, "Blocked reason") || undefined,
           lastRun,
           url: r.url,
+          dependsOn: p["Depends on"]?.type === "relation" ? p["Depends on"].relation.map((x) => x.id) : undefined,
         });
       }
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;

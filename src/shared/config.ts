@@ -64,6 +64,10 @@ const ConfigSchema = z
        * Default 1: run until Claude Code itself hits the limit. Set e.g. 0.8 to keep some for yourself.
        */
       stopAtUtilization: z.number().min(0).max(1).default(1),
+      /**
+       * Stop starting new Claude jobs once Claude reports this share of its weekly limit used (0–1), so some is left for your own daytime use. Other agents can still take the job. Default 0.8; 1 turns the reserve off.
+       */
+      weeklyMaxUtilization: z.number().min(0).max(1).default(0.8),
     })
     .prefault({}),
   /** The agents nightshift may use. Each one is used only if it is enabled and installed (or reachable). */

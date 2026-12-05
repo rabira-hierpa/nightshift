@@ -50,6 +50,8 @@ export interface TaskSummary {
   createdAt: string;
   updatedAt: string;
   url: string;
+  /** Page IDs from the "Depends on" relation: tasks that must be Done (merged) before this one starts. Notion only. */
+  dependsOn?: string[];
 }
 
 export type PageIcon = { type: "emoji"; emoji: string } | { type: "external"; url: string } | { type: "file_upload"; id: string };

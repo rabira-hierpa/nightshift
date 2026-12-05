@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ROLES } from "../../shared/agents.js";
-import { decide, emptyState, refresh, resetWindow, type AgentSetup, type State } from "./window.js";
+import { applyClaudeRateLimit, decide, emptyState, refresh, resetWindow, type AgentSetup, type State } from "./window.js";
 
 /** Claude Code alone: one subscription does all three jobs. */
 const claudeOnly: AgentSetup = { available: ["claude"], roles: DEFAULT_ROLES };
@@ -73,6 +73,45 @@ describe("decide", () => {
     if (d.go) expect(d.agents.code).toBe("claude");
     else throw new Error("expected go");
   });
+
+  it("keeps a weekly reserve: Claude stops above weeklyMaxUtilization", () => {
+    const s: State = {
+      ...emptyState(t0),
+      claudeWeekly: { utilization: 0.85, resetsAt: at(48).toISOString(), updatedAt: t0.toISOString() },
+    };
+    const d = decide(s, at(1), { ...policy, weeklyMaxUtilization: 0.8 }, claudeOnly);
+    expect(d.go).toBe(false);
+    if (!d.go) {
+      expect(d.why).toMatch(/weekly/);
+      expect(d.nextCheck).toEqual(at(48));
+    }
+  });
+
+  it("hands Claude's jobs to Cursor above the weekly reserve", () => {
+    const s: State = {
+      ...emptyState(t0),
+      claudeWeekly: { utilization: 0.85, resetsAt: at(48).toISOString(), updatedAt: t0.toISOString() },
+    };
+    const d = decide(s, at(1), { ...policy, weeklyMaxUtilization: 0.8 }, both);
+    expect(d.go).toBe(true);
+    if (d.go) expect(d.agents).toEqual({ plan: "cursor", code: "cursor", review: "cursor" });
+  });
+
+  it("starts Claude below the weekly reserve, and ignores it when weeklyMaxUtilization is unset", () => {
+    const below: State = {
+      ...emptyState(t0),
+      claudeWeekly: { utilization: 0.5, resetsAt: at(48).toISOString(), updatedAt: t0.toISOString() },
+    };
+    const dBelow = decide(below, at(1), { ...policy, weeklyMaxUtilization: 0.8 }, claudeOnly);
+    expect(dBelow.go).toBe(true);
+    if (dBelow.go) expect(dBelow.agents.plan).toBe("claude");
+
+    const high: State = {
+      ...emptyState(t0),
+      claudeWeekly: { utilization: 0.95, resetsAt: at(48).toISOString(), updatedAt: t0.toISOString() },
+    };
+    expect(decide(high, at(1), policy, claudeOnly).go).toBe(true);
+  });
 });
 
 describe("default policy (no task cap)", () => {
@@ -105,5 +144,70 @@ describe("refresh", () => {
   it("resets the monthly counter in a new month", () => {
     const s: State = { ...emptyState(t0), tasksThisMonth: 9 };
     expect(refresh(s, new Date("2027-01-01T09:00:00Z"), policy).tasksThisMonth).toBe(0);
+  });
+
+  it("drops weekly usage once its reset time passes", () => {
+    const s: State = {
+      ...emptyState(t0),
+      claudeWeekly: { utilization: 0.9, resetsAt: at(2).toISOString(), updatedAt: t0.toISOString() },
+    };
+    expect(refresh(s, at(3), policy).claudeWeekly).toBeUndefined();
+    expect(refresh(s, at(1), policy).claudeWeekly).toEqual(s.claudeWeekly);
+  });
+});
+
+describe("applyClaudeRateLimit", () => {
+  it("records seven_day into claudeWeekly without touching window utilization", () => {
+    const s: State = {
+      ...emptyState(t0),
+      window: { startedAt: t0.toISOString(), tasksStarted: 1, claudeUtilization: 0.4 },
+    };
+    const next = applyClaudeRateLimit(
+      s,
+      { status: "allowed_warning", rateLimitType: "seven_day", utilization: 0.82, resetsAt: 1_900_000_000 },
+      5,
+      t0,
+    );
+    expect(next.claudeWeekly?.utilization).toBe(0.82);
+    expect(next.claudeWeekly?.resetsAt).toBe(new Date(1_900_000_000_000).toISOString());
+    expect(next.window?.claudeUtilization).toBe(0.4);
+  });
+
+  it("records seven_day with no window open", () => {
+    const next = applyClaudeRateLimit(
+      emptyState(t0),
+      { status: "allowed_warning", rateLimitType: "seven_day", utilization: 0.7, resetsAt: 1_900_000_000 },
+      5,
+      t0,
+    );
+    expect(next.claudeWeekly?.utilization).toBe(0.7);
+    expect(next.window).toBeUndefined();
+  });
+
+  it("records five_hour into the window and realigns startedAt", () => {
+    const s: State = {
+      ...emptyState(t0),
+      window: { startedAt: t0.toISOString(), tasksStarted: 1 },
+      claudeWeekly: { utilization: 0.5, updatedAt: t0.toISOString() },
+    };
+    const resetsAt = 1_900_000_000;
+    const next = applyClaudeRateLimit(
+      s,
+      { status: "allowed", rateLimitType: "five_hour", utilization: 0.61, resetsAt },
+      5,
+      t0,
+    );
+    expect(next.window?.claudeUtilization).toBe(0.61);
+    expect(next.window?.startedAt).toBe(new Date(1_900_000_000_000 - 5 * 3600_000).toISOString());
+    expect(next.claudeWeekly).toEqual(s.claudeWeekly);
+  });
+
+  it("leaves state unchanged when seven_day has no utilization", () => {
+    const s: State = {
+      ...emptyState(t0),
+      window: { startedAt: t0.toISOString(), tasksStarted: 0, claudeUtilization: 0.3 },
+    };
+    const next = applyClaudeRateLimit(s, { status: "allowed_warning", rateLimitType: "seven_day", resetsAt: 1_900_000_000 }, 5, t0);
+    expect(next).toBe(s);
   });
 });

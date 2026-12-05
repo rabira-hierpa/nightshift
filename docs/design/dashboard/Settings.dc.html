@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nightshift · Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020305}
+*{box-sizing:border-box}
+a{color:#4a8fe8;text-decoration:none}a:hover{color:#7fb0f0;text-decoration:underline}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:2px solid #4a8fe8;outline-offset:2px}
+input::placeholder{color:#8a8b93}
+select option{background:#101114;color:#e8e8ea}
+.ns-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ns-nav a{color:#c9cad0}.ns-nav a:hover{color:#f2f2f3;background:#101114;text-decoration:none}
+@media (pointer:coarse){button,select,input{min-height:44px}}
+@keyframes nsBreathe{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.75)}}
+@keyframes nsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #020305; color: #e8e8ea; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<dc-import name="Header" active="settings" run-state="{{runState}}" hint-size="100%,64px"></dc-import>
+<main style="max-width: 1200px; margin: 0 auto; padding: 24px clamp(16px, 2.5vw, 32px) 48px; display: flex; flex-wrap: wrap; gap: 24px 32px; align-items: flex-start">
+
+<nav class="ns-nav" aria-label="Settings sections" style="flex: 1 1 180px; max-width: 220px; display: flex; flex-direction: column; gap: 2px; padding-top: 56px">
+<a href="#agents" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Agents &amp; jobs</a>
+<a href="#local" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Local model</a>
+<a href="#apps" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Apps</a>
+<a href="#scheduling" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Scheduling</a>
+<a href="#notifications" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Notifications</a>
+<a href="#advanced" style="padding: 7px 10px; border-radius: 8px; font-size: 13px">Advanced · raw config</a>
+</nav>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: #f2f2f3">Settings</h1>
+<p style="margin: 0; font-size: 13px; color: #8a8b93">Stored on this computer. Changes apply from the next tick.</p>
+</div>
+
+<section id="agents" aria-labelledby="agents-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 id="agents-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Agents &amp; jobs</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">Which coding agents nightshift may use, and who does each job.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<sc-for list="{{agentCards}}" as="ag" hint-placeholder-count="3">
+<div style="background: #0b0c0e; border: 1px solid {{ag.bd}}; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: #15171b; border: 1px solid #2c2e34">
+<sc-if value="{{ag.isClaude}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="#c9cad0" stroke-width="1.2"></rect><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3.5" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ag.isCursor}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2.5l8.5 5.3-3.8.9-1.7 3.6z" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linejoin="round"></path></svg></sc-if>
+<sc-if value="{{ag.isLocal}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="none" stroke="#c9cad0" stroke-width="1.2"></rect><path d="M6.5 2v2M9.5 2v2M6.5 12v2M9.5 12v2M2 6.5h2M2 9.5h2M12 6.5h2M12 9.5h2" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round"></path></svg></sc-if>
+</span>
+<span style="font-size: 14px; font-weight: 600; color: #f2f2f3">{{ag.name}}</span>
+<button type="button" role="switch" aria-checked="{{ag.on}}" aria-label="Use {{ag.name}}" onClick="{{ag.toggle}}" style="position: relative; margin-left: auto; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: {{ag.track}}; cursor: pointer; transition: background 0.15s"><span aria-hidden="true" style="position: absolute; top: 2px; left: {{ag.knob}}px; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: {{ag.statusC}}"><span aria-hidden="true" style="flex: none; width: 7px; height: 7px; border-radius: 50%; background: {{ag.dot}}"></span>{{ag.status}}</div>
+<div style="font-size: 12px; color: #8a8b93">{{ag.sub}}</div>
+<button type="button" onClick="{{ag.check}}" style="align-self: flex-start; height: 28px; padding: 0 10px; border: 1px solid #2c2e34; border-radius: 7px; background: #15171b; color: #e8e8ea; font-size: 12px; font-weight: 500; cursor: pointer">Check again</button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{jobs}}" as="j" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 12px; background: #0b0c0e; border: 1px solid #25272c; border-radius: 10px">
+<div style="flex: 0 0 104px">
+<div style="font-size: 13.5px; font-weight: 600; color: #f2f2f3">{{j.name}}</div>
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: {{j.nowC}}">{{j.now}}</div>
+</div>
+<ol aria-label="{{j.name}}: agents to try, in order" style="flex: 1 1 280px; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{j.agents}}" as="a" hint-placeholder-count="3">
+<li draggable="true" onDragStart="{{a.dragStart}}" onDragOver="{{a.dragOver}}" onDrop="{{a.drop}}" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 6px; border: 1px solid {{a.bd}}; border-radius: 8px; background: #15171b; font-size: 12.5px; color: {{a.fg}}; cursor: grab">
+<svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true"><circle cx="2" cy="2" r="1" fill="#8a8b93"></circle><circle cx="6" cy="2" r="1" fill="#8a8b93"></circle><circle cx="2" cy="6" r="1" fill="#8a8b93"></circle><circle cx="6" cy="6" r="1" fill="#8a8b93"></circle><circle cx="2" cy="10" r="1" fill="#8a8b93"></circle><circle cx="6" cy="10" r="1" fill="#8a8b93"></circle></svg>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #8a8b93">{{a.n}}</span>{{a.label}}<sc-if value="{{a.hasTag}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10.5px; color: {{a.fg}}">· {{a.tag}}</span></sc-if>
+<sc-if value="{{a.canUp}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{a.up}}" aria-label="Move {{a.label}} earlier for {{j.name}}" style="display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #8a8b93; cursor: pointer"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2L3.5 5l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></sc-if>
+<sc-if value="{{a.noUp}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="width: 4px"></span></sc-if>
+</li>
+</sc-for>
+</ol>
+<div style="flex: 0 1 220px; min-width: 180px">
+<label for="{{j.selId}}" class="ns-sr">{{j.name}} model</label>
+<select id="{{j.selId}}" value="{{j.model}}" onChange="{{j.onModel}}" style="height: 32px; width: 100%; padding: 0 8px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-size: 12.5px">
+<option value="claude-opus">Claude Code · opus</option>
+<option value="claude-sonnet">Claude Code · sonnet</option>
+<option value="cursor-auto">Cursor · auto</option>
+<option value="local-default">Local model · server default</option>
+</select>
+</div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 12.5px; color: #8a8b93">Each job goes to the first agent in its order that is installed, turned on and not paused. nightshift never buys credits. Drag to reorder, or use the arrow.</p>
+</section>
+
+<section id="local" aria-labelledby="local-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 id="local-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Local model</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">Any OpenAI-compatible server on this computer: Ollama, LM Studio, llama.cpp or vLLM.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="lm-url" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Base URL</label>
+<input id="lm-url" value="{{f.lmUrl}}" onChange="{{on.lmUrl}}" placeholder="http://localhost:11434/v1" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="lm-model" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Default model</label>
+<input id="lm-model" value="{{f.lmModel}}" onChange="{{on.lmModel}}" placeholder="The server's first model" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="lm-key" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">API key variable name <span style="font-weight: 400; color: #8a8b93">(optional)</span></label>
+<input id="lm-key" value="{{f.lmKey}}" onChange="{{on.lmKey}}" placeholder="e.g. LOCAL_LLM_KEY" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">The name of an environment variable, never the key itself.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="lm-steps" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Max steps</label>
+<input id="lm-steps" type="number" min="1" value="{{f.lmSteps}}" onChange="{{on.lmSteps}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Tool calls per job before the model is stopped.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="lm-timeout" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Timeout (minutes)</label>
+<input id="lm-timeout" type="number" min="1" value="{{f.lmTimeout}}" onChange="{{on.lmTimeout}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Per request to the server.</span>
+</div>
+</div>
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid {{hostedBd}}; background: {{hostedBg}}">
+<button type="button" role="switch" aria-checked="{{hosted}}" aria-labelledby="hosted-l" onClick="{{toggleHosted}}" style="flex: none; position: relative; width: 34px; height: 20px; margin-top: 1px; padding: 0; border: 0; border-radius: 999px; background: {{hostedTrack}}; cursor: pointer; transition: background 0.15s"><span aria-hidden="true" style="position: absolute; top: 2px; left: {{hostedKnob}}px; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></button>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span id="hosted-l" style="font-size: 13px; font-weight: 500; color: #f2f2f3">Allow hosted endpoints</span>
+<span style="display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; color: #edbd86"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="#edbd86" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="#edbd86" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="#edbd86"></circle></svg>{{hostedMsg}}</span>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px">
+<button type="button" onClick="{{testConn}}" style="height: 34px; padding: 0 14px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 13px; font-weight: 500; cursor: pointer">Test connection</button>
+<span role="status" style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{testC}}"><sc-if value="{{testOk}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="#43b581"></circle><path d="M5.5 9.2l2.3 2.3 4.7-4.8" fill="none" stroke="#43b581" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>{{testMsg}}</span>
+</div>
+</section>
+
+<section id="apps" aria-labelledby="apps-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
+<div style="margin-right: auto">
+<h2 id="apps-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Apps</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">One per repository. nightshift opens draft pull requests against the base branch and never merges.</p>
+</div>
+<button type="button" onClick="{{updateIcons}}" style="height: 32px; padding: 0 12px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer">{{iconsLabel}}</button>
+<button type="button" onClick="{{addApp}}" style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>Add app</button>
+</div>
+<sc-for list="{{apps}}" as="ap" hint-placeholder-count="4">
+<div style="background: #0b0c0e; border: 1px solid #25272c; border-radius: 10px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px">
+<sc-if value="{{ap.isNs}}" hint-placeholder-val="{{ false }}"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="flex: none"><rect x="0.5" y="0.5" width="27" height="27" rx="7" fill="#15161a" stroke="#2c2e34"></rect><circle cx="21" cy="7.5" r="3" fill="#edbd86"></circle><circle cx="22.6" cy="6.3" r="2.6" fill="#15161a"></circle><rect x="11" y="12" width="7.5" height="5.5" rx="1" fill="#edbd86" fill-opacity="0.85"></rect><path d="M14.75 17.5v2.2" stroke="#8a8b93" stroke-width="1.2"></path><path d="M4 21.7h20" stroke="#8a8b93" stroke-width="1.2" stroke-linecap="round"></path><circle cx="7.5" cy="13.2" r="2" fill="#c9cad0"></circle><path d="M4.6 21.7c0-3.6 1.3-5.4 2.9-5.4s2.9 1.8 2.9 5.4z" fill="#c9cad0"></path><rect x="19.6" y="16" width="4.8" height="4" rx="1.2" fill="none" stroke="#43b581" stroke-width="1.1"></rect></svg></sc-if>
+<sc-if value="{{ap.mono}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: #15161a; border: 1px solid #2c2e34; color: {{ap.tint}}; font-size: 13px; font-weight: 600">{{ap.mono}}</span></sc-if>
+<div style="min-width: 0">
+<div style="font-size: 14px; font-weight: 600; color: #f2f2f3">{{ap.name}}</div>
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; color: #8a8b93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ap.summary}}</div>
+</div>
+<button type="button" aria-expanded="{{ap.open}}" aria-label="Edit {{ap.name}}" onClick="{{ap.toggle}}" style="margin-left: auto; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #c9cad0; cursor: pointer"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="transform: rotate({{ap.rot}}deg); transition: transform 0.15s"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+</div>
+<sc-if value="{{ap.open}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 14px; border-top: 1px solid #1c1e22; display: flex; flex-direction: column; gap: 16px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="{{ap.id}}-path" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Repository path</label>
+<input id="{{ap.id}}-path" value="{{ap.path}}" onChange="{{ap.onPath}}" placeholder="~/code/my-app" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="{{ap.id}}-gh" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">GitHub repo</label>
+<input id="{{ap.id}}-gh" value="{{ap.gh}}" onChange="{{ap.onGh}}" placeholder="owner/repo" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="{{ap.id}}-branch" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Base branch</label>
+<input id="{{ap.id}}-branch" value="{{ap.branch}}" onChange="{{ap.onBranch}}" placeholder="main" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="{{ap.id}}-setup" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Setup command</label>
+<input id="{{ap.id}}-setup" value="{{ap.setup}}" onChange="{{ap.onSetup}}" placeholder="npm ci" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="{{ap.id}}-checks" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Check commands <span style="font-weight: 400; color: #8a8b93">run in order after each coding round</span></span>
+<div role="group" aria-labelledby="{{ap.id}}-checks" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<sc-for list="{{ap.checks}}" as="ck" hint-placeholder-count="3">
+<span style="display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border: 1px solid #2c2e34; border-radius: 7px; background: #15171b; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #e8e8ea">{{ck.cmd}}<button type="button" onClick="{{ck.remove}}" aria-label="Remove {{ck.cmd}}" style="display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #8a8b93; cursor: pointer"><svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></button></span>
+</sc-for>
+<label for="{{ap.id}}-new" class="ns-sr">Add a check command</label>
+<input id="{{ap.id}}-new" value="{{newCheck}}" onChange="{{onNewCheck}}" onKeyDown="{{ap.addKey}}" placeholder="Add a check, press Enter" style="height: 28px; width: 200px; padding: 0 8px; background: transparent; border: 1px dashed #2c2e34; border-radius: 7px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" role="switch" aria-checked="{{ap.issues}}" aria-labelledby="{{ap.id}}-issues" onClick="{{ap.togIssues}}" style="position: relative; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: {{ap.issuesTrack}}; cursor: pointer; transition: background 0.15s"><span aria-hidden="true" style="position: absolute; top: 2px; left: {{ap.issuesKnob}}px; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></button>
+<span id="{{ap.id}}-issues" style="font-size: 13px; color: #e8e8ea">Create GitHub issues</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" role="switch" aria-checked="{{ap.drafts}}" aria-labelledby="{{ap.id}}-drafts" onClick="{{ap.togDrafts}}" style="position: relative; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: {{ap.draftsTrack}}; cursor: pointer; transition: background 0.15s"><span aria-hidden="true" style="position: absolute; top: 2px; left: {{ap.draftsKnob}}px; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></button>
+<span id="{{ap.id}}-drafts" style="font-size: 13px; color: #e8e8ea">Draft pull requests</span>
+</div>
+<button type="button" onClick="{{ap.remove}}" style="margin-left: auto; height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #e06a6a; font-size: 12.5px; font-weight: 500; cursor: pointer">Remove {{ap.name}}</button>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</section>
+
+<section id="scheduling" aria-labelledby="sched-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 id="sched-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Scheduling</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">How much of your subscriptions a night may use, and how hard a run tries.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 20px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="s-stop" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Stop at Claude usage (%)</label>
+<input id="s-stop" type="number" min="1" max="100" value="{{f.stop}}" onChange="{{on.stop}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Claude is paused once this much of the window is used.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="s-max" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Max tasks per window</label>
+<input id="s-max" type="number" min="1" value="{{f.maxTasks}}" onChange="{{on.maxTasks}}" placeholder="No cap" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Leave empty for no cap.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="s-window" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Window length (hours)</label>
+<input id="s-window" type="number" min="1" value="{{f.windowH}}" onChange="{{on.windowH}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">The length of your plan's usage window.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="s-fix" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Fix rounds per task</label>
+<input id="s-fix" type="number" min="0" value="{{f.fixRounds}}" onChange="{{on.fixRounds}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Times failing checks go back to the coder before the run fails.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="s-follow" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">Follow-up rounds after the PR</label>
+<input id="s-follow" type="number" min="0" value="{{f.followUps}}" onChange="{{on.followUps}}" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Rounds of review comments nightshift answers on its own draft PR. Default 3.</span>
+</div>
+</div>
+<fieldset style="margin: 0; padding: 14px 16px 16px; border: 1px solid #25272c; border-radius: 10px; display: flex; flex-direction: column; gap: 10px">
+<legend style="padding: 0 6px; font-size: 12.5px; font-weight: 500; color: #e8e8ea">Timeouts per agent (minutes)</legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="t-claude" style="font-size: 12px; color: #c9cad0">Claude Code</label><input id="t-claude" type="number" min="1" value="{{f.toClaude}}" onChange="{{on.toClaude}}" style="height: 34px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="t-cursor" style="font-size: 12px; color: #c9cad0">Cursor</label><input id="t-cursor" type="number" min="1" value="{{f.toCursor}}" onChange="{{on.toCursor}}" style="height: 34px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="t-local" style="font-size: 12px; color: #c9cad0">Local model</label><input id="t-local" type="number" min="1" value="{{f.toLocal}}" onChange="{{on.toLocal}}" style="height: 34px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px"></div>
+</div>
+<span style="font-size: 12px; color: #8a8b93">A job that runs longer is stopped and the run is marked Cut off.</span>
+</fieldset>
+</section>
+
+<section id="notifications" aria-labelledby="notif-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+<div>
+<h2 id="notif-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Notifications</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">Told when a draft PR opens or a run needs you.</p>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" role="switch" aria-checked="{{sysNotif}}" aria-labelledby="notif-sys" onClick="{{toggleSys}}" style="position: relative; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: {{sysTrack}}; cursor: pointer; transition: background 0.15s"><span aria-hidden="true" style="position: absolute; top: 2px; left: {{sysKnob}}px; width: 16px; height: 16px; border-radius: 50%; background: #f2f2f3; transition: left 0.15s"></span></button>
+<span id="notif-sys" style="font-size: 13px; color: #e8e8ea">System notifications</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; max-width: 420px">
+<label for="n-ntfy" style="font-size: 12.5px; font-weight: 500; color: #e8e8ea">ntfy topic <span style="font-weight: 400; color: #8a8b93">(optional)</span></label>
+<input id="n-ntfy" value="{{f.ntfy}}" onChange="{{on.ntfy}}" placeholder="pick a long random name" style="height: 36px; width: 100%; padding: 0 10px; background: #07080a; border: 1px solid #2c2e34; border-radius: 8px; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px">
+<span style="font-size: 12px; color: #8a8b93">Anyone who knows the topic can read it, so pick a long random name.</span>
+</div>
+</section>
+
+<section id="advanced" aria-labelledby="adv-h" style="scroll-margin-top: 16px; background: #101114; border: 1px solid #25272c; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
+<div style="margin-right: auto">
+<h2 id="adv-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Advanced · raw config</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">The same settings as JSON. Edit here, then apply to the form.</p>
+</div>
+<button type="button" onClick="{{applyJson}}" disabled="{{applyDisabled}}" style="height: 32px; padding: 0 12px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: {{applyC}}; font-size: 12.5px; font-weight: 500; cursor: pointer">Apply JSON to the form</button>
+</div>
+<label for="raw-json" class="ns-sr">Raw config as JSON</label>
+<div style="max-height: 440px; overflow: auto; border: 1px solid {{jsonBd}}; border-radius: 10px; background: #07080a">
+<div style="display: flex; min-width: min-content">
+<pre aria-hidden="true" style="position: sticky; left: 0; margin: 0; padding: 12px 10px 12px 14px; text-align: right; background: #07080a; border-right: 1px solid #1c1e22; color: #8a8b93; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 20px; user-select: none">{{gutter}}</pre>
+<textarea id="raw-json" wrap="off" spellcheck="false" value="{{jsonText}}" onChange="{{onJson}}" style="flex: 1 1 auto; min-width: 560px; height: {{jsonH}}px; margin: 0; padding: 12px 14px; border: 0; outline-offset: -2px; resize: none; overflow: hidden; background: transparent; color: #e8e8ea; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 20px; white-space: pre; tab-size: 2"></textarea>
+</div>
+</div>
+<div role="status" style="display: flex; align-items: flex-start; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{jsonC}}">
+<span aria-hidden="true" style="flex: none; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: {{jsonC}}"></span>{{jsonStatus}}</div>
+</section>
+</div>
+</main>
+
+<div style="position: sticky; bottom: 0; z-index: 10; background: rgba(7, 8, 10, 0.94); border-top: 1px solid #25272c">
+<div style="max-width: 1200px; margin: 0 auto; padding: 12px clamp(16px, 2.5vw, 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+<span role="status" style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: {{footC}}"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{footC}}"></span>{{footMsg}}</span>
+<div style="margin-left: auto; display: flex; gap: 8px">
+<button type="button" onClick="{{discard}}" disabled="{{clean}}" style="height: 36px; padding: 0 14px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: {{discardC}}; font-size: 13px; font-weight: 500; cursor: pointer">Discard changes</button>
+<button type="button" onClick="{{save}}" style="height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #edbd86; color: #1a1206; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: {{saveGlow}}">Save settings</button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"runState":{"editor":"enum","options":["idle","running","paused"],"default":"idle","section":"State"},"$preview":{"width":1440,"height":3260}}'>
+class Component extends DCLogic {
+  constructor(...a) {
+    super(...a);
+    const base = {
+      f: { planModel: 'claude-opus', codeModel: 'cursor-auto', reviewModel: 'claude-sonnet', lmUrl: '', lmModel: '', lmKey: '', lmSteps: '40', lmTimeout: '20', stop: '90', maxTasks: '', windowH: '5', fixRounds: '2', followUps: '3', toClaude: '30', toCursor: '30', toLocal: '20', ntfy: '' },
+      agents: { claude: true, cursor: true, local: true },
+      hosted: false,
+      sysNotif: true,
+      jobs: { plan: ['claude', 'cursor', 'local'], code: ['cursor', 'claude', 'local'], review: ['claude', 'cursor', 'local'] },
+      apps: [
+        { name: 'nightshift', path: '~/code/nightshift', gh: 'rabira-hierpa/nightshift', branch: 'dev', setup: 'npm ci', checks: ['npm run typecheck', 'npm run lint', 'npm test'], issues: true, drafts: true },
+        { name: 'Dandii', path: '~/code/dandii', gh: 'rabira-hierpa/dandii', branch: 'dev', setup: 'npm ci', checks: ['npm run typecheck', 'npm test', 'npm run build'], issues: true, drafts: true },
+        { name: 'Nota', path: '~/code/nota', gh: 'rabira-hierpa/nota', branch: 'dev', setup: 'npm ci', checks: ['npm run typecheck', 'npm test', 'npm run build'], issues: true, drafts: true },
+        { name: 'TiedTheKnot', path: '~/code/tiedtheknot', gh: 'rabira-hierpa/tiedtheknot', branch: 'dev', setup: 'npm ci', checks: ['npm run typecheck', 'npm test', 'npm run build'], issues: false, drafts: true }
+      ]
+    };
+    this.base = JSON.stringify(base);
+    this.state = Object.assign(JSON.parse(this.base), { open: 0, newCheck: '', checking: {}, test: 'idle', icons: 'idle', dirty: false, saved: false, json: null, jsonMsg: '' });
+  }
+  componentWillUnmount() { clearTimeout(this.tt); clearTimeout(this.ti); clearTimeout(this.tc); }
+  change(patch) { this.setState(Object.assign({ dirty: true, saved: false, json: null, jsonMsg: '' }, patch)); }
+  setF(k, v) { const f = Object.assign({}, this.state.f); f[k] = v; this.change({ f: f }); }
+  setApp(i, k, v) { const apps = this.state.apps.map((a, j) => (j === i ? Object.assign({}, a, { [k]: v }) : a)); this.change({ apps: apps }); }
+  moveAgent(job, from, to) {
+    const list = this.state.jobs[job].slice();
+    const item = list.splice(from, 1)[0];
+    list.splice(to, 0, item);
+    const jobs = Object.assign({}, this.state.jobs); jobs[job] = list;
+    this.change({ jobs: jobs });
+  }
+  config(s) {
+    const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+    return {
+      agents: {
+        claude: { enabled: s.agents.claude },
+        cursor: { enabled: s.agents.cursor },
+        local: { enabled: s.agents.local, baseUrl: s.f.lmUrl || null, model: s.f.lmModel || null, apiKeyEnv: s.f.lmKey || null, maxSteps: num(s.f.lmSteps), timeoutMin: num(s.f.lmTimeout), allowHostedEndpoints: s.hosted }
+      },
+      jobs: {
+        plan: { order: s.jobs.plan, model: s.f.planModel },
+        code: { order: s.jobs.code, model: s.f.codeModel },
+        review: { order: s.jobs.review, model: s.f.reviewModel }
+      },
+      apps: s.apps.map((a) => ({ name: a.name, path: a.path, github: a.gh, baseBranch: a.branch, setup: a.setup, checks: a.checks, createIssues: a.issues, draftPullRequests: a.drafts })),
+      scheduling: { stopAtClaudeUsage: num(s.f.stop), maxTasksPerWindow: num(s.f.maxTasks), windowHours: num(s.f.windowH), fixRounds: num(s.f.fixRounds), followUpRounds: num(s.f.followUps), timeoutsMin: { claude: num(s.f.toClaude), cursor: num(s.f.toCursor), local: num(s.f.toLocal) } },
+      notifications: { system: s.sysNotif, ntfyTopic: s.f.ntfy || null }
+    };
+  }
+  schemaErr(c) {
+    const sc = c && c.scheduling;
+    if (!sc) return 'Missing the "scheduling" section.';
+    const u = sc.stopAtClaudeUsage;
+    if (typeof u !== 'number' || u < 1 || u > 100) return 'scheduling.stopAtClaudeUsage must be a number from 1 to 100.';
+    const m = sc.maxTasksPerWindow;
+    if (m !== null && m !== undefined && (typeof m !== 'number' || m < 1)) return 'scheduling.maxTasksPerWindow must be null (no cap) or a number above 0.';
+    if (!c.jobs || !c.jobs.plan || !Array.isArray(c.jobs.plan.order)) return 'jobs.plan.order must be a list of agents.';
+    return '';
+  }
+  renderVals() {
+    const s = this.state;
+    const run = this.props.runState ?? 'idle';
+    const claudePaused = run === 'paused';
+    const LABEL = { claude: 'Claude Code', cursor: 'Cursor', local: 'Local model' };
+    const sw = (on) => ({ track: on ? '#43b581' : '#2c2e34', knob: on ? 16 : 2 });
+
+    const AG = [
+      ['claude', 'Claude Code', 'Installed · signed in', 'Uses your Claude subscription.'],
+      ['cursor', 'Cursor', 'Installed · signed in', 'Uses your Cursor plan.'],
+      ['local', 'Local model', 'Server answering · 4 models', 'Runs on this computer. No usage limit.']
+    ];
+    const agentCards = AG.map((x) => {
+      const id = x[0];
+      const on = s.agents[id];
+      const checking = !!s.checking[id];
+      const paused = id === 'claude' && claudePaused && on;
+      let status = x[2], dot = '#43b581', statusC = '#c9cad0';
+      if (!on) { status = 'Turned off'; dot = '#4a4c54'; statusC = '#8a8b93'; }
+      else if (checking) { status = 'Checking…'; dot = '#8a8b93'; statusC = '#8a8b93'; }
+      else if (paused) { status = 'Paused at its limit · resumes 07:20'; dot = '#edbd86'; statusC = '#edbd86'; }
+      const t = sw(on);
+      return {
+        name: x[1], sub: x[3], on: on, status: status, dot: dot, statusC: statusC,
+        isClaude: id === 'claude', isCursor: id === 'cursor', isLocal: id === 'local',
+        bd: paused ? 'rgba(237,189,134,0.45)' : '#25272c',
+        track: t.track, knob: t.knob,
+        toggle: () => { const ag = Object.assign({}, s.agents); ag[id] = !ag[id]; this.change({ agents: ag }); },
+        check: () => {
+          const c = Object.assign({}, this.state.checking); c[id] = true; this.setState({ checking: c });
+          clearTimeout(this.tc);
+          this.tc = setTimeout(() => this.setState({ checking: {} }), 800);
+        }
+      };
+    });
+
+    const JOBS = [['plan', 'Plan', 'planModel'], ['code', 'Code', 'codeModel'], ['review', 'Review', 'reviewModel']];
+    const usable = (id) => s.agents[id] && !(id === 'claude' && claudePaused);
+    const jobs = JOBS.map((jb) => {
+      const job = jb[0];
+      const order = s.jobs[job];
+      const first = order.find(usable);
+      return {
+        name: jb[1], selId: 'model-' + job, model: s.f[jb[2]],
+        now: first ? 'now: ' + LABEL[first] : 'no agent available',
+        nowC: first ? '#43b581' : '#e06a6a',
+        onModel: (e) => this.setF(jb[2], e.target.value),
+        agents: order.map((id, i) => {
+          const off = !s.agents[id];
+          const paused = id === 'claude' && claudePaused && !off;
+          return {
+            n: i + 1, label: LABEL[id],
+            tag: off ? 'off' : (paused ? 'paused' : ''), hasTag: off || paused,
+            fg: off ? '#8a8b93' : (paused ? '#edbd86' : '#e8e8ea'),
+            bd: paused ? 'rgba(237,189,134,0.45)' : '#2c2e34',
+            canUp: i > 0, noUp: i === 0,
+            up: () => this.moveAgent(job, i, i - 1),
+            dragStart: (e) => { this.drag = { job: job, i: i }; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', LABEL[id]); } catch (err) {} },
+            dragOver: (e) => { if (this.drag && this.drag.job === job) e.preventDefault(); },
+            drop: (e) => { e.preventDefault(); if (this.drag && this.drag.job === job && this.drag.i !== i) this.moveAgent(job, this.drag.i, i); this.drag = null; }
+          };
+        })
+      };
+    });
+
+    const on = {};
+    Object.keys(s.f).forEach((k) => { on[k] = (e) => this.setF(k, e.target.value); });
+
+    const TINT = { Dandii: ['D', '#7cc4b8'], Nota: ['N', '#b4a0e8'], TiedTheKnot: ['T', '#e0a0b8'] };
+    const apps = s.apps.map((a, i) => {
+      const open = s.open === i;
+      const it = sw(a.issues), dt = sw(a.drafts);
+      const mono = a.name === 'nightshift' ? '' : (TINT[a.name] ? TINT[a.name][0] : (a.name.charAt(0).toUpperCase() || '?'));
+      const addCheck = () => {
+        const v = this.state.newCheck.trim();
+        if (!v) return;
+        this.setApp(i, 'checks', a.checks.concat([v]));
+        this.setState({ newCheck: '' });
+      };
+      return {
+        id: 'app' + i, name: a.name, isNs: a.name === 'nightshift', mono: mono, tint: TINT[a.name] ? TINT[a.name][1] : '#c9cad0',
+        summary: (a.gh || 'no GitHub repo') + ' · ' + (a.branch || 'main') + ' · ' + a.checks.length + (a.checks.length === 1 ? ' check' : ' checks'),
+        open: open, rot: open ? 180 : 0,
+        path: a.path, gh: a.gh, branch: a.branch, setup: a.setup,
+        issues: a.issues, drafts: a.drafts,
+        issuesTrack: it.track, issuesKnob: it.knob, draftsTrack: dt.track, draftsKnob: dt.knob,
+        checks: a.checks.map((cmd, j) => ({ cmd: cmd, remove: () => this.setApp(i, 'checks', a.checks.filter((x, k) => k !== j)) })),
+        toggle: () => this.setState({ open: open ? -1 : i, newCheck: '' }),
+        onPath: (e) => this.setApp(i, 'path', e.target.value),
+        onGh: (e) => this.setApp(i, 'gh', e.target.value),
+        onBranch: (e) => this.setApp(i, 'branch', e.target.value),
+        onSetup: (e) => this.setApp(i, 'setup', e.target.value),
+        togIssues: () => this.setApp(i, 'issues', !a.issues),
+        togDrafts: () => this.setApp(i, 'drafts', !a.drafts),
+        addKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); addCheck(); } },
+        remove: () => this.change({ apps: s.apps.filter((x, k) => k !== i), open: -1 })
+      };
+    });
+
+    const pretty = JSON.stringify(this.config(s), null, 2).replace(/\[\n\s+([^\[\]{}]*?)\n\s+\]/g, (m, inner) => '[' + inner.split(/,\n\s+/).join(', ') + ']');
+    const jsonText = s.json !== null ? s.json : pretty;
+    let jsonErr = '';
+    if (s.json !== null) {
+      try { jsonErr = this.schemaErr(JSON.parse(s.json)); }
+      catch (e) {
+        const msg = String(e.message);
+        const lm = msg.match(/line (\d+)/);
+        const pm = msg.match(/position (\d+)/);
+        let line = 0;
+        if (lm) line = Number(lm[1]); else if (pm) line = s.json.slice(0, Number(pm[1])).split('\n').length;
+        jsonErr = (line ? 'Line ' + line + ': ' : '') + msg.replace(/\s*in JSON at position \d+.*$/, '').replace(/^JSON\.parse:\s*/, '');
+      }
+    }
+    const lineCount = jsonText.split('\n').length;
+    const gutter = Array.from({ length: lineCount }, (x, i) => String(i + 1)).join('\n');
+    let jsonStatus = 'Matches the form.', jsonC = '#8a8b93';
+    if (s.jsonMsg) { jsonStatus = s.jsonMsg; jsonC = '#43b581'; }
+    if (s.json !== null) {
+      if (jsonErr) { jsonStatus = jsonErr; jsonC = '#e06a6a'; }
+      else { jsonStatus = 'Valid JSON · not applied to the form yet.'; jsonC = '#edbd86'; }
+    }
+
+    const hostedT = sw(s.hosted), sysT = sw(s.sysNotif);
+    let testMsg = '', testC = '#8a8b93';
+    if (s.test === 'testing') testMsg = 'Testing…';
+    if (s.test === 'ok') { testMsg = 'Server answering · 4 models · qwen2.5-coder first'; testC = '#43b581'; }
+    if (s.test === 'blocked') { testMsg = 'That address is not on this computer. Turn on Allow hosted endpoints first.'; testC = '#e06a6a'; }
+
+    const str = (v) => (v === null || v === undefined ? '' : String(v));
+    const order = (j, d) => (j && Array.isArray(j.order) ? j.order.filter((x) => LABEL[x]) : d);
+
+    return {
+      runState: run,
+      agentCards: agentCards, jobs: jobs, apps: apps, f: s.f, on: on,
+      newCheck: s.newCheck,
+      onNewCheck: (e) => this.setState({ newCheck: e.target.value }),
+      hosted: s.hosted, hostedTrack: hostedT.track, hostedKnob: hostedT.knob,
+      hostedBd: s.hosted ? 'rgba(237,189,134,0.55)' : '#25272c',
+      hostedBg: s.hosted ? 'rgba(237,189,134,0.07)' : '#0b0c0e',
+      hostedMsg: s.hosted
+        ? 'On. Hosted APIs bill per token to whoever owns the key, outside your subscriptions, and usage limits will not stop them.'
+        : 'Off. Hosted APIs bill per token. Keep this off to stay inside your subscriptions.',
+      toggleHosted: () => this.change({ hosted: !s.hosted }),
+      sysNotif: s.sysNotif, sysTrack: sysT.track, sysKnob: sysT.knob,
+      toggleSys: () => this.change({ sysNotif: !s.sysNotif }),
+      testMsg: testMsg, testC: testC, testOk: s.test === 'ok',
+      testConn: () => {
+        const url = s.f.lmUrl || 'http://localhost:11434/v1';
+        const local = /\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url);
+        if (!local && !s.hosted) { this.setState({ test: 'blocked' }); return; }
+        this.setState({ test: 'testing' });
+        clearTimeout(this.tt);
+        this.tt = setTimeout(() => this.setState({ test: 'ok' }), 900);
+      },
+      iconsLabel: s.icons === 'busy' ? 'Updating icons…' : (s.icons === 'done' ? 'Notion icons updated' : 'Update Notion icons'),
+      updateIcons: () => {
+        this.setState({ icons: 'busy' });
+        clearTimeout(this.ti);
+        this.ti = setTimeout(() => this.setState({ icons: 'done' }), 1000);
+      },
+      addApp: () => this.change({ apps: s.apps.concat([{ name: 'New app', path: '', gh: '', branch: 'main', setup: '', checks: [], issues: true, drafts: true }]), open: s.apps.length }),
+      jsonText: jsonText, gutter: gutter, jsonH: lineCount * 20 + 24,
+      jsonBd: jsonErr ? 'rgba(212,91,91,0.55)' : '#25272c',
+      jsonStatus: jsonStatus, jsonC: jsonC,
+      applyDisabled: s.json === null || !!jsonErr,
+      applyC: s.json === null || jsonErr ? '#8a8b93' : '#e8e8ea',
+      onJson: (e) => this.setState({ json: e.target.value, jsonMsg: '' }),
+      applyJson: () => {
+        if (s.json === null) return;
+        let c;
+        try { c = JSON.parse(s.json); } catch (e) { return; }
+        if (this.schemaErr(c)) return;
+        const ag = c.agents || {}, lo = ag.local || {}, jb = c.jobs || {}, sc = c.scheduling || {}, to = sc.timeoutsMin || {}, no = c.notifications || {};
+        const f = Object.assign({}, s.f, {
+          planModel: (jb.plan && jb.plan.model) || s.f.planModel,
+          codeModel: (jb.code && jb.code.model) || s.f.codeModel,
+          reviewModel: (jb.review && jb.review.model) || s.f.reviewModel,
+          lmUrl: str(lo.baseUrl), lmModel: str(lo.model), lmKey: str(lo.apiKeyEnv), lmSteps: str(lo.maxSteps), lmTimeout: str(lo.timeoutMin),
+          stop: str(sc.stopAtClaudeUsage), maxTasks: str(sc.maxTasksPerWindow), windowH: str(sc.windowHours), fixRounds: str(sc.fixRounds), followUps: str(sc.followUpRounds),
+          toClaude: str(to.claude), toCursor: str(to.cursor), toLocal: str(to.local), ntfy: str(no.ntfyTopic)
+        });
+        const apps2 = Array.isArray(c.apps)
+          ? c.apps.map((a) => ({ name: str(a.name), path: str(a.path), gh: str(a.github), branch: str(a.baseBranch), setup: str(a.setup), checks: Array.isArray(a.checks) ? a.checks.map(String) : [], issues: a.createIssues !== false, drafts: a.draftPullRequests !== false }))
+          : s.apps;
+        this.setState({
+          f: f, apps: apps2, open: -1,
+          agents: { claude: !!(ag.claude && ag.claude.enabled), cursor: !!(ag.cursor && ag.cursor.enabled), local: !!lo.enabled },
+          hosted: lo.allowHostedEndpoints === true,
+          sysNotif: no.system !== false,
+          jobs: { plan: order(jb.plan, s.jobs.plan), code: order(jb.code, s.jobs.code), review: order(jb.review, s.jobs.review) },
+          json: null, jsonMsg: 'Applied to the form. Save settings to keep it.', dirty: true, saved: false
+        });
+      },
+      clean: !s.dirty,
+      discardC: s.dirty ? '#e8e8ea' : '#8a8b93',
+      footMsg: s.dirty ? 'Unsaved changes' : (s.saved ? 'Settings saved · used from the next tick' : 'All changes saved'),
+      footC: s.dirty ? '#edbd86' : (s.saved ? '#43b581' : '#8a8b93'),
+      saveGlow: s.dirty ? '0 0 20px rgba(237,189,134,0.25)' : 'none',
+      save: () => {
+        const keep = { f: s.f, agents: s.agents, hosted: s.hosted, sysNotif: s.sysNotif, jobs: s.jobs, apps: s.apps };
+        this.base = JSON.stringify(keep);
+        this.setState({ dirty: false, saved: true, json: null });
+      },
+      discard: () => this.setState(Object.assign(JSON.parse(this.base), { dirty: false, saved: false, json: null, jsonMsg: '', newCheck: '' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
