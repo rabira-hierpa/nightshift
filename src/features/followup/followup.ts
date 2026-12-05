@@ -333,6 +333,19 @@ export async function findFollowUps(cfg: Config, board: TaskBoard, store: StateS
   return decisions;
 }
 
+/** What the round will work on, as Notion text, so the task page shows the PR feedback as soon as it is picked up. */
+export function feedbackSection(work: FollowUpWork): string {
+  const lines: string[] = [];
+  for (const c of work.comments) {
+    const where = c.path ? ` on ${c.path}${c.line ? `:${c.line}` : ""}` : "";
+    const body = c.body.replace(/\s+/g, " ").trim();
+    lines.push(`- ${c.author}${where}: ${body.length > 300 ? `${body.slice(0, 297)}...` : body} (${c.url})`);
+  }
+  for (const c of work.failingChecks) lines.push(`- Failing check: ${c.name}${c.url ? ` (${c.url})` : ""}`);
+  if (work.conflict) lines.push("- Merge conflict with the base branch");
+  return [`From ${work.prUrl}:`, ...lines].join("\n");
+}
+
 export interface FollowUpOutcome {
   ok: boolean;
   pushed: boolean;
@@ -376,6 +389,7 @@ export async function runFollowUp(
 
     const round = (store.read().followUps?.[pageId]?.rounds ?? 0) + 1;
     log(`${task.key}: follow-up round ${round} with ${coder.label}`);
+    await board.appendSection(pageId, `PR feedback (follow-up ${round})`, feedbackSection(work)).catch(() => undefined);
 
     let coderSummary = "";
     if (work.failingChecks.length || work.conflict || work.comments.length) {
