@@ -24,13 +24,13 @@ export interface TaskOutcome {
   summary: string;
 }
 
-interface CheckResult {
+export interface CheckResult {
   ok: boolean;
   report: string;
   failures: string;
 }
 
-async function runChecks(app: AppConfig, dir: string): Promise<CheckResult> {
+export async function runChecks(app: AppConfig, dir: string): Promise<CheckResult> {
   const lines: string[] = [];
   const failures: string[] = [];
   for (const check of app.checks) {
@@ -40,6 +40,64 @@ async function runChecks(app: AppConfig, dir: string): Promise<CheckResult> {
     if (!ok) failures.push(`$ ${check}\n${tail(`${res.stdout}\n${res.stderr}`, 6000)}`);
   }
   return { ok: failures.length === 0, report: lines.join("\n") || "- no checks configured", failures: failures.join("\n\n") };
+}
+
+export async function runSetup(app: AppConfig, ws: git.Workspace): Promise<void> {
+  if (!ws.resumed && app.setupCommand) {
+    const setup = await runShell(app.setupCommand, { cwd: ws.dir, timeoutMs: 30 * 60_000 });
+    if (setup.code !== 0) throw new Error(`Setup "${app.setupCommand}" failed: ${tail(setup.stderr || setup.stdout, 1200)}`);
+  }
+}
+
+export interface VerifyPrompts {
+  review(diff: string, checkReport: string): string;
+  fix(problems: string): string;
+  commitLabel(kind: "review" | "failing checks", round: number): string;
+}
+
+export async function verifyAndFix(
+  ctx: PipelineContext,
+  task: Task,
+  app: AppConfig,
+  ws: git.Workspace,
+  prompts: VerifyPrompts,
+): Promise<{ checks: CheckResult; review?: P.Review; ok: boolean }> {
+  const { cfg, board, log } = ctx;
+  const coder = driver(cfg, ctx.agents.code);
+  const reviewer = driver(cfg, ctx.agents.review);
+  const onClaudeRateLimit = ctx.onClaudeRateLimit;
+
+  let checks: CheckResult = { ok: false, report: "", failures: "" };
+  let review: P.Review | undefined;
+  for (let round = 0; ; round++) {
+    await board.update(task.pageId, { status: "Verifying" });
+    log(`${task.key}: running checks (round ${round})`);
+    checks = await runChecks(app, ws.dir);
+    log(`${task.key}: checks round ${round}: ${checks.ok ? "pass" : "fail"}`);
+    let problems = checks.ok ? "" : `These checks fail:\n\n${checks.failures}`;
+    review = undefined;
+    if (checks.ok) {
+      log(`${task.key}: reviewing with ${reviewer.label}`);
+      review = await reviewer.ask<P.Review>({
+        cwd: ws.dir,
+        prompt: prompts.review(await git.diffAgainstBase(ws), checks.report),
+        schema: P.REVIEW_SCHEMA,
+        role: "review",
+        model: modelFor(cfg, reviewer.id, "review"),
+        onClaudeRateLimit,
+      });
+      if (review.verdict === "approve") break;
+      problems = `The reviewer asked for changes:\n\n${P.renderReview(review)}`;
+    }
+    if (round >= cfg.maxFixRounds) break;
+    log(`${task.key}: fix round ${round + 1} with ${coder.label}`);
+    await board.update(task.pageId, { status: "Coding" });
+    await coder.edit({ cwd: ws.dir, prompt: prompts.fix(problems), model: modelFor(cfg, coder.id, "code"), onClaudeRateLimit });
+    await git.commitAll(ws.dir, prompts.commitLabel(checks.ok ? "review" : "failing checks", round + 1));
+  }
+
+  const ok = checks.ok && review?.verdict === "approve";
+  return { checks, review, ok };
 }
 
 export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig): Promise<TaskOutcome> {
@@ -65,10 +123,7 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
   const ws = await git.prepareWorkspace(app, task, cfg.stateDir);
   await board.update(task.pageId, { branch: ws.branch });
   log(`${task.key}: worktree ${ws.dir} (${ws.resumed ? "resumed" : "new"})`);
-  if (!ws.resumed && app.setupCommand) {
-    const setup = await runShell(app.setupCommand, { cwd: ws.dir, timeoutMs: 30 * 60_000 });
-    if (setup.code !== 0) throw new Error(`Setup "${app.setupCommand}" failed: ${tail(setup.stderr || setup.stdout, 1200)}`);
-  }
+  await runSetup(app, ws);
 
   // 3. Plan (read-only). A resumed task reuses its saved plan instead of spending usage again.
   let plan: P.Plan;
@@ -96,36 +151,11 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
   }
 
   // 5. Verify: checks, then review; the coding agent fixes what fails, up to maxFixRounds.
-  let checks: CheckResult = { ok: false, report: "", failures: "" };
-  let review: P.Review | undefined;
-  for (let round = 0; ; round++) {
-    await board.update(task.pageId, { status: "Verifying" });
-    log(`${task.key}: running checks (round ${round})`);
-    checks = await runChecks(app, ws.dir);
-    log(`${task.key}: checks round ${round}: ${checks.ok ? "pass" : "fail"}`);
-    let problems = checks.ok ? "" : `These checks fail:\n\n${checks.failures}`;
-    review = undefined;
-    if (checks.ok) {
-      log(`${task.key}: reviewing with ${reviewer.label}`);
-      review = await reviewer.ask<P.Review>({
-        cwd: ws.dir,
-        prompt: P.reviewPrompt(task, plan, await git.diffAgainstBase(ws), checks.report),
-        schema: P.REVIEW_SCHEMA,
-        role: "review",
-        model: modelFor(cfg, reviewer.id, "review"),
-        onClaudeRateLimit,
-      });
-      if (review.verdict === "approve") break;
-      problems = `The reviewer asked for changes:\n\n${P.renderReview(review)}`;
-    }
-    if (round >= cfg.maxFixRounds) break;
-    log(`${task.key}: fix round ${round + 1} with ${coder.label}`);
-    await board.update(task.pageId, { status: "Coding" });
-    await coder.edit({ cwd: ws.dir, prompt: P.fixPrompt(task, plan, problems), model: modelFor(cfg, coder.id, "code"), onClaudeRateLimit });
-    await git.commitAll(ws.dir, `${task.key}: address ${checks.ok ? "review" : "failing checks"} (round ${round + 1})`);
-  }
-
-  const ok = checks.ok && review?.verdict === "approve";
+  const { checks, review, ok } = await verifyAndFix(ctx, task, app, ws, {
+    review: (d, r) => P.reviewPrompt(task, plan, d, r),
+    fix: (p) => P.fixPrompt(task, plan, p),
+    commitLabel: (k, n) => `${task.key}: address ${k} (round ${n})`,
+  });
   if (review) await board.appendSection(task.pageId, `Review (${reviewer.label})`, P.renderReview(review));
 
   // 6. Push and open the PR. Never merged here: a human merges.

@@ -23,17 +23,43 @@ export interface Pause {
   taskId?: string;
 }
 
+export interface FollowUpState {
+  /** Follow-up rounds spent on this PR. */
+  rounds: number;
+  /** Comment/review ids (GraphQL node ids) already handled: each one is acted on once. */
+  handled: string[];
+  /** Head commit whose failing CI was already handled, so the same failure isn't retried every run. */
+  ciSha?: string;
+  /** Head commit whose merge conflict was already handled. */
+  conflictSha?: string;
+}
+
 export interface State {
   window?: WindowState;
   paused: Partial<Record<Tool, Pause>>;
   month: string;
   tasksThisMonth: number;
   lastTick?: string;
+  /** Per-task PR follow-up tracking, keyed by the task's Notion pageId. */
+  followUps?: Record<string, FollowUpState>;
 }
 
 export const emptyState = (now: Date): State => ({ paused: {}, month: monthKey(now), tasksThisMonth: 0 });
 
 export const monthKey = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/** Records one follow-up round: increments rounds, unions handled ids, sets ciSha/conflictSha when given. */
+export function recordFollowUp(state: State, pageId: string, done: { commentIds: string[]; ciSha?: string; conflictSha?: string }): State {
+  const prev = state.followUps?.[pageId];
+  const handled = [...new Set([...(prev?.handled ?? []), ...done.commentIds])];
+  const entry: FollowUpState = {
+    rounds: (prev?.rounds ?? 0) + 1,
+    handled,
+    ciSha: done.ciSha !== undefined ? done.ciSha : prev?.ciSha,
+    conflictSha: done.conflictSha !== undefined ? done.conflictSha : prev?.conflictSha,
+  };
+  return { ...state, followUps: { ...state.followUps, [pageId]: entry } };
+}
 
 export class StateStore {
   private readonly file: string;

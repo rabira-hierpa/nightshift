@@ -88,10 +88,15 @@ export async function syncMergedPullRequests(cfg: Config, board: TaskBoard, stor
     if (to === "Done") {
       result.done.push(task.key);
       // A pause that parked this task must not put it back in Ready when it ends.
-      store.update((s) => ({
-        ...s,
-        paused: Object.fromEntries(Object.entries(s.paused).map(([k, p]) => [k, p?.taskId === task.pageId ? { ...p, taskId: undefined } : p])),
-      }));
+      store.update((s) => {
+        const followUps = s.followUps ? { ...s.followUps } : undefined;
+        if (followUps) delete followUps[task.pageId];
+        return {
+          ...s,
+          paused: Object.fromEntries(Object.entries(s.paused).map(([k, p]) => [k, p?.taskId === task.pageId ? { ...p, taskId: undefined } : p])),
+          followUps,
+        };
+      });
       const removed = await removeWorktree(cfg, cfg.apps.find((a) => a.name === task.app), task);
       log(`${task.key}: ${reason}; moved to Done${removed ? ", worktree removed" : ""}`);
     } else {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { migrateConfig, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
 import { agentEnv, findOnPath } from "./proc.js";
+import { emptyState, recordFollowUp } from "./state.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -15,6 +16,7 @@ describe("config", () => {
     expect(cfg.agents.local.enabled).toBe(false);
     expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
+    expect(cfg.maxFollowUpRounds).toBe(3);
   });
 
   it("migrates the old claude/cursor model settings", () => {
@@ -52,5 +54,36 @@ describe("runShell", () => {
     const PATH = "/usr/bin:/bin";
     const res = await runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: process.env.HOME, PATH } });
     expect(res.stdout).toBe(PATH);
+  });
+});
+
+describe("recordFollowUp", () => {
+  it("creates, increments, de-duplicates handled ids and keeps or updates ciSha", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const base = emptyState(now);
+    const first = recordFollowUp(base, "page-a", { commentIds: ["c1", "c2"], ciSha: "abc" });
+    expect(first.followUps?.["page-a"]).toEqual({ rounds: 1, handled: ["c1", "c2"], ciSha: "abc", conflictSha: undefined });
+    expect(base.followUps).toBeUndefined();
+
+    const second = recordFollowUp(first, "page-a", { commentIds: ["c2", "c3"] });
+    expect(second.followUps?.["page-a"]).toEqual({ rounds: 2, handled: ["c1", "c2", "c3"], ciSha: "abc", conflictSha: undefined });
+    expect(first.followUps?.["page-a"]?.rounds).toBe(1);
+
+    const third = recordFollowUp(second, "page-a", { commentIds: [], ciSha: "def", conflictSha: "def" });
+    expect(third.followUps?.["page-a"]).toEqual({ rounds: 3, handled: ["c1", "c2", "c3"], ciSha: "def", conflictSha: "def" });
+
+    const other = recordFollowUp(third, "page-b", { commentIds: ["x"] });
+    expect(other.followUps?.["page-a"]?.rounds).toBe(3);
+    expect(other.followUps?.["page-b"]).toEqual({ rounds: 1, handled: ["x"], ciSha: undefined, conflictSha: undefined });
+  });
+
+  it("does not mutate the input state beyond the first call", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const base = emptyState(now);
+    const first = recordFollowUp(base, "page-a", { commentIds: ["c1"], ciSha: "abc" });
+    const firstSnapshot = structuredClone(first);
+    recordFollowUp(first, "page-a", { commentIds: ["c2"], ciSha: "def" });
+    expect(base.followUps).toBeUndefined();
+    expect(first).toEqual(firstSnapshot);
   });
 });
