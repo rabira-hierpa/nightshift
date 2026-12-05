@@ -342,6 +342,8 @@ code, pre { font-family: var(--font-mono); }
 .footer-links { display: inline-flex; gap: 18px; flex-wrap: wrap; }
 .footer-links a { position: relative; transition: color 200ms ease; }
 .footer-links a:hover { color: var(--amber); }
+.footer-owner { color: var(--ink-muted); border-bottom: 1px solid var(--line-strong); transition: color 200ms ease, border-color 200ms ease; }
+.footer-owner:hover { color: var(--amber); border-color: var(--amber); }
 
 /* Responsive */
 @media (max-width: 1100px) {
