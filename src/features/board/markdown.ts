@@ -119,12 +119,20 @@ export function parseTasks(text: string): MdTask[] {
     const cut = sectionBodyLines.findIndex((l) => l.startsWith("### nightshift"));
     const beforeNightshift = cut >= 0 ? sectionBodyLines.slice(0, cut) : sectionBodyLines;
     const { body, acceptanceCriteria } = splitAcceptanceFromBody(beforeNightshift);
-    const keyed = /^(\S+):\s+(.+)$/.exec(rawTitle);
+    // Only `KEY-n:` prefixes (e.g. MD-1:, NS-27:) count as keys — not ordinary "Fix: …" titles.
+    const keyed = /^([A-Za-z][A-Za-z0-9]*-\d+):\s+(.+)$/.exec(rawTitle);
     const key = keyed ? keyed[1]! : `md-${slugify(rawTitle, 30)}`;
     const title = keyed ? keyed[2]! : rawTitle;
     tasks.push({ key, title, fields, body, acceptanceCriteria, start, end });
     i = end;
   }
+  const seen = new Map<string, number>();
+  for (const t of tasks) {
+    const n = (seen.get(t.key) ?? 0) + 1;
+    seen.set(t.key, n);
+  }
+  const dupes = [...seen.entries()].filter(([, n]) => n > 1).map(([k]) => k);
+  if (dupes.length) throw new Error(`Duplicate task key(s) in tasks.md: ${dupes.join(", ")}`);
   return tasks;
 }
 

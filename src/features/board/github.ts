@@ -2,6 +2,11 @@
  * TaskSource backed by GitHub Issues. Status is carried by `nightshift:<status>` labels
  * (e.g. nightshift:ready). Priority/size use optional P1/P2/P3 and size:S|M|L labels.
  * Plan/review/result text and the PR link are posted as issue comments.
+ *
+ * Blocked reasons are also comments (`nightshift · Blocked: …`). Each status→Blocked
+ * update appends another comment; `blockedFromComments` reads the latest. Clearing
+ * blockedReason (null) is a no-op — the old comment stays, but is only shown while
+ * the issue is labelled nightshift:blocked.
  */
 import type { AppConfig } from "../../shared/config.js";
 import { run, tail } from "../../shared/proc.js";
@@ -137,6 +142,14 @@ function labelNames(issue: GhIssue): string[] {
   return (issue.labels ?? []).map((l) => l.name);
 }
 
+function idFor(issue: GhIssue, app: AppConfig): { pageId: string; key: string } {
+  const repoName = app.githubRepo.split("/")[1]!;
+  return {
+    pageId: `${app.githubRepo}#${issue.number}`,
+    key: `${slugify(repoName, 20)}-${issue.number}`,
+  };
+}
+
 function priorityRank(p?: string): number {
   if (!p) return 999;
   const m = /^P(\d+)$/i.exec(p);
@@ -173,9 +186,10 @@ export class GitHubTaskSource implements TaskSource {
     const status = statusFromLabels(names);
     if (!status) return undefined;
     const comments = issue.comments ?? [];
+    const { pageId, key } = idFor(issue, app);
     return {
-      pageId: `${app.githubRepo}#${issue.number}`,
-      key: `${slugify(app.githubRepo.split("/")[1]!, 20)}-${issue.number}`,
+      pageId,
+      key,
       title: issue.title,
       app: app.name,
       status,
@@ -193,9 +207,10 @@ export class GitHubTaskSource implements TaskSource {
   private toTask(issue: GhIssue, app: AppConfig): Task {
     const names = labelNames(issue);
     const split = splitAcceptance(issue.body ?? "");
+    const { pageId, key } = idFor(issue, app);
     return {
-      pageId: `${app.githubRepo}#${issue.number}`,
-      key: `${slugify(app.githubRepo.split("/")[1]!, 20)}-${issue.number}`,
+      pageId,
+      key,
       url: issue.url,
       title: issue.title,
       app: app.name,

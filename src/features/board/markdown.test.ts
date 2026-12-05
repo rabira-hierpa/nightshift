@@ -59,6 +59,17 @@ describe("parseTasks / setField / appendToTask", () => {
     expect(tasks[2]!.fields.status).toBe("Backlog");
   });
 
+  it("treats Fix: titles as unkeyed (not a KEY-n: prefix) and rejects duplicate keys", () => {
+    const tasks = parseTasks(`## Fix: login\nStatus: Ready\n\n## Fix: logout\nStatus: Backlog\n`);
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0]!.key).toMatch(/^md-/);
+    expect(tasks[0]!.title).toBe("Fix: login");
+    expect(tasks[1]!.key).toMatch(/^md-/);
+    expect(tasks[1]!.title).toBe("Fix: logout");
+    expect(tasks[0]!.key).not.toBe(tasks[1]!.key);
+    expect(() => parseTasks(`## MD-1: One\nStatus: Ready\n\n## MD-1: Two\nStatus: Backlog\n`)).toThrow(/Duplicate task key/);
+  });
+
   it("setField replaces, inserts and removes without touching other tasks", () => {
     const other = "## MD-2: Other\nStatus: Ready\n\nKeep me.\n";
     const text = `## MD-1: One\nStatus: Ready\nPriority: P1\n\nBody\n\n${other}`;
