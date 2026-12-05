@@ -14,7 +14,7 @@ import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../s
 import { detectAgents } from "../agents/registry.js";
 import { pickNextReady, unmetDependencies } from "./deps.js";
 import { findTask } from "./ondemand.js";
-import { decide, refresh, windowEnd, type AgentSetup } from "./window.js";
+import { applyClaudeRateLimit, decide, refresh, windowEnd, type AgentSetup } from "./window.js";
 
 /** "plan Claude Code · code Cursor · review Claude Code" */
 export function describeAgents(agents: Record<Role, AgentId>): string {
@@ -152,17 +152,7 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
     }
 
     const onClaudeRateLimit = (info: ClaudeRateLimitInfo): void => {
-      store.update((s) => {
-        if (!s.window) return s;
-        const w = { ...s.window };
-        if (info.utilization !== undefined) w.claudeUtilization = info.utilization;
-        // Align our window with Claude's real one, which may have started in your own session.
-        if (info.rateLimitType === "five_hour" && info.resetsAt) {
-          const reset = info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt;
-          w.startedAt = new Date(reset - cfg.window.hours * 3600_000).toISOString();
-        }
-        return { ...s, window: w };
-      });
+      store.update((s) => applyClaudeRateLimit(s, info, cfg.window.hours));
     };
 
     let pinned: Task | undefined;

@@ -427,9 +427,12 @@
       if (w.maxTasks) html += meter("Tasks this window", w.tasksStarted, w.maxTasks, w.tasksStarted + " / " + w.maxTasks);
       else html += '<div class="meter"><div class="row"><span>Tasks this window</span><b>' + w.tasksStarted + " · no cap</b></div></div>";
       const u = w.claudeUtilization;
-      html += meter("Claude usage", u ?? 0, 1, u == null ? "not reported yet" : Math.round(u * 100) + "%", w.stopAtUtilization);
+      html += meter("Claude 5-hour usage", u ?? 0, 1, u == null ? "not reported yet" : Math.round(u * 100) + "%", w.stopAtUtilization);
       html += '<div class="small muted">Started ' + fmtTime(w.startedAt) + " · ends " + fmtTime(w.endsAt) + (left > 0 ? " (in " + fmtDur(left) + ")" : "") + " · " + (w.stopAtUtilization >= 1 ? "runs until Claude's limit" : "stops at " + Math.round(w.stopAtUtilization * 100) + "% usage") + "</div>";
     }
+    const wk = snap.claudeWeekly;
+    html += meter("Claude weekly usage", wk ? wk.utilization : 0, 1, wk ? Math.round(wk.utilization * 100) + "%" : "not reported yet", snap.weeklyMaxUtilization);
+    if (wk && wk.resetsAt) html += '<div class="small muted">Weekly limit resets ' + fmtTime(wk.resetsAt) + " · " + (snap.weeklyMaxUtilization >= 1 ? "no reserve" : "new Claude jobs stop at " + Math.round(snap.weeklyMaxUtilization * 100) + "%") + "</div>";
     for (const p of snap.pauses) html += '<div class="pause">⏸ <b>' + esc(p.tool) + "</b> paused " + (p.until === "manual" ? "until you run <code>nightshift resume</code>" : "until " + fmtTime(p.until)) + "<br><span class=\"muted\">" + esc(p.reason) + "</span></div>";
     $("window").innerHTML = html;
   }
