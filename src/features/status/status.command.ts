@@ -3,6 +3,7 @@ import { createContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
 import { detectAgents, modelFor, resolveRoles } from "../agents/registry.js";
+import { overnightReport } from "./report.js";
 import { snapshot } from "./snapshot.js";
 
 async function status(): Promise<void> {
@@ -30,7 +31,11 @@ async function status(): Promise<void> {
   }
   if (missing.length) console.log(`  Tasks won't start until something can ${missing.join(", ")}.`);
   console.log(`\nTasks this month: ${s.tasksThisMonth}`);
-  console.log("Board:", JSON.stringify(await board.countByStatus()));
+  const tasks = await board.listTasks();
+  const counts: Record<string, number> = {};
+  for (const t of tasks) counts[t.status] = (counts[t.status] ?? 0) + 1;
+  console.log("Board:", JSON.stringify(counts));
+  console.log(`\n${overnightReport(tasks).join("\n")}`);
 }
 
 export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the Notion board at a glance", run: () => status() };

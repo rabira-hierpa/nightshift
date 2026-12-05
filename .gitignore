@@ -4,3 +4,4 @@ dist/
 nightshift.config.json
 *.log
 .DS_Store
+.superpowers/
