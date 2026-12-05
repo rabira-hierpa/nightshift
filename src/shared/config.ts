@@ -113,6 +113,8 @@ const ConfigSchema = z.object({
     .prefault({}),
   /** Rounds of "checks failed / review asked for changes → the coding agent fixes it". */
   maxFixRounds: z.number().int().min(0).max(5).default(2),
+  /** Follow-up rounds per PR (failing CI, conflicts, review comments) before the task goes to Blocked. 0 turns follow-ups off. */
+  maxFollowUpRounds: z.number().int().min(0).max(10).default(3),
   notify: z
     .object({
       /** Desktop notifications: macOS Notification Center, notify-send on Linux, a tray balloon on Windows. */

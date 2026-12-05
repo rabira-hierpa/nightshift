@@ -76,6 +76,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
 - Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
 - Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
 - **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window.
+- **After the PR:** each run, before new tasks, checks the open PR of every **In review** task for failing CI, merge conflicts with the base branch, and unresolved review comments or "changes requested" reviews. Only comments from people with write access to the repo count; bots and nightshift's own replies are ignored. The code agent fixes the PR in the task's worktree on the same branch. The CI log tail and the comment text go in its prompt as data, not instructions. Then the checks and the review agent run, nightshift pushes to the same branch (never force) and replies on the PR with what changed. Each comment is handled once. After `maxFollowUpRounds` rounds (default 3; `0` turns follow-ups off) the task goes to **Blocked** with the reason. It uses the same jobs, window, pauses and limits as new tasks. It never merges and never marks a draft ready. A merge conflict is resolved by merging the base branch in, never by rebasing.
 - **Dashboard:** http://127.0.0.1:4777 has three tabs:
   - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
   - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
@@ -197,6 +198,7 @@ src/
     scheduler/           `run`, `reset` and `resume`, usage-window rules, who does each job
     schedule/            `install`/`uninstall`: launchd, systemd, cron, Task Scheduler
     pipeline/            one task end to end: plan → code → checks → review → PR; prompts
+    followup/            after the PR: CI failures, conflicts, review comments → fix, push, reply
     agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
                          agent loop and its tools), detection, limit/paywall detection
     board/               Notion Tasks board
