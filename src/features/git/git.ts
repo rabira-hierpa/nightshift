@@ -44,8 +44,8 @@ export interface Workspace {
  * Each task gets its own git worktree under the state folder, so your own checkout
  * (and whatever you have uncommitted there) is never touched.
  */
-export async function prepareWorkspace(app: AppConfig, task: Task, stateDir: string): Promise<Workspace> {
-  const branch = branchName(task);
+export async function prepareWorkspace(app: AppConfig, task: Task, stateDir: string, branchOverride?: string): Promise<Workspace> {
+  const branch = branchOverride ?? branchName(task);
   const dir = join(stateDir, "worktrees", app.name, branch.replace(/\//g, "__"));
   const base = `origin/${app.baseBranch}`;
   await git(app.repoPath, ["fetch", "origin", app.baseBranch]);
@@ -55,6 +55,48 @@ export async function prepareWorkspace(app: AppConfig, task: Task, stateDir: str
   if (localBranch.code === 0) await git(app.repoPath, ["worktree", "add", dir, branch]);
   else await git(app.repoPath, ["worktree", "add", "-b", branch, dir, base]);
   return { dir, branch, base, resumed: false };
+}
+
+/** Reuses (or recreates) the task worktree on an existing PR branch and fast-forwards remote commits. */
+export async function prepareFollowUpWorkspace(app: AppConfig, task: Task, stateDir: string, branch: string): Promise<Workspace> {
+  await git(app.repoPath, ["fetch", "origin", branch]);
+  const localBranch = await run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: app.repoPath });
+  if (localBranch.code !== 0) await git(app.repoPath, ["branch", branch, `origin/${branch}`]);
+  const ws = await prepareWorkspace(app, task, stateDir, branch);
+  if (await hasUncommitted(ws.dir)) await commitAll(ws.dir, `${task.key}: work left from an earlier run`);
+  try {
+    await git(ws.dir, ["merge", "--ff-only", `origin/${branch}`]);
+  } catch {
+    throw new Error(`The local branch ${branch} has diverged from the PR branch; resolve it by hand.`);
+  }
+  return ws;
+}
+
+export async function headSha(dir: string): Promise<string> {
+  return git(dir, ["rev-parse", "HEAD"]);
+}
+
+/**
+ * Merges the base branch into the worktree (never rebases). Returns true when clean
+ * (merge commit or already up to date); false when conflicts are left for the coder.
+ */
+export async function mergeBaseBranch(ws: Workspace): Promise<boolean> {
+  const r = await run("git", ["merge", "--no-edit", ws.base], { cwd: ws.dir });
+  return r.code === 0;
+}
+
+/** Paths that still contain conflict markers. Exit code 1 from git grep means none. */
+export async function conflictMarkers(dir: string): Promise<string[]> {
+  const r = await run("git", ["grep", "-l", "-E", "^(<<<<<<<|>>>>>>>) "], { cwd: dir });
+  if (r.code !== 0) return [];
+  return r.stdout
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+export async function commentOnPullRequest(app: AppConfig, prUrl: string, body: string): Promise<void> {
+  await gh(app.repoPath, ["pr", "comment", prUrl, "--body", body]);
 }
 
 export async function removeWorkspace(app: AppConfig, ws: Workspace): Promise<void> {

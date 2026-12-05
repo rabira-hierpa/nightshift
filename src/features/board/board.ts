@@ -90,6 +90,13 @@ export class TaskBoard {
     return "title" in ds ? ds.title.map((t) => t.plain_text).join("") : this.dataSourceId;
   }
 
+  /** One task with its brief (acceptance criteria and page text). */
+  async getTask(pageId: string): Promise<Task> {
+    const page = await this.client.pages.retrieve({ page_id: pageId });
+    if (!isFullPage(page)) throw new Error(`Notion page ${pageId} not readable`);
+    return this.toTask(page);
+  }
+
   /** Highest-priority Ready task for one of the given apps, oldest first within a priority. */
   async nextReady(appNames: string[]): Promise<Task | undefined> {
     const res = await this.client.dataSources.query({

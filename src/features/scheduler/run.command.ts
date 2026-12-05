@@ -3,9 +3,10 @@ import { createContext } from "../../context.js";
 import type { Command } from "../../shared/command.js";
 import type { Config } from "../../shared/config.js";
 import { notify } from "../../shared/notify.js";
-import type { State, StateStore } from "../../shared/state.js";
-import { LimitReachedError, pauseUntil } from "../agents/limits.js";
+import { recordFollowUp, type State, type StateStore } from "../../shared/state.js";
+import { LimitReachedError, pauseUntil, type ClaudeRateLimitInfo } from "../agents/limits.js";
 import type { TaskBoard } from "../board/board.js";
+import { findFollowUps, runFollowUp } from "../followup/followup.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { syncMergedPullRequests } from "../merged/merged.js";
 import { runTask } from "../pipeline/pipeline.js";
@@ -34,6 +35,87 @@ async function releaseExpiredPauses(before: State, after: State, board: TaskBoar
 /** Errors that fail every task the same way (a program missing from PATH): stop instead of burning the window. */
 export function isEnvironmentError(message: string): boolean {
   return /\bENOENT\b|command not found|ECONNREFUSED/i.test(message);
+}
+
+function pauseAgent(cfg: Config, store: StateStore, hit: LimitReachedError["hit"], taskId?: string): string {
+  const now = new Date();
+  const state = store.read();
+  const end = state.window ? windowEnd(state.window, cfg.window.hours) : new Date(now.getTime() + cfg.window.hours * 3600_000);
+  const until = pauseUntil(hit, now, end);
+  const untilText = until === "manual" ? "until you run `nightshift resume`" : `until ${until.toLocaleString()}, then it continues by itself`;
+  store.update((s) => ({
+    ...s,
+    paused: {
+      ...s.paused,
+      [hit.tool]: {
+        until: until === "manual" ? "manual" : until.toISOString(),
+        reason: hit.reason,
+        ...(taskId ? { taskId } : {}),
+      },
+    },
+  }));
+  return untilText;
+}
+
+async function followUpPullRequests(
+  cfg: Config,
+  store: StateStore,
+  board: TaskBoard,
+  setup: AgentSetup,
+  onClaudeRateLimit: (info: ClaudeRateLimitInfo) => void,
+  log: Log,
+): Promise<boolean> {
+  let decisions;
+  try {
+    decisions = await findFollowUps(cfg, board, store, log);
+  } catch (e: unknown) {
+    log(`Couldn't check PRs for follow-ups: ${e instanceof Error ? e.message : String(e)}`);
+    return false;
+  }
+
+  for (const decision of decisions) {
+    if (decision.action === "block") {
+      const { task, reason } = decision;
+      await board.update(task.pageId, { status: "Blocked", blockedReason: reason, touchLastRun: true });
+      await board.appendSection(task.pageId, "Follow-up limit", reason).catch(() => undefined);
+      log(`${task.key}: ${reason}`);
+      await notify(cfg.notify, `nightshift · ${task.key} needs you`, reason);
+      continue;
+    }
+
+    const app = cfg.apps.find((a) => a.name === decision.task.app);
+    if (!app) continue;
+    const { task } = decision;
+
+    const d = decide(store.read(), new Date(), cfg.window, setup);
+    store.write(d.state);
+    if (!d.go) {
+      log(`Not starting follow-ups: ${d.why}`);
+      return false;
+    }
+
+    store.update((s) => ({ ...s, window: s.window && { ...s.window, tasksStarted: s.window.tasksStarted + 1 } }));
+    log(`Follow-up ${task.key} "${task.title}" (${app.name}) · ${describeAgents(d.agents)}`);
+
+    try {
+      const outcome = await runFollowUp({ cfg, board, log, agents: d.agents, onClaudeRateLimit }, store, decision, app);
+      log(`${task.key}: follow-up ${outcome.summary}`);
+      await notify(cfg.notify, `nightshift · ${task.key} follow-up`, outcome.summary);
+    } catch (err) {
+      if (err instanceof LimitReachedError) {
+        const until = pauseAgent(cfg, store, err.hit);
+        log(`${task.key}: follow-up paused (${err.hit.tool}) ${until}. ${err.hit.reason}`);
+        await notify(cfg.notify, `nightshift paused · ${err.hit.tool} limit`, `${task.key}: ${err.hit.reason}`);
+        continue;
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      log(`${task.key}: follow-up failed: ${message}`);
+      await board.update(task.pageId, { status: "Blocked", blockedReason: `Follow-up failed: ${message}`.slice(0, 1800), touchLastRun: true }).catch(() => undefined);
+      store.update((s) => recordFollowUp(s, task.pageId, { commentIds: [] }));
+      if (isEnvironmentError(message)) return true;
+    }
+  }
+  return false;
 }
 
 async function tick(dryRun: boolean): Promise<void> {
@@ -66,6 +148,25 @@ async function tick(dryRun: boolean): Promise<void> {
       return;
     }
 
+    const onClaudeRateLimit = (info: ClaudeRateLimitInfo): void => {
+      store.update((s) => {
+        if (!s.window) return s;
+        const w = { ...s.window };
+        if (info.utilization !== undefined) w.claudeUtilization = info.utilization;
+        // Align our window with Claude's real one, which may have started in your own session.
+        if (info.rateLimitType === "five_hour" && info.resetsAt) {
+          const reset = info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt;
+          w.startedAt = new Date(reset - cfg.window.hours * 3600_000).toISOString();
+        }
+        return { ...s, window: w };
+      });
+    };
+
+    if (!dryRun) {
+      const stop = await followUpPullRequests(cfg, store, board, setup, onClaudeRateLimit, log);
+      if (stop) return;
+    }
+
     for (;;) {
       const d = decide(store.read(), new Date(), cfg.window, setup);
       store.write(d.state);
@@ -88,28 +189,7 @@ async function tick(dryRun: boolean): Promise<void> {
       log(`${task.key}: agents · ${describeAgents(d.agents)}`);
 
       try {
-        const outcome = await runTask(
-          {
-            cfg,
-            board,
-            log,
-            agents: d.agents,
-            onClaudeRateLimit: (info) =>
-              store.update((s) => {
-                if (!s.window) return s;
-                const w = { ...s.window };
-                if (info.utilization !== undefined) w.claudeUtilization = info.utilization;
-                // Align our window with Claude's real one, which may have started in your own session.
-                if (info.rateLimitType === "five_hour" && info.resetsAt) {
-                  const reset = info.resetsAt < 1e12 ? info.resetsAt * 1000 : info.resetsAt;
-                  w.startedAt = new Date(reset - cfg.window.hours * 3600_000).toISOString();
-                }
-                return { ...s, window: w };
-              }),
-          },
-          task,
-          app,
-        );
+        const outcome = await runTask({ cfg, board, log, agents: d.agents, onClaudeRateLimit }, task, app);
         log(`${task.key}: ${outcome.summary} ${outcome.prUrl ?? ""}`);
         await notify(cfg.notify, `nightshift · ${task.key} ${outcome.ok ? "ready for review" : "needs you"}`, `${task.title}: ${outcome.summary}`);
       } catch (err) {
@@ -143,12 +223,7 @@ async function tick(dryRun: boolean): Promise<void> {
 
 async function handleLimit(cfg: Config, store: StateStore, board: TaskBoard, task: { pageId: string; key: string; title: string }, err: LimitReachedError, log: Log): Promise<void> {
   const { hit } = err;
-  const now = new Date();
-  const state = store.read();
-  const end = state.window ? windowEnd(state.window, cfg.window.hours) : new Date(now.getTime() + cfg.window.hours * 3600_000);
-  const until = pauseUntil(hit, now, end);
-  const untilText = until === "manual" ? "until you run `nightshift resume`" : `until ${until.toLocaleString()}, then it continues by itself`;
-  store.update((s) => ({ ...s, paused: { ...s.paused, [hit.tool]: { until: until === "manual" ? "manual" : until.toISOString(), reason: hit.reason, taskId: task.pageId } } }));
+  const untilText = pauseAgent(cfg, store, hit, task.pageId);
   const reason = `Paused (${hit.tool}, ${hit.kind}) ${untilText}. ${hit.reason} No credits were bought; work so far is kept on the branch.`;
   log(`${task.key}: ${reason}`);
   await board.update(task.pageId, { status: "Blocked", blockedReason: reason, touchLastRun: true }).catch(() => undefined);

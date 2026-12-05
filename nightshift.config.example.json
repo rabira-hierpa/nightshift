@@ -40,6 +40,7 @@
     "review": ["claude", "cursor", "local"]
   },
   "maxFixRounds": 2,
+  "maxFollowUpRounds": 3,
   "notify": {
     "desktop": true
   },
