@@ -139,7 +139,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 
 | Command | What it does |
 |---|---|
-| `nightshift run [--dry-run]` | One tick. The schedule runs this. `--dry-run` shows what would start. |
+| `nightshift run [--dry-run] [--task NS-12]` | One tick. The schedule runs this. `--dry-run` shows what would start; `--task` takes that Ready task first. On the dashboard: **Run now** in the header, **Start now** on a Backlog, Ready or Blocked task. |
 | `nightshift sync` | Moves tasks whose PR you merged to Done (each run does this too). |
 | `nightshift status` | Window, pauses and board counts in the terminal. |
 | `nightshift dashboard [--port] [--host]` | Serves the dashboard. `install` keeps one running. |

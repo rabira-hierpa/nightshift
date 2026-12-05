@@ -1,17 +1,18 @@
 /** `nightshift run`: one scheduler tick. Starts Ready tasks while the window and budgets allow. */
 import { createContext } from "../../context.js";
-import type { Command } from "../../shared/command.js";
+import { flag, type Command } from "../../shared/command.js";
 import type { Config } from "../../shared/config.js";
 import { notify } from "../../shared/notify.js";
 import { recordFollowUp, type State, type StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil, type ClaudeRateLimitInfo } from "../agents/limits.js";
-import type { TaskBoard } from "../board/board.js";
+import type { Task, TaskBoard } from "../board/board.js";
 import { findFollowUps, runFollowUp } from "../followup/followup.js";
 import { syncTaskIcons } from "../icons/icons.js";
 import { syncMergedPullRequests } from "../merged/merged.js";
 import { runTask } from "../pipeline/pipeline.js";
 import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../shared/agents.js";
 import { detectAgents } from "../agents/registry.js";
+import { findTask } from "./ondemand.js";
 import { decide, refresh, windowEnd, type AgentSetup } from "./window.js";
 
 /** "plan Claude Code · code Cursor · review Claude Code" */
@@ -118,7 +119,8 @@ async function followUpPullRequests(
   return false;
 }
 
-async function tick(dryRun: boolean): Promise<void> {
+/** `--task`: a task started on demand. It goes first; follow-ups wait for the next run. */
+async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
   const { cfg, store, board } = createContext();
   if (!store.acquire()) {
     console.log("Another nightshift run is in progress; exiting.");
@@ -162,7 +164,15 @@ async function tick(dryRun: boolean): Promise<void> {
       });
     };
 
-    if (!dryRun) {
+    let pinned: Task | undefined;
+    if (taskRef) {
+      const found = findTask(await board.listTasks(), taskRef);
+      if (!found || found.status !== "Ready") log(`${taskRef}: not started on demand: ${found ? `it is ${found.status}, not Ready` : "not on the board"}`);
+      else if (!cfg.apps.some((a) => a.name === found.app)) log(`${found.key}: not started on demand: no app "${found.app}" in the config`);
+      else pinned = await board.getTask(found.pageId);
+    }
+
+    if (!dryRun && !pinned) {
       const stop = await followUpPullRequests(cfg, store, board, setup, onClaudeRateLimit, log);
       if (stop) return;
     }
@@ -174,7 +184,8 @@ async function tick(dryRun: boolean): Promise<void> {
         log(`Not starting: ${d.why}`);
         return;
       }
-      const task = await board.nextReady(cfg.apps.map((a) => a.name));
+      const task = pinned ?? (await board.nextReady(cfg.apps.map((a) => a.name)));
+      pinned = undefined;
       if (!task) {
         log("No Ready tasks.");
         return;
@@ -233,7 +244,7 @@ async function handleLimit(cfg: Config, store: StateStore, board: TaskBoard, tas
 
 export const runCommand: Command = {
   name: "run",
-  args: "[--dry-run]",
-  summary: "One tick: start Ready tasks while the window and budgets allow",
-  run: (argv) => tick(argv.includes("--dry-run")),
+  args: "[--dry-run] [--task <NS-12>]",
+  summary: "One tick: start Ready tasks while the window and budgets allow (--task: that task first)",
+  run: (argv) => tick(argv.includes("--dry-run"), flag(argv, "task")),
 };

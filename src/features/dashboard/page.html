@@ -124,6 +124,8 @@
   .tcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; display: grid; gap: 6px; }
   .tcard:hover { border-color: var(--text-muted); }
   .tcard .top { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .tcard .start { justify-self: start; font-size: 12px; padding: 2px 9px; }
+  #run-msg:empty { display: none; }
   .tcard .title { font-size: 13px; font-weight: 500; color: var(--text-primary); line-height: 1.35; }
   .tcard .reason { font-size: 12px; color: var(--critical); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tcard .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-muted); flex-wrap: wrap; }
@@ -152,6 +154,8 @@
     <nav id="nav"><a href="#overview" data-view="overview">Overview</a><a href="#board" data-view="board">Board</a><a href="#settings" data-view="settings">Settings</a></nav>
     <span class="pill" id="state"><span class="dot"></span><span>Loading…</span></span>
     <span class="spacer"></span>
+    <span class="small muted" id="run-msg" role="status"></span>
+    <button class="primary" id="run-now" title="Start a run now instead of waiting for the schedule. The usage window, budgets and pauses still apply.">Run now</button>
     <span class="pill small" id="models-pill" title="Who does each job right now"></span>
     <span class="pill small" id="tick">Last tick —</span>
     <span class="pill small" id="conn"><span class="dot"></span><span>Log stream</span></span>
@@ -552,6 +556,7 @@
       '<span class="spacer"></span><span class="muted small" title="Last edited ' + esc(fmtTime(t.updatedAt)) + '">' + ago(t.updatedAt) + "</span></div>" +
       '<a class="title" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + esc(t.title) + "</a>" +
       (t.status === "Blocked" && t.blockedReason ? '<div class="reason" title="' + esc(t.blockedReason) + '">✕ ' + esc(t.blockedReason) + "</div>" : "") +
+      (STARTABLE.includes(t.status) ? '<button class="start" data-start="' + esc(t.pageId) + '" data-key="' + esc(t.key) + '" title="Set to Ready and start a run with this task first">▶ Start now</button>' : "") +
       '<div class="meta">' + esc(t.app || "No app") + (t.pr ? ' · <a href="' + esc(t.pr) + '" target="_blank" rel="noopener">Pull request</a>' : "") + (t.lastRun ? " · ran " + ago(t.lastRun) : "") + "</div></div>";
   }
   function renderBoard() {
@@ -575,6 +580,26 @@
       $("board-meta").textContent = (r.error ? "Notion error: " + r.error + " · " : "") + boardTasks.length + " tasks · fetched " + ago(r.fetchedAt) + " · refreshes every minute";
     } catch (e) { $("board-meta").textContent = "Couldn't load the board: " + e.message; }
   }
+  const STARTABLE = ["Backlog", "Ready", "Blocked"];
+  // Run now (header) and Start now (task card): both ask the server to start a run in the background.
+  async function startRun(pageId, key, btn) {
+    const msg = $("run-msg");
+    if (btn) btn.disabled = true;
+    msg.textContent = key ? "Starting " + key + "…" : "Starting a run…";
+    try {
+      const r = await send("/api/run" + (pageId ? "?task=" + encodeURIComponent(pageId) : ""), "POST");
+      msg.textContent = r.alreadyRunning
+        ? (key ? key + " is Ready; the run in progress takes it next" : "A run is already in progress")
+        : r.runStarted ? (key ? key + " started" : "Run started") + " · follow the live log" : "Couldn't start a run; see the log";
+      loadSummary(); loadBoard(true);
+    } catch (e) { msg.textContent = "Couldn't start: " + e.message; }
+    finally { if (btn) btn.disabled = false; setTimeout(() => { if (!msg.textContent.startsWith("Starting")) msg.textContent = ""; }, 15000); }
+  }
+  $("run-now").onclick = () => startRun(undefined, undefined, $("run-now"));
+  $("kanban").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-start]");
+    if (b) startRun(b.dataset.start, b.dataset.key, b);
+  });
   $("board-search").oninput = renderBoard;
   $("board-priority").onchange = renderBoard;
   $("board-done").onchange = renderBoard;

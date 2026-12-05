@@ -32,11 +32,11 @@ export async function resetUsageWindow(store: StateStore, board: TaskBoard, opts
  * Starts a run now in the background, the same on every OS: a detached `nightshift run` with this
  * process's environment (the dashboard has the schedule's). The run lock keeps it from doubling up.
  */
-export function startRunInBackground(store: StateStore): boolean {
+export function startRunInBackground(store: StateStore, args: string[] = []): boolean {
   try {
     const cli = fileURLToPath(new URL("../../cli.js", import.meta.url));
     const out = openSync(join(store.dir, "run.out.log"), "a");
-    const child = spawn(process.execPath, [cli, "run"], { detached: true, stdio: ["ignore", out, out], env: process.env, windowsHide: true });
+    const child = spawn(process.execPath, [cli, "run", ...args], { detached: true, stdio: ["ignore", out, out], env: process.env, windowsHide: true });
     child.unref();
     return true;
   } catch {
