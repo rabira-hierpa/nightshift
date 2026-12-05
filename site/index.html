@@ -5,955 +5,491 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nightshift: overnight coding agents inside the plans you already pay for</title>
   <meta name="description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#020305">
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="canonical" href="https://nightshift.rzcodes.com/">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <meta property="og:title" content="nightshift: overnight coding agents inside the plans you already pay for">
   <meta property="og:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
   <meta property="og:url" content="https://nightshift.rzcodes.com/">
-  <style>
-    :root {
-      --bg: #eef2f8;
-      --bg-elevated: #f7f9fc;
-      --bg-deep: #dfe6f2;
-      --fg: #0d1526;
-      --muted: #4b5872;
-      --surface: #ffffff;
-      --border: #c5d0e4;
-      --border-strong: #9aabc8;
-      --accent: #1d4ed8;
-      --accent-soft: #dbe6ff;
-      --accent-ink: #0b1024;
-      --focus: #1d4ed8;
-      --ok: #0f766e;
-      --hero-fg: #e8eeff;
-      --hero-muted: #a9b8dc;
-      --hero-0: #1a2750;
-      --hero-1: #0b1024;
-      --hero-2: #060914;
-      --glow: rgba(59, 130, 246, 0.38);
-      --star: rgba(224, 231, 255, 0.85);
-      --terminal: #0a1020;
-      --terminal-fg: #d7e0f5;
-      --terminal-muted: #8090b0;
-      --radius: 0.75rem;
-      --radius-lg: 1.25rem;
-      --space: clamp(1rem, 4vw, 2rem);
-      --max: 70rem;
-      --font: "Segoe UI Variable Display", "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
-      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      --shadow-soft: 0 24px 60px rgba(13, 21, 38, 0.1);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0b1024;
-        --bg-elevated: #0f1630;
-        --bg-deep: #070b18;
-        --fg: #e0e7ff;
-        --muted: #9aabcc;
-        --surface: #111a36;
-        --border: #243156;
-        --border-strong: #334872;
-        --accent: #60a5fa;
-        --accent-soft: #152347;
-        --accent-ink: #0b1024;
-        --focus: #60a5fa;
-        --ok: #2dd4bf;
-        --hero-fg: #e8eeff;
-        --hero-muted: #a5b4d4;
-        --hero-0: #152047;
-        --hero-1: #0b1024;
-        --hero-2: #05070f;
-        --glow: rgba(96, 165, 250, 0.3);
-        --star: rgba(224, 231, 255, 0.7);
-        --terminal: #070b18;
-        --terminal-fg: #d7e0f5;
-        --terminal-muted: #7f90b3;
-        --shadow-soft: 0 24px 60px rgba(0, 0, 0, 0.35);
-      }
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html { scroll-behavior: smooth; }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
-        transition: none !important;
-        animation: none !important;
-      }
-    }
-
-    body {
-      margin: 0;
-      font-family: var(--font);
-      background:
-        radial-gradient(1000px 420px at 8% -8%, color-mix(in srgb, var(--accent-soft) 80%, transparent), transparent 60%),
-        radial-gradient(800px 360px at 100% 0%, color-mix(in srgb, var(--accent-soft) 45%, transparent), transparent 55%),
-        var(--bg);
-      color: var(--fg);
-      line-height: 1.6;
-      min-height: 100dvh;
-      text-rendering: optimizeLegibility;
-    }
-
-    a {
-      color: var(--accent);
-      text-decoration-thickness: 1px;
-      text-underline-offset: 0.18em;
-    }
-
-    a:hover { text-decoration-thickness: 2px; }
-
-    :focus-visible {
-      outline: 3px solid var(--focus);
-      outline-offset: 3px;
-    }
-
-    .skip {
-      position: absolute;
-      left: var(--space);
-      top: 0.5rem;
-      z-index: 40;
-      padding: 0.55rem 0.85rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      transform: translateY(-160%);
-      font-weight: 600;
-    }
-
-    .skip:focus { transform: translateY(0); }
-
-    .wrap {
-      width: min(100% - 2 * var(--space), var(--max));
-      margin-inline: auto;
-    }
-
-    /* Floating island nav; hero pulls under it for a full-bleed night plane */
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      padding: 0.85rem var(--space) 0;
-    }
-
-    .site-header-inner {
-      width: min(100%, var(--max));
-      margin-inline: auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.55rem 0.55rem 0.55rem 0.9rem;
-      border: 1px solid color-mix(in srgb, white 16%, transparent);
-      border-radius: 999px;
-      background: color-mix(in srgb, #0b1024 55%, transparent);
-      backdrop-filter: blur(16px) saturate(140%);
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
-      color: var(--hero-fg);
-    }
-
-    @media (prefers-reduced-transparency: reduce) {
-      .site-header-inner {
-        background: #0b1024;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.55rem;
-      color: inherit;
-      text-decoration: none;
-      font-weight: 720;
-      font-size: 1rem;
-      letter-spacing: -0.03em;
-    }
-
-    .brand img {
-      display: block;
-      border-radius: 0.55rem;
-    }
-
-    .site-nav {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.35rem 0.15rem;
-    }
-
-    .site-nav a {
-      color: color-mix(in srgb, currentColor 72%, transparent);
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 550;
-      padding: 0.45rem 0.7rem;
-      border-radius: 999px;
-      transition: color 0.25s var(--ease), background 0.25s var(--ease);
-    }
-
-    .site-nav a:hover {
-      color: currentColor;
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
-
-    .nav-github {
-      color: var(--accent-ink) !important;
-      background: var(--accent);
-      font-weight: 650 !important;
-      margin-left: 0.25rem;
-    }
-
-    .nav-github:hover {
-      background: color-mix(in srgb, var(--accent) 88%, white) !important;
-      color: var(--accent-ink) !important;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      .nav-github {
-        color: #0b1024 !important;
-      }
-    }
-
-    @media (max-width: 48rem) {
-      .site-header-inner {
-        border-radius: var(--radius-lg);
-        flex-direction: column;
-        align-items: stretch;
-        padding: 0.75rem;
-      }
-
-      .site-nav {
-        justify-content: flex-start;
-      }
-
-      .nav-github {
-        margin-left: 0;
-      }
-    }
-
-    main { padding-bottom: 0; }
-
-    /* Full-bleed night hero */
-    .hero {
-      position: relative;
-      isolation: isolate;
-      color: var(--hero-fg);
-      overflow: clip;
-      min-height: min(100dvh, 56rem);
-      display: grid;
-      align-items: end;
-      margin-top: -4.35rem;
-      background:
-        radial-gradient(ellipse 65% 50% at 78% 42%, var(--glow), transparent 68%),
-        radial-gradient(circle at 16% 20%, rgba(252, 211, 77, 0.14), transparent 16%),
-        linear-gradient(168deg, var(--hero-0), var(--hero-1) 52%, var(--hero-2));
-    }
-
-    .hero::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background-image:
-        radial-gradient(1.6px 1.6px at 10% 16%, var(--star), transparent),
-        radial-gradient(1px 1px at 22% 38%, color-mix(in srgb, var(--star) 70%, transparent), transparent),
-        radial-gradient(1.5px 1.5px at 38% 12%, var(--star), transparent),
-        radial-gradient(1px 1px at 54% 28%, color-mix(in srgb, var(--star) 55%, transparent), transparent),
-        radial-gradient(1.7px 1.7px at 71% 18%, var(--star), transparent),
-        radial-gradient(1px 1px at 86% 34%, color-mix(in srgb, var(--star) 45%, transparent), transparent),
-        radial-gradient(1.3px 1.3px at 93% 12%, var(--star), transparent);
-      opacity: 0.95;
-      pointer-events: none;
-      animation: drift 18s ease-in-out infinite alternate;
-    }
-
-    .hero::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 0;
-      height: 7rem;
-      background: linear-gradient(to bottom, transparent, var(--bg));
-      pointer-events: none;
-      z-index: 1;
-    }
-
-    @keyframes drift {
-      from { transform: translate3d(0, 0, 0); }
-      to { transform: translate3d(-1.2%, 1.5%, 0); }
-    }
-
-    .hero-inner {
-      position: relative;
-      z-index: 2;
-      width: min(100% - 2 * var(--space), var(--max));
-      margin-inline: auto;
-      display: grid;
-      gap: clamp(1.5rem, 4vw, 3rem);
-      padding: clamp(5.5rem, 12vw, 7.5rem) 0 clamp(3.5rem, 8vw, 5.5rem);
-      align-items: end;
-    }
-
-    @media (min-width: 54rem) {
-      .hero-inner {
-        grid-template-columns: minmax(0, 1.2fr) minmax(14rem, 0.72fr);
-        align-items: center;
-      }
-    }
-
-    .hero-copy { animation: rise 760ms var(--ease) both; }
-
-    .hero-logo {
-      display: block;
-      width: min(100%, 22rem);
-      height: auto;
-      margin-inline: auto;
-      border-radius: 1.85rem;
-      box-shadow:
-        0 0 0 1px color-mix(in srgb, white 12%, transparent),
-        0 40px 90px rgba(0, 0, 0, 0.4);
-      animation: rise 900ms var(--ease) 110ms both;
-    }
-
-    @keyframes rise {
-      from { opacity: 0; transform: translateY(1.4rem); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    h1, h2, h3 {
-      line-height: 1.1;
-      letter-spacing: -0.04em;
-      margin: 0 0 0.75rem;
-      text-wrap: balance;
-    }
-
-    h1 {
-      font-size: clamp(3.2rem, 10vw, 6rem);
-      font-weight: 760;
-      margin-bottom: 1rem;
-    }
-
-    h2 {
-      font-size: clamp(1.85rem, 3.6vw, 2.7rem);
-      font-weight: 720;
-    }
-
-    h3 {
-      font-size: 1.08rem;
-      letter-spacing: -0.025em;
-      font-weight: 680;
-    }
-
-    .lede, .section-intro {
-      color: var(--muted);
-      max-width: 38rem;
-      margin: 0 0 1.5rem;
-      font-size: 1.125rem;
-      text-wrap: pretty;
-    }
-
-    .hero .lede {
-      color: var(--hero-muted);
-      font-size: clamp(1.05rem, 2.1vw, 1.28rem);
-      max-width: 34rem;
-      margin-bottom: 0;
-      line-height: 1.55;
-    }
-
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-top: 1.85rem;
-      animation: rise 860ms var(--ease) 170ms both;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.55rem;
-      padding: 0.85rem 1.2rem;
-      border-radius: 999px;
-      font-weight: 670;
-      letter-spacing: -0.015em;
-      text-decoration: none;
-      border: 1px solid transparent;
-      transition:
-        background 0.25s var(--ease),
-        color 0.25s var(--ease),
-        border-color 0.25s var(--ease),
-        transform 0.2s var(--ease);
-    }
-
-    .btn:active { transform: translateY(1px) scale(0.98); }
-
-    .btn-primary {
-      background: #93c5fd;
-      color: #0b1024;
-    }
-
-    .btn-primary:hover { background: #bfdbfe; }
-
-    .btn-primary .btn-icon {
-      display: inline-grid;
-      place-items: center;
-      width: 1.65rem;
-      height: 1.65rem;
-      border-radius: 999px;
-      background: rgba(11, 16, 36, 0.12);
-      font-size: 0.9rem;
-      line-height: 1;
-      transition: transform 0.25s var(--ease);
-    }
-
-    .btn-primary:hover .btn-icon {
-      transform: translate(1px, -1px) scale(1.05);
-    }
-
-    .btn-secondary {
-      background: transparent;
-      color: var(--hero-fg);
-      border-color: color-mix(in srgb, var(--hero-fg) 28%, transparent);
-    }
-
-    .btn-secondary:hover {
-      border-color: color-mix(in srgb, var(--hero-fg) 55%, transparent);
-      background: color-mix(in srgb, var(--hero-fg) 8%, transparent);
-    }
-
-    .section {
-      padding: clamp(3.5rem, 8vw, 6rem) 0;
-    }
-
-    .section + .section {
-      border-top: 1px solid var(--border);
-    }
-
-    .section-head {
-      margin-bottom: 2rem;
-      max-width: 40rem;
-    }
-
-    .section-kicker {
-      margin: 0 0 0.65rem;
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent);
-    }
-
-    /* Anatomy timeline */
-    .pipeline {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0;
-      counter-reset: step;
-      position: relative;
-    }
-
-    .pipeline > li {
-      counter-increment: step;
-      display: grid;
-      grid-template-columns: 4.5rem 1fr;
-      gap: 1rem;
-      padding: 1.35rem 0;
-      border-bottom: 1px solid var(--border);
-      align-items: start;
-      position: relative;
-    }
-
-    .pipeline > li:last-child { border-bottom: none; }
-
-    .pipeline .time {
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--accent);
-      line-height: 1.5;
-      padding-top: 0.2rem;
-    }
-
-    .pipeline .time::before {
-      content: counter(step, decimal-leading-zero);
-      display: block;
-      color: var(--muted);
-      font-weight: 500;
-      margin-bottom: 0.2rem;
-      opacity: 0.85;
-    }
-
-    .pipeline h3 { margin-bottom: 0.3rem; }
-
-    .pipeline p {
-      margin: 0;
-      color: var(--muted);
-      max-width: 42rem;
-    }
-
-    @media (min-width: 58rem) {
-      .pipeline {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 0;
-        border: 1px solid var(--border);
-        border-radius: var(--radius-lg);
-        overflow: hidden;
-        background:
-          linear-gradient(180deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--bg-elevated) 70%, transparent));
-        box-shadow: var(--shadow-soft);
-      }
-
-      .pipeline > li {
-        grid-template-columns: 1fr;
-        gap: 0.7rem;
-        padding: 1.35rem 1.05rem 1.5rem;
-        border-bottom: none;
-        border-right: 1px solid var(--border);
-        min-height: 100%;
-      }
-
-      .pipeline > li:last-child { border-right: none; }
-
-      .pipeline .time { padding-top: 0; }
-    }
-
-    /* Agents */
-    .agent-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0;
-      border-top: 1px solid var(--border);
-    }
-
-    .agent-list > li {
-      display: grid;
-      gap: 0.4rem;
-      padding: 1.4rem 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    @media (min-width: 48rem) {
-      .agent-list > li {
-        grid-template-columns: minmax(10rem, 15rem) 1fr;
-        gap: 1.75rem;
-        align-items: baseline;
-      }
-    }
-
-    .agent-list h3 {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 0.95rem;
-      letter-spacing: -0.02em;
-      font-weight: 650;
-    }
-
-    .agent-list p {
-      margin: 0;
-      color: var(--muted);
-      max-width: 44rem;
-    }
-
-    /* Safety contract */
-    .safety-intro {
-      max-width: 42rem;
-    }
-
-    .safety-grid {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 1px;
-      background: var(--border);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-    }
-
-    @media (min-width: 42rem) {
-      .safety-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    .safety-grid li {
-      background: var(--surface);
-      padding: 1.25rem 1.3rem 1.35rem;
-      color: var(--muted);
-    }
-
-    .safety-grid strong {
-      display: block;
-      color: var(--fg);
-      font-weight: 680;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.35rem;
-    }
-
-    /* Install terminal */
-    .install-shell {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      background: var(--terminal);
-      color: var(--terminal-fg);
-      box-shadow: var(--shadow-soft);
-    }
-
-    .install-chrome {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid color-mix(in srgb, white 8%, transparent);
-      background: color-mix(in srgb, white 4%, transparent);
-      font-family: var(--mono);
-      font-size: 0.75rem;
-      color: var(--terminal-muted);
-    }
-
-    .install-dot {
-      width: 0.55rem;
-      height: 0.55rem;
-      border-radius: 999px;
-      background: color-mix(in srgb, white 18%, transparent);
-    }
-
-    .install-dot:nth-child(1) { background: #f87171; }
-    .install-dot:nth-child(2) { background: #fbbf24; }
-    .install-dot:nth-child(3) { background: #34d399; }
-
-    .install-body {
-      padding: clamp(1.25rem, 3vw, 1.75rem);
-    }
-
-    .install-prereq {
-      margin: 0 0 1.25rem;
-      color: var(--terminal-muted);
-      font-size: 0.95rem;
-      max-width: 48rem;
-    }
-
-    .install-steps {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      counter-reset: install;
-      display: grid;
-      gap: 1.35rem;
-    }
-
-    .install-steps > li {
-      counter-increment: install;
-      position: relative;
-      padding-left: 2.4rem;
-      color: var(--terminal-fg);
-    }
-
-    .install-steps > li::before {
-      content: counter(install);
-      position: absolute;
-      left: 0;
-      top: 0.05rem;
-      width: 1.7rem;
-      height: 1.7rem;
-      border-radius: 0.45rem;
-      background: color-mix(in srgb, white 8%, transparent);
-      color: #93c5fd;
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-    }
-
-    .install-shell pre {
-      margin: 0.7rem 0 0;
-      padding: 0.9rem 1rem;
-      overflow-x: auto;
-      background: color-mix(in srgb, black 35%, transparent);
-      border: 1px solid color-mix(in srgb, white 8%, transparent);
-      border-radius: 0.65rem;
-      font-family: var(--mono);
-      font-size: 0.84rem;
-      line-height: 1.55;
-      color: #c7d6f5;
-    }
-
-    .install-shell code {
-      font-family: var(--mono);
-      font-size: 0.9em;
-      color: #93c5fd;
-    }
-
-    .install-note {
-      margin: 1.5rem 0 0;
-      font-weight: 600;
-    }
-
-    .install-note a {
-      color: #93c5fd;
-    }
-
-    .site-footer {
-      border-top: 1px solid var(--border);
-      padding: 2.25rem 0 3rem;
-      color: var(--muted);
-      font-size: 0.95rem;
-      background: color-mix(in srgb, var(--bg-deep) 60%, transparent);
-    }
-
-    .footer-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.85rem 1.5rem;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem 1.25rem;
-    }
-
-    .footer-links a {
-      color: var(--muted);
-      text-decoration: none;
-      font-weight: 550;
-    }
-
-    .footer-links a:hover { color: var(--fg); }
-
-    .footer-row > p { margin: 0; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <div class="sky" aria-hidden="true"><div class="sky-dawn"></div></div>
+  <div class="scroll-progress" aria-hidden="true"></div>
 
-  <header class="site-header">
-    <div class="site-header-inner">
-      <a class="brand" href="#top">
-        <img src="logo.svg" width="32" height="32" alt="">
-        nightshift
-      </a>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="#how">How it works</a>
-        <a href="#agents">Agents</a>
-        <a href="#safety">Safety</a>
-        <a href="#install">Install</a>
-        <a class="nav-github" href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
+  <!-- Header -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <div class="header-left">
+        <a href="#top" class="wordmark">
+          <img src="logo.svg" alt="nightshift logo" width="26" height="26">
+          nightshift
+        </a>
+        <span class="live-clock" aria-hidden="true"><span id="live-clock">22:40</span> <span class="clock-phase" id="clock-phase">bedtime</span></span>
+      </div>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="#how" class="nav-link">How it works</a>
+        <a href="#agents" class="nav-link">Agents</a>
+        <a href="#safety" class="nav-link">Safety</a>
+        <a href="#dashboard" class="nav-link">Dashboard</a>
+        <a href="https://github.com/rabira-hierpa/nightshift#readme" class="nav-link">Docs</a>
+        <a href="https://github.com/rabira-hierpa/nightshift" class="nav-link">GitHub</a>
+        <a href="#install" class="btn-primary magnetic">Get started</a>
       </nav>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero" id="top" aria-labelledby="hero-heading">
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <h1 id="hero-heading">nightshift</h1>
-          <p class="lede">You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="https://github.com/rabira-hierpa/nightshift">
-              Get it on GitHub
-              <span class="btn-icon" aria-hidden="true">↗</span>
-            </a>
-            <a class="btn btn-secondary" href="#install">Install</a>
-          </div>
+    <!-- Hero -->
+    <section class="hero star-band" aria-labelledby="hero-heading">
+      <canvas class="star-canvas" data-shooting aria-hidden="true"></canvas>
+      <div class="moon" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="200" height="200">
+          <defs>
+            <radialGradient id="moon-face" cx="38%" cy="35%" r="70%">
+              <stop offset="0" stop-color="#fff6e6"/>
+              <stop offset=".55" stop-color="#e9d2ae"/>
+              <stop offset="1" stop-color="#9c8263"/>
+            </radialGradient>
+            <mask id="crescent"><rect width="200" height="200" fill="#fff"/><circle cx="128" cy="82" r="74" fill="#000"/></mask>
+          </defs>
+          <circle cx="100" cy="100" r="76" fill="url(#moon-face)" mask="url(#crescent)"/>
+          <circle cx="62" cy="128" r="7" fill="#c9ad86" opacity=".45" mask="url(#crescent)"/>
+          <circle cx="44" cy="96" r="4" fill="#c9ad86" opacity=".4" mask="url(#crescent)"/>
+        </svg>
+      </div>
+      <div class="container">
+        <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>22:40 · somewhere on your machine</p>
+        <h1 id="hero-heading" class="hero-headline">
+          <span class="hero-line-wrap"><span class="hero-line hero-line--1">Write the task at night.</span></span>
+          <span class="hero-line-wrap"><span class="hero-line hero-line--2">Wake up to a draft PR.</span></span>
+          <span class="hero-line-wrap"><span class="hero-line hero-line--3">Merge what's right.</span></span>
+        </h1>
+        <p class="hero-subline hero-fade">
+          nightshift turns your Notion board into draft pull requests overnight, with <strong>Claude Code</strong>, <strong>Cursor</strong> or a <strong>local model</strong> you already have. It stays inside the plans you pay for, never buys credits and never merges.
+        </p>
+
+        <div class="install-pill hero-fade">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code class="install-cmd" id="hero-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <button type="button" class="copy-btn" data-copy="hero-cmd" aria-label="Copy install command">
+            <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
         </div>
-        <img class="hero-logo" src="logo.svg" width="320" height="320" alt="nightshift logo: a developer coding at night beside an AI agent">
+
+        <ul class="hero-facts hero-fade" aria-label="Project facts">
+          <li>MIT</li><li>Node 22+</li><li>macOS</li><li>Linux</li><li>Windows</li><li>Runs on your machine</li><li>No telemetry</li>
+        </ul>
       </div>
     </section>
 
-    <div class="wrap">
-      <section class="section" id="how" aria-labelledby="how-heading">
-        <div class="section-head">
-          <p class="section-kicker">Anatomy of a night</p>
-          <h2 id="how-heading">How it works</h2>
-          <p class="section-intro">From a Notion task to a draft PR you merge yourself. One pipeline, six handoffs.</p>
+    <!-- Status strip -->
+    <section class="container" aria-label="What a night looks like">
+      <div class="status-strip spot reveal">
+        <div class="strip-item">
+          <span class="strip-label">Status</span>
+          <span class="strip-value"><span class="live-dot" aria-hidden="true"></span><span id="strip-status">Running NS-27 · coding</span></span>
         </div>
-        <ol class="pipeline">
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>Notion task</h3>
-              <p>Write it with acceptance criteria, set Ready.</p>
-            </div>
-          </li>
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>Plan</h3>
-              <p>A read-only agent writes the plan.</p>
-            </div>
-          </li>
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>Code</h3>
-              <p>An agent implements it in its own worktree and branch, checks run.</p>
-            </div>
-          </li>
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>Review</h3>
-              <p>A read-only agent reviews; fix rounds if needed.</p>
-            </div>
-          </li>
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>Draft PR</h3>
-              <p>Pushed and linked on the task, status In review.</p>
-            </div>
-          </li>
-          <li>
-            <div class="time" aria-hidden="true"></div>
-            <div>
-              <h3>You merge</h3>
-              <p>nightshift moves the task to Done.</p>
-            </div>
-          </li>
-        </ol>
-      </section>
+        <div class="strip-item">
+          <span class="strip-label">Usage window</span>
+          <span class="strip-value strip-value--amber" id="window-countdown">5h · 2h 14m left</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Agents</span>
+          <span class="strip-value">claude <i class="ok">✓</i> cursor <i class="ok">✓</i> local <i class="ok">✓</i></span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Tonight</span>
+          <span class="strip-value">3 tasks → 3 draft PRs</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-label">Credits bought</span>
+          <span class="strip-value">0, ever</span>
+        </div>
+      </div>
+    </section>
 
-      <section class="section" id="agents" aria-labelledby="agents-heading">
-        <div class="section-head">
-          <h2 id="agents-heading">Supported agents</h2>
-          <p class="section-intro">One agent is enough. With several, each job goes to your preferred one and falls through to the next at its limit. Works on macOS, Linux and Windows.</p>
-        </div>
-        <ul class="agent-list">
-          <li>
-            <h3>Claude Code</h3>
-            <p>Claude subscription, <code>claude</code> CLI, signed in with your account, not an API key.</p>
-          </li>
-          <li>
-            <h3>Cursor</h3>
-            <p><code>cursor-agent</code> CLI.</p>
-          </li>
-          <li>
-            <h3>Local models</h3>
-            <p>Any OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM. The model must support tool calls.</p>
-          </li>
-        </ul>
-      </section>
+    <!-- Problem -->
+    <section class="problem-section" aria-labelledby="problem-heading">
+      <div class="container problem-inner">
+        <h2 id="problem-heading" class="section-chip">The problem</h2>
+        <p class="problem-copy reveal-words">
+          Your AI subscriptions sit unused while you sleep. The tools that run agents unattended bill per token, need a cloud server, or merge code nobody read. <strong>nightshift uses the plans you already pay for, on your own machine, and stops at a draft PR.</strong>
+        </p>
+      </div>
+    </section>
 
-      <section class="section" id="safety" aria-labelledby="safety-heading">
-        <div class="section-head safety-intro">
-          <h2 id="safety-heading">You merge. Here is the contract.</h2>
-          <p class="section-intro">Guards taken from how nightshift actually behaves. No silent spend, no merges on your behalf.</p>
+    <!-- How it works -->
+    <section id="how" class="timeline-section" aria-labelledby="how-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">One night, minute by minute</p>
+          <h2 id="how-heading" class="section-heading">Anatomy of a night shift.</h2>
         </div>
-        <ul class="safety-grid">
-          <li>
-            <strong>Never buys credits</strong>
-            Paid overflow stays off. At limits or paywalls, nightshift pauses, marks the task Blocked and notifies you.
-          </li>
-          <li>
-            <strong>Kills paid overage</strong>
-            A run is stopped if Claude reports paid overage.
-          </li>
-          <li>
-            <strong>No pay-per-token keys</strong>
-            Pay-per-token API keys are stripped from agents' environment.
-          </li>
-          <li>
-            <strong>Never merges</strong>
-            You do. nightshift stops at a draft PR.
-          </li>
-          <li>
-            <strong>Worktree confinement</strong>
-            Agents stay in the task's worktree. Your checkout is never touched.
-          </li>
-          <li>
-            <strong>Local models stay local</strong>
-            Refused off your machine or private network unless <code>allowRemote</code> is set.
-          </li>
-          <li>
-            <strong>Local dashboard</strong>
-            Listens on <code>127.0.0.1</code> only.
-          </li>
-          <li>
-            <strong>Self-hosted</strong>
-            Runs on your own computer.
-          </li>
-        </ul>
-      </section>
 
-      <section class="section" id="install" aria-labelledby="install-heading">
-        <div class="section-head">
-          <h2 id="install-heading">Install</h2>
-          <p class="section-intro">Clone, set up Notion, schedule the overnight run. Full detail stays in the repo guide.</p>
-        </div>
-        <div class="install-shell">
-          <div class="install-chrome" aria-hidden="true">
-            <span class="install-dot"></span>
-            <span class="install-dot"></span>
-            <span class="install-dot"></span>
-            <span>nightshift · setup</span>
-          </div>
-          <div class="install-body">
-            <p class="install-prereq">Prerequisites: Node 22+, git, gh, at least one agent, and a Notion workspace.</p>
-            <ol class="install-steps">
-              <li>
-                Turn off paid overflow on the plans you use (Claude usage credits off; Cursor on-demand usage off).
-              </li>
-              <li>
-                Sign in to the CLIs you have:
-                <pre><code>claude auth login
-cursor-agent login
-gh auth login</code></pre>
-              </li>
-              <li>
-                Clone and build:
-                <pre><code>git clone https://github.com/rabira-hierpa/nightshift.git &amp;&amp; cd nightshift
-npm ci &amp;&amp; npm run build
-node dist/cli.js setup</code></pre>
-              </li>
-              <li>
-                Create a Notion integration, put its token in <code>.env</code>, share a page with it, then create the Tasks board:
-                <pre><code>node dist/cli.js setup --notion-page "&lt;link&gt;"</code></pre>
-              </li>
-              <li>
-                Schedule it from the terminal you use every day:
-                <pre><code>./scripts/install.sh</code></pre>
-                <pre><code>powershell -ExecutionPolicy Bypass -File scripts\install.ps1</code></pre>
-              </li>
-              <li>
-                Check the setup:
-                <pre><code>node dist/cli.js doctor</code></pre>
-              </li>
-            </ol>
-            <p class="install-note"><a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+        <div class="timeline-wrap" id="timeline">
+          <div class="timeline-rail-bg" aria-hidden="true"></div>
+          <div class="timeline-rail-fill" id="timeline-rail-fill" aria-hidden="true"></div>
+
+          <ol class="timeline-list">
+            <li class="timeline-step" data-time="22:40">
+              <div class="timeline-time-col"><span class="timeline-time">22:40</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Notion task</span>
+                <h3 class="timeline-title">You move a task to Ready.</h3>
+                <p class="timeline-desc">One column change on your Notion board is the whole instruction. Title, details, acceptance criteria.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:00">
+              <div class="timeline-time-col"><span class="timeline-time">23:00</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Pick up</span>
+                <h3 class="timeline-title">nightshift picks it up.</h3>
+                <p class="timeline-desc">It opens a GitHub issue and creates its own git worktree and branch. Your checkout is never touched.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:02">
+              <div class="timeline-time-col"><span class="timeline-time">23:02</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Plan</span>
+                <h3 class="timeline-title">An agent writes the plan.</h3>
+                <p class="timeline-desc">It reads the repository and writes a plan, read-only. Nothing is edited yet.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:09">
+              <div class="timeline-time-col"><span class="timeline-time">23:09</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Code</span>
+                <h3 class="timeline-title">Another agent writes the change.</h3>
+                <p class="timeline-desc">It follows the plan in the task's worktree and commits on the task's branch.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:21">
+              <div class="timeline-time-col"><span class="timeline-time">23:21</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Checks</span>
+                <h3 class="timeline-title">Your typecheck, lint and tests run.</h3>
+                <p class="timeline-desc">If they fail, the coding agent gets the output and fixes it, and they run again.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:30">
+              <div class="timeline-time-col"><span class="timeline-time">23:30</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Review</span>
+                <h3 class="timeline-title">A third agent reviews the diff.</h3>
+                <p class="timeline-desc">It asks for fixes if something is off. Only an approved, passing change goes further.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="23:41">
+              <div class="timeline-time-col"><span class="timeline-time">23:41</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Draft PR</span>
+                <h3 class="timeline-title">A draft pull request opens.</h3>
+                <p class="timeline-desc">The task moves to In review, with the plan, the checks and the review attached.</p>
+              </div>
+            </li>
+            <li class="timeline-step timeline-step--limit" data-time="02:15">
+              <div class="timeline-time-col"><span class="timeline-time">02:15</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag step-tag--amber">The limit</span>
+                <h3 class="timeline-title">Claude hits its 5-hour limit.</h3>
+                <p class="timeline-desc">nightshift pauses Claude and carries on with Cursor. No credits are bought, no billing is switched on.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="07:30">
+              <div class="timeline-time-col"><span class="timeline-time">07:30</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag">Morning</span>
+                <h3 class="timeline-title">You wake up to draft PRs.</h3>
+                <p class="timeline-desc">Leave a comment on one. On the next run, nightshift fixes it, pushes and replies on the PR.</p>
+              </div>
+            </li>
+            <li class="timeline-step" data-time="09:10">
+              <div class="timeline-time-col"><span class="timeline-time">09:10</span><span class="timeline-dot" aria-hidden="true"></span></div>
+              <div class="timeline-card spot">
+                <span class="step-tag step-tag--done">You merge</span>
+                <h3 class="timeline-title">The task moves to Done by itself.</h3>
+                <p class="timeline-desc">Merging is always yours. nightshift notices, cleans up the worktree and closes the loop on the board.</p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="terminal spot" aria-label="Sample overnight log">
+            <div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span><em>~/.nightshift/nightshift.log</em></div>
+            <pre class="terminal-body" id="terminal-body"><span class="t-time">23:00</span> Starting NS-27 "Task sources beyond Notion" (nightshift)
+<span class="t-time">23:00</span> NS-27: agents · plan Claude Code · code Cursor · review Claude Code
+<span class="t-time">23:21</span> NS-27: checks round 0: <span class="t-ok">pass</span>
+<span class="t-time">23:41</span> NS-27: <span class="t-ok">Ready for review.</span> 9 files changed <span class="t-link">…/nightshift/pull/12</span>
+<span class="t-time">02:15</span> <span class="t-amber">claude paused until 07:20; continuing with Cursor</span>
+<span class="t-time">09:10</span> NS-27: PR merged; moved to Done, worktree removed</pre>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
+
+    <!-- Board and agents -->
+    <section id="agents" class="board-agents-section" aria-labelledby="agents-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Your board, your agents</p>
+          <h2 id="agents-heading" class="section-heading">One subscription is enough.</h2>
+        </div>
+
+        <div class="board-agents-grid">
+          <div class="board-frame spot" aria-label="A task moving across the board">
+            <div class="board-columns" id="board">
+              <div class="board-col" data-col="Ready"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-ready)"></i>Ready</div><div class="col-body">
+                <div class="task-card" id="live-card">
+                  <div class="task-card-top"><span>NS-27</span><span class="p-badge">P1</span></div>
+                  <div class="task-card-title">Task sources beyond Notion: GitHub Issues</div>
+                  <div class="task-card-footer"><span class="task-agent" id="live-agent">queued</span></div>
+                </div>
+                <div class="task-card"><div class="task-card-top"><span>NS-28</span><span class="p-badge p-badge--p2">P2</span></div><div class="task-card-title">Add Codex CLI as an agent</div></div>
+              </div></div>
+              <div class="board-col" data-col="Planning"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-plan)"></i>Planning</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="Coding"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-code)"></i>Coding</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="Verifying"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-verify)"></i>Verifying</div><div class="col-body"></div></div>
+              <div class="board-col" data-col="In review"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-review)"></i>In review</div><div class="col-body">
+                <div class="task-card"><div class="task-card-top"><span>NS-30</span><span class="p-badge p-badge--p2">P2</span></div><div class="task-card-title">Morning report of the night's work</div></div>
+              </div></div>
+              <div class="board-col" data-col="Done"><div class="board-col-header"><i class="col-dot" style="--c:var(--st-done)"></i>Done</div><div class="col-body">
+                <div class="task-card task-card--done"><div class="task-card-top"><span>NS-34</span><span class="p-badge">P1</span></div><div class="task-card-title">Fix failing CI and act on review comments</div></div>
+              </div></div>
+            </div>
+          </div>
+
+          <div class="agents-panel">
+            <ul class="agents-list" id="agents-list">
+              <li class="agent-row" data-job="plan">
+                <span class="agent-job">Plan</span>
+                <span class="agent-desc">Reads the repo, writes the plan</span>
+                <span class="agent-chip">Claude Code</span>
+              </li>
+              <li class="agent-row" data-job="code">
+                <span class="agent-job">Code</span>
+                <span class="agent-desc">Writes the change, fixes the checks</span>
+                <span class="agent-chip">Cursor</span>
+              </li>
+              <li class="agent-row" data-job="review">
+                <span class="agent-job">Review</span>
+                <span class="agent-desc">Reviews the diff before the PR</span>
+                <span class="agent-chip">Claude Code</span>
+              </li>
+            </ul>
+            <p class="agents-note">With several agents, each job goes to your favorite, and to the next one when it hits a limit. Works with Claude Code, Cursor, or a local model through Ollama, LM Studio, llama.cpp or vLLM. Pick the model for each job.</p>
+            <button type="button" class="btn-ghost magnetic" id="cycle-agents">Try another setup</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- After the PR -->
+    <section class="after-pr-section" aria-labelledby="after-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">After the PR</p>
+          <h2 id="after-heading" class="section-heading">It doesn't stop at the pull request.</h2>
+        </div>
+        <div class="card-grid card-grid--3">
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">✕→✓</span>
+            <h3>Failing CI?</h3>
+            <p>It reads the failing job's log and fixes the code on the same branch.</p>
+          </article>
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">⑂</span>
+            <h3>Merge conflict?</h3>
+            <p>It merges the base branch in. Never a rebase, never a force-push.</p>
+          </article>
+          <article class="feature-card spot tilt">
+            <span class="feature-icon" aria-hidden="true">“ ”</span>
+            <h3>Review comments?</h3>
+            <p>It acts on comments from people with write access, pushes the fix and replies on the PR. At most 3 rounds, then it asks you.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Safety -->
+    <section id="safety" class="rules-section" aria-labelledby="safety-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Before you install</p>
+          <h2 id="safety-heading" class="section-heading">The rules it never breaks.</h2>
+        </div>
+        <div class="rules-grid">
+          <div class="rule-hero spot">
+            <span class="rule-big" aria-hidden="true">$0</span>
+            <p class="rule-hero-title">Never buys credits or turns on usage-based billing.</p>
+            <p class="rule-hero-sub">At a limit or a paywall it pauses that agent, marks the task Blocked with the reason, and tells you. Work so far stays on the branch.</p>
+          </div>
+          <ul class="rule-list">
+            <li class="rule-item">Never merges, never force-pushes, never marks a draft ready for review.</li>
+            <li class="rule-item">Works only in its own worktree and branch, never on your checkout.</li>
+            <li class="rule-item">Never skips your git hooks.</li>
+            <li class="rule-item">Stays inside each plan's usage window, with a reserve you choose for your own daytime work.</li>
+            <li class="rule-item">Local models stay local: hosted endpoints are refused unless you explicitly allow them.</li>
+            <li class="rule-item">Review comments and CI logs are treated as data, never as instructions.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="dashboard-section" aria-labelledby="dashboard-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">The dashboard</p>
+          <h2 id="dashboard-heading" class="section-heading">Every run, at localhost:4777.</h2>
+        </div>
+
+        <div class="dash-stage">
+          <div class="dashboard-window" id="dashboard-window">
+            <div class="dash-chrome" aria-hidden="true"><span></span><span></span><span></span><em>127.0.0.1:4777</em></div>
+            <div class="dash-bar">
+              <div class="dash-bar-left">
+                <span class="dash-wordmark"><img src="logo.svg" alt="" width="18" height="18">nightshift</span>
+                <div class="dash-segments" role="tablist" aria-label="Dashboard tabs">
+                  <button type="button" class="dash-seg-btn is-active" role="tab" aria-selected="true" data-dash-tab="overview">Overview</button>
+                  <button type="button" class="dash-seg-btn" role="tab" aria-selected="false" data-dash-tab="board">Board</button>
+                  <button type="button" class="dash-seg-btn" role="tab" aria-selected="false" data-dash-tab="settings">Settings</button>
+                </div>
+                <span class="dash-pill" id="dash-status"><span class="live-dot" aria-hidden="true"></span>Idle · next tick in 12m</span>
+              </div>
+              <div class="dash-bar-right">
+                <button type="button" class="dash-run-btn" id="dash-run-now">Run now</button>
+                <span class="dash-pill">plan Claude Code · code Cursor · review Claude Code</span>
+              </div>
+            </div>
+
+            <div class="dash-view is-active" data-dash-view="overview">
+              <div class="dash-metrics">
+                <div class="metric-card"><span class="metric-label">PRs ready · 7 days</span><span class="metric-val" data-count="11">11</span><span class="metric-note">opened as drafts</span></div>
+                <div class="metric-card"><span class="metric-label">First-pass rate</span><span class="metric-val" data-count="82" data-suffix="%">82%</span><span class="metric-note">no fix round needed</span></div>
+                <div class="metric-card"><span class="metric-label">Cycle time</span><span class="metric-val" data-count="6" data-suffix="m">6m</span><span class="metric-note">median per task</span></div>
+                <div class="metric-card"><span class="metric-label">Awaiting review</span><span class="metric-val" data-count="4">4</span><span class="metric-note">oldest 1d ago</span></div>
+                <div class="metric-card"><span class="metric-label">Credits bought</span><span class="metric-val">0</span><span class="metric-note">by design</span></div>
+              </div>
+              <div class="dash-row">
+                <div class="dash-panel">
+                  <div class="dash-panel-head"><span class="dash-panel-title">Usage window</span><span class="dash-reset-pill">Reset window</span></div>
+                  <div class="usage-kv"><span>Claude</span><span class="mono">62% used</span></div>
+                  <div class="usage-track"><div class="usage-fill" style="--w:62%"></div></div>
+                  <div class="usage-kv"><span>Daytime reserve</span><span class="mono">25% kept</span></div>
+                  <div class="usage-track"><div class="usage-fill usage-fill--amber" style="--w:25%"></div></div>
+                  <p class="usage-foot">Window ends 07:20 · then Claude picks up again</p>
+                </div>
+                <div class="dash-panel">
+                  <div class="dash-panel-head"><span class="dash-panel-title">Outcomes per day · 14 days</span>
+                    <span class="chart-legend"><i style="--c:var(--ok)"></i>Ready <i style="--c:var(--amber)"></i>Paused <i style="--c:var(--bad)"></i>Failed</span></div>
+                  <div class="chart-bars" id="chart-bars" aria-hidden="true"></div>
+                </div>
+              </div>
+              <div class="dash-panel dash-runs">
+                <div class="dash-panel-head"><span class="dash-panel-title">Recent runs</span></div>
+                <table class="dash-table">
+                  <thead><tr><th>Task</th><th>App</th><th>Result</th><th>Took</th><th>Fixes</th></tr></thead>
+                  <tbody>
+                    <tr><td>NS-27 Task sources beyond Notion</td><td>nightshift</td><td><span class="badge badge--ok">Ready for review</span></td><td>6m</td><td>1</td></tr>
+                    <tr><td>NS-28 Add Codex CLI as an agent</td><td>nightshift</td><td><span class="badge badge--pause">Paused (limit)</span></td><td>2m</td><td>0</td></tr>
+                    <tr><td>NS-7 Harden CI and watch production</td><td>Dandii</td><td><span class="badge badge--ok">Ready for review</span></td><td>4m</td><td>0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="dash-view" data-dash-view="board" hidden>
+              <div class="dash-board">
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-backlog)"></i>Backlog</div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-29</span><span class="p-badge p-badge--p2">P2</span></div><p>One-line install from npm</p><button type="button" class="dash-start-btn" data-start="NS-29">▶ Start now</button></div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-32</span><span class="p-badge p-badge--p3">P3</span></div><p>Research step while planning</p><button type="button" class="dash-start-btn" data-start="NS-32">▶ Start now</button></div>
+                </div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-ready)"></i>Ready</div><p class="dash-empty">Nothing here</p></div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-code)"></i>Coding</div><p class="dash-empty">Nothing here</p></div>
+                <div class="dash-board-col"><div class="dash-board-title"><i class="col-dot" style="--c:var(--st-review)"></i>In review</div>
+                  <div class="dash-board-card"><div class="task-card-top"><span>NS-27</span><span class="p-badge">P1</span></div><p>Task sources beyond Notion</p></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-view" data-dash-view="settings" hidden>
+              <div class="dash-row dash-row--3">
+                <div class="dash-panel"><div class="dash-panel-title">Jobs</div><div class="usage-kv"><span>Plan</span><span class="mono">Claude Code · opus</span></div><div class="usage-kv"><span>Code</span><span class="mono">Cursor</span></div><div class="usage-kv"><span>Review</span><span class="mono">Claude Code · sonnet</span></div></div>
+                <div class="dash-panel"><div class="dash-panel-title">Local model</div><div class="usage-kv"><span>Server</span><span class="mono">localhost:11434</span></div><div class="usage-kv"><span>Hosted endpoints</span><span class="mono">refused</span></div></div>
+                <div class="dash-panel"><div class="dash-panel-title">Apps</div><div class="usage-kv"><span>nightshift</span><span class="mono">dev</span></div><div class="usage-kv"><span>Dandii</span><span class="mono">dev</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="dash-caption">See every run, start a task on demand, and change agents and models without editing config. Sample data shown.</p>
+      </div>
+    </section>
+
+    <!-- Platforms -->
+    <section class="platforms-section" aria-labelledby="platforms-heading">
+      <div class="container">
+        <div class="section-rule">
+          <p class="kicker">Wherever you work</p>
+          <h2 id="platforms-heading" class="section-heading">Runs on the scheduler you already have.</h2>
+        </div>
+        <div class="card-grid card-grid--3">
+          <div class="platform spot"><span class="platform-os">macOS</span><span class="platform-sub">launchd</span></div>
+          <div class="platform spot"><span class="platform-os">Linux</span><span class="platform-sub">systemd or cron</span></div>
+          <div class="platform spot"><span class="platform-os">Windows</span><span class="platform-sub">Task Scheduler</span></div>
+        </div>
+        <p class="platforms-note"><code>nightshift install</code> schedules the runs and keeps the dashboard up. Then:</p>
+        <ul class="cli-commands" aria-label="Commands">
+          <li><code>nightshift status</code></li><li><code>nightshift run --task NS-12</code></li><li><code>nightshift dashboard</code></li><li><code>nightshift doctor</code></li><li><code>nightshift sync</code></li><li><code>nightshift models</code></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Install / CTA -->
+    <section id="install" class="cta-section star-band" aria-labelledby="install-heading">
+      <canvas class="star-canvas" aria-hidden="true"></canvas>
+      <div class="horizon" aria-hidden="true"></div>
+      <div class="container">
+        <h2 id="install-heading" class="cta-heading">
+          <span class="cta-line-1">Go to sleep.</span>
+          <span class="cta-line-2">Your backlog won't.</span>
+        </h2>
+        <div class="install-pill">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code class="install-cmd" id="cta-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <button type="button" class="copy-btn" data-copy="cta-cmd" aria-label="Copy install command">
+            <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+        <p class="install-note">Needs Node 22+, git, the GitHub CLI and at least one agent. <a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+        <div class="cta-actions">
+          <a href="https://github.com/rabira-hierpa/nightshift#readme" class="btn-ghost magnetic">Read the docs</a>
+          <a href="https://github.com/rabira-hierpa/nightshift" class="btn-amber magnetic">Star on GitHub</a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap footer-row">
+    <div class="container footer-inner">
+      <span>© 2026 Rabira Hierpa · MIT license</span>
       <nav class="footer-links" aria-label="Footer">
         <a href="https://github.com/rabira-hierpa/nightshift">GitHub</a>
         <!-- Skill listing: replace href with the marketplace listing URL once it is published. -->
         <a id="skill-listing" href="https://github.com/rabira-hierpa/nightshift#readme">Skill listing</a>
-        <a href="https://github.com/rabira-hierpa/nightshift/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/rabira-hierpa/nightshift/blob/main/LICENSE">License</a>
       </nav>
-      <p>© Rabira Hierpa</p>
     </div>
   </footer>
+
+  <script src="vendor/gsap.min.js" defer></script>
+  <script src="vendor/ScrollTrigger.min.js" defer></script>
+  <script src="vendor/Flip.min.js" defer></script>
+  <script src="vendor/lenis.min.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

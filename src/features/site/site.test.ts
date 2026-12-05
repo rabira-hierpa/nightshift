@@ -38,8 +38,14 @@ describe("product site", () => {
     expect(html).toMatch(/rel="icon"[^>]*href="logo\.svg"|href="logo\.svg"[^>]*rel="icon"/);
   });
 
-  it("has no scripts or third-party resources", () => {
-    expect(html).not.toMatch(/<script/i);
+  it("loads only its own scripts and no third-party resources", () => {
+    // Motion libraries are vendored into site/vendor (no CDN, no tracking); inline scripts are not allowed.
+    const scripts = [...html.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
+    for (const tag of scripts) {
+      const src = tag.match(/\bsrc="([^"]+)"/i)?.[1];
+      expect(src, `inline or remote script: ${tag}`).toMatch(/^(vendor\/)?[\w.-]+\.js$/);
+    }
+    expect(html).not.toMatch(/<script\b[^>]*>(?!\s*<\/script>)/i);
     expect(html).not.toMatch(/<iframe/i);
     expect(html.toLowerCase()).not.toContain("googletagmanager");
     expect(html.toLowerCase()).not.toContain("analytics");
@@ -64,9 +70,8 @@ describe("product site", () => {
     }
   });
 
-  it("supports light and dark", () => {
-    expect(html).toContain("prefers-color-scheme: dark");
-    expect(html).toContain("color-scheme");
+  it("declares its dark color scheme", () => {
+    expect(html).toMatch(/name="color-scheme" content="dark"/);
   });
 
   it("uses the project logo", () => {
