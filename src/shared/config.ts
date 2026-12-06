@@ -151,13 +151,23 @@ const ConfigSchema = z
 export type Config = z.infer<typeof ConfigSchema>;
 export type SourceType = Config["source"]["type"];
 
-/** NIGHTSHIFT_CONFIG, else nightshift.config.json in the current folder, else the one in the nightshift folder itself. */
+/** The nightshift package folder: two levels up from dist/shared (or src/shared). */
+export const packageRoot = (): string => fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
+
+/** True for npx cache, global, or local installs under node_modules; false for a git clone. */
+export const isInstalledPackage = (root: string): boolean => /[\\/]node_modules[\\/]/.test(root);
+
+/** Config folder: ~/.nightshift when installed from npm, else the clone/package root. */
+export function configDir(root = packageRoot(), home = homedir()): string {
+  return isInstalledPackage(root) ? join(home, ".nightshift") : root;
+}
+
+/** NIGHTSHIFT_CONFIG, else ./nightshift.config.json, else the clone folder (git checkout) or ~/.nightshift (installed from npm). */
 export function defaultConfigPath(): string {
   if (process.env.NIGHTSHIFT_CONFIG) return process.env.NIGHTSHIFT_CONFIG;
   const here = resolve(process.cwd(), "nightshift.config.json");
   if (existsSync(here)) return here;
-  // dist/shared/config.js or src/shared/config.ts → the package root, two levels up.
-  return fileURLToPath(new URL("../../nightshift.config.json", import.meta.url));
+  return join(configDir(), "nightshift.config.json");
 }
 
 type Raw = Record<string, unknown>;
@@ -214,7 +224,7 @@ export function parseConfig(raw: unknown): Config {
 
 export function loadConfig(path = defaultConfigPath()): Config {
   if (!existsSync(path)) {
-    throw new Error(`No config at ${path}. Copy nightshift.config.example.json to nightshift.config.json and fill it in.`);
+    throw new Error(`No config at ${path}. Run \`nightshift setup\` to create one.`);
   }
   return parseConfig(JSON.parse(readFileSync(path, "utf8")));
 }

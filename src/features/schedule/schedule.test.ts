@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderCronBlock, spliceCrontab } from "./cron.js";
-import { jobPath, packageRoot, type JobSpec } from "./job.js";
+import { isNpxCache, jobPath, packageRoot, type JobSpec } from "./job.js";
 import { renderPlist } from "./launchd.js";
 import { renderUnits } from "./systemd.js";
 import { renderLauncher } from "./windows.js";
@@ -32,12 +32,20 @@ describe("schedule", () => {
     expect(p).toContain("/usr/bin");
   });
 
+  it("isNpxCache detects the npx cache path", () => {
+    expect(isNpxCache("/u/.npm/_npx/abc/node_modules/x")).toBe(true);
+    expect(isNpxCache("C:\\a\\_npx\\b")).toBe(true);
+    expect(isNpxCache("/usr/local/lib/node_modules/x")).toBe(false);
+  });
+
   it("renders valid launchd plists", () => {
-    const tpl = readFileSync(join(packageRoot(), "launchd", "run.plist.template"), "utf8");
-    const out = renderPlist(tpl, { ...job, path: "/a&b:/bin" });
+    const runTpl = readFileSync(join(packageRoot(), "templates", "launchd", "run.plist.template"), "utf8");
+    const dashTpl = readFileSync(join(packageRoot(), "templates", "launchd", "dashboard.plist.template"), "utf8");
+    const out = renderPlist(runTpl, { ...job, path: "/a&b:/bin" });
     expect(out).not.toMatch(/__[A-Z]+__/);
     expect(out).toContain("<string>/a&amp;b:/bin</string>");
     expect(out).toContain("<integer>900</integer>");
+    expect(renderPlist(dashTpl, job)).not.toMatch(/__[A-Z]+__/);
   });
 
   it("renders systemd units with escaped values", () => {

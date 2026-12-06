@@ -37,26 +37,24 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
    - Claude: claude.ai → Settings → Usage → **Usage credits: off**.
    - Cursor: dashboard → Spending → **on-demand usage: off**.
 2. **Sign in to the CLIs you have:** `claude auth login`, `cursor-agent login`, and `gh auth login`.
-3. **Clone and build:**
+3. **Install:**
    ```sh
-   git clone <this repo> nightshift && cd nightshift
-   npm ci && npm run build
-   node dist/cli.js setup        # creates nightshift.config.json and .env
+   npx nightshift setup            # creates ~/.nightshift/nightshift.config.json and .env
    ```
+   To schedule it, install once with `npm install -g nightshift`, then use `nightshift setup --notion-page …`, `nightshift install` and `nightshift doctor`.
+
+   From source: `git clone <this repo> nightshift && cd nightshift`, `npm ci && npm run build`, then `node dist/cli.js setup` (config stays in the clone folder).
 4. **Task source:** pick one (default Notion). See [Task sources](#task-sources). For Notion: create an internal integration at notion.so/profile/integrations with *Read, Update and Insert content* and *Read and Insert comments*. Put its secret in `.env` as `NOTION_TOKEN=…`. Make a page for nightshift, share it with the integration (••• → Connections), then create the Tasks board on it:
    ```sh
-   node dist/cli.js setup --notion-page "<link to that page>"
+   nightshift setup --notion-page "<link to that page>"
    ```
-   This creates every field nightshift uses and saves the board's id in your config. For GitHub Issues or `tasks.md`: `node dist/cli.js setup --source github` or `--source markdown`.
-5. **Your apps:** edit `apps` in `nightshift.config.json` (or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
+   This creates every field nightshift uses and saves the board's id in your config. For GitHub Issues or `tasks.md`: `nightshift setup --source github` or `--source markdown`.
+5. **Your apps:** edit `apps` in `~/.nightshift/nightshift.config.json` (or in the clone folder for source installs; or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
 6. **Schedule it.** Run this **from the terminal you use every day**: the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on).
    ```sh
-   ./scripts/install.sh             # macOS / Linux
+   nightshift install
    ```
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # Windows
-   ```
-   Both build nightshift and run `nightshift install`, which uses the OS's own scheduler:
+   From source, `./scripts/install.sh` (macOS / Linux) or `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` (Windows) builds nightshift and runs `nightshift install`, which uses the OS's own scheduler:
 
    | OS | Runs every 15 min with | Dashboard |
    |---|---|---|
@@ -66,8 +64,8 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
 
    Then check everything:
    ```sh
-   node dist/cli.js doctor          # ✔ = good, – = optional agent not installed
-   node dist/cli.js doctor --live   # also sends one tiny prompt to each available agent
+   nightshift doctor          # ✔ = good, – = optional agent not installed
+   nightshift doctor --live   # also sends one tiny prompt to each available agent
    ```
    Installed a new tool or changed your PATH? Run `nightshift install` again. `doctor` tells you when the schedule's PATH differs from your terminal's. On Linux, `loginctl enable-linger $USER` keeps the systemd timer running while you're logged out.
 
@@ -244,6 +242,7 @@ Feature folders: each feature keeps its command, its logic and its tests togethe
 
 ```
 skill/                   agent skill (SKILL.md): setup, queue, overnight report, resume
+templates/               runtime examples: config, env, launchd plists (shipped on npm)
 src/
   cli.ts                 entry point: the command list and help
   context.ts             wires config, state and the task source (Notion, GitHub Issues or tasks.md)

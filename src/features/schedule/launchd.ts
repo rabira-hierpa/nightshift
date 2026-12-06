@@ -1,4 +1,4 @@
-/** macOS: LaunchAgents in ~/Library/LaunchAgents, rendered from launchd/*.plist.template. */
+/** macOS: LaunchAgents in ~/Library/LaunchAgents, rendered from templates/launchd/*.plist.template. */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -57,7 +57,7 @@ export const launchd: Scheduler = {
       await bootout(old);
       rmSync(plistPath(job.home, old), { force: true });
     }
-    const tpl = (name: string): string => readFileSync(join(packageRoot(), "launchd", name), "utf8");
+    const tpl = (name: string): string => readFileSync(join(packageRoot(), "templates", "launchd", name), "utf8");
     const runFile = plistPath(job.home, job.label);
     writeFileSync(runFile, renderPlist(tpl("run.plist.template"), job));
     await load(runFile, job.label);

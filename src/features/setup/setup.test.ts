@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { packageRoot } from "../../shared/config.js";
 import { parseTasks } from "../board/markdown.js";
 import { notionPageId, taskProperties, TASKS_MD_TEMPLATE } from "./setup.command.js";
 
@@ -20,5 +23,31 @@ describe("setup", () => {
     const tasks = parseTasks(TASKS_MD_TEMPLATE);
     expect(tasks).toHaveLength(1);
     expect(tasks[0]!.fields.status).toBeTruthy();
+  });
+
+  it("ships templates under packageRoot", () => {
+    const root = packageRoot();
+    const configExample = join(root, "templates", "nightshift.config.example.json");
+    const envExample = join(root, "templates", "env.example");
+    expect(existsSync(configExample)).toBe(true);
+    expect(existsSync(envExample)).toBe(true);
+    expect(() => JSON.parse(readFileSync(configExample, "utf8"))).not.toThrow();
+  });
+
+  it("package.json is ready for npm", () => {
+    const pkg = JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as {
+      files?: string[];
+      bin?: { nightshift?: string };
+      private?: boolean;
+      scripts?: { prepack?: string };
+      engines?: { node?: string };
+      repository?: { url?: string };
+    };
+    expect(pkg.files).toEqual(["dist", "templates"]);
+    expect(pkg.bin?.nightshift).toBe("dist/cli.js");
+    expect(pkg.private).toBeUndefined();
+    expect(pkg.scripts?.prepack).toContain("build");
+    expect(pkg.engines?.node).toBeTruthy();
+    expect(pkg.repository?.url).toContain("rabira-hierpa/nightshift");
   });
 });
