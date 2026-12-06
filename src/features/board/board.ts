@@ -278,6 +278,18 @@ export class TaskBoard implements TaskSource {
     return missing;
   }
 
+  /** The Status options in the order Notion lists them, used to order the dashboard columns. */
+  async statusOptions(): Promise<string[]> {
+    const ds = await this.client.dataSources.retrieve({ data_source_id: this.dataSourceId });
+    const s = "properties" in ds ? ds.properties.Status : undefined;
+    return s && s.type === "status" ? s.status.options.map((o) => o.name) : [];
+  }
+
+  async boardUrl(): Promise<string> {
+    const ds = await this.client.dataSources.retrieve({ data_source_id: this.dataSourceId });
+    return "url" in ds ? ds.url : "";
+  }
+
   async comment(pageId: string, text: string): Promise<void> {
     await this.client.comments.create({ parent: { page_id: pageId }, rich_text: richText(text) });
   }

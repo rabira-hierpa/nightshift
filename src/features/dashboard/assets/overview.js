@@ -1,136 +1,307 @@
 "use strict";
 
-$("outcome-legend").innerHTML = OUTCOMES.map((o) => '<span><i style="background:var(' + o.color + ')"></i>' + o.icon + " " + o.label + "</span>").join("");
-
-function tile(label, value, sub, extra) {
-  return '<div class="card tile"><div class="label">' + label + '</div><div class="value">' + esc(value) + (extra || "") + '</div><div class="sub">' + sub + "</div></div>";
+function ovTile({ label, value, unit, sub, subCls, href, attn }) {
+  const tag = href ? "a" : "div";
+  const attrs = ' class="ov-tile' + (attn ? " attn" : "") + '"' + (href ? ' href="' + href + '"' : "");
+  return "<" + tag + attrs + '><span class="ov-tile-label">' + label + '</span><span class="ov-tile-value">' + esc(value) + (unit ? "<small> " + esc(unit) + "</small>" : "") + '</span><span class="ov-tile-sub' + (subCls ? " " + subCls : "") + '">' + sub + "</span></" + tag + ">";
 }
+
+function ovGreeting(hour, drafts, blocked) {
+  const hello = hour >= 5 && hour < 12 ? "Good morning." : hour >= 12 && hour < 18 ? "Good afternoon." : "Good evening.";
+  const parts = [];
+  if (drafts > 0) parts.push({ hash: "#board/in-review", text: drafts + (drafts === 1 ? " draft PR is" : " draft PRs are") + " waiting for you" });
+  if (blocked > 0) parts.push({ hash: "#board/blocked", text: blocked + (blocked === 1 ? " task is" : " tasks are") + " blocked" });
+  const text = hello + " " + (parts.length ? parts.map((p) => p.text).join(", ") + "." : "Nothing needs you.");
+  return { hello, parts, text };
+}
+
+function ovNightSpan(runs, now) {
+  const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 18, 0, 0, 0).getTime();
+  const starts = runs.map((r) => r.startedAt).filter((s) => new Date(s).getTime() >= cutoff).sort();
+  return { count: starts.length, first: starts[0] || null, last: starts[starts.length - 1] || null };
+}
+
+function renderGreeting() {
+  if (!summary) return;
+  const now = new Date();
+  const n = ovNightSpan(summary.stats.runs, now);
+  const date = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("ov-dateline").textContent = date + (n.count ? " · last night " + clock(n.first) + " → " + clock(n.last) + " · " + n.count + " run" + (n.count === 1 ? "" : "s") : " · no runs last night");
+  const drafts = boardTasks.filter((t) => t.status === "In review" && t.pr).length;
+  const blocked = boardTasks.filter((t) => t.status === "Blocked").length;
+  const g = ovGreeting(now.getHours(), drafts, blocked);
+  $("ov-hello").innerHTML = esc(g.hello) + " " + (g.parts.length ? g.parts.map((p) => '<a href="' + p.hash + '">' + esc(p.text) + "</a>").join(", ") + "." : "Nothing needs you.");
+}
+
 function renderTiles() {
   if (!summary) return;
   const { stats } = summary;
   const tp = stats.throughput, diff = tp.last7 - tp.prev7;
-  const delta = '<span class="delta ' + (diff > 0 ? "up" : diff < 0 ? "down" : "flat") + '">' + (diff > 0 ? "▲ " + diff : diff < 0 ? "▼ " + -diff : "— 0") + "</span>";
+  const deltaSub = diff > 0 ? "+" + diff + " vs the week before" : diff < 0 ? "−" + -diff + " vs the week before" : "same as the week before";
+  const deltaCls = diff > 0 ? "up" : diff < 0 ? "down" : "";
   const by = (s) => boardTasks.filter((t) => t.status === s);
   const review = by("In review"), oldest = review.map((t) => t.updatedAt).sort()[0];
   const blocked = by("Blocked");
   const wip = boardTasks.filter((t) => IN_PROGRESS.includes(t.status)).length;
+  const fixes = stats.avgFixRounds == null ? "—" : stats.avgFixRounds.toFixed(1);
   $("tiles").innerHTML = [
-    tile("PRs ready · 7 days", tp.last7, "vs " + tp.prev7 + " the week before", delta),
-    tile("Success rate", pct(stats.successRate), "finished runs that opened a PR"),
-    tile("First-pass rate", pct(stats.firstPassRate), "PRs with no fix round · " + (stats.avgFixRounds == null ? "—" : stats.avgFixRounds.toFixed(1)) + " fixes/run"),
-    tile("Cycle time", fmtDur(stats.medianDurationMs), "median per run · p90 " + fmtDur(stats.p90DurationMs)),
-    tile("Queue", by("Ready").length, wip + " in progress · " + by("Backlog").length + " in backlog"),
-    tile("Awaiting your review", review.length, review.length ? "oldest " + ago(oldest) : "nothing waiting"),
-    tile("Blocked", blocked.length, blocked.length ? '<a href="#board">see the board</a>' : "nothing stuck"),
+    ovTile({ label: "PRs ready · 7 days", value: tp.last7, sub: deltaSub, subCls: deltaCls }),
+    ovTile({ label: "Success rate", value: pct(stats.successRate), sub: "runs that ended in a PR" }),
+    ovTile({ label: "First-pass rate", value: pct(stats.firstPassRate), sub: "PRs with no fix round · " + fixes + " fixes/run" }),
+    ovTile({ label: "Cycle time", value: fmtDur(stats.medianDurationMs), unit: "median", sub: "p90 " + fmtDur(stats.p90DurationMs) }),
+    ovTile({ label: "Queue", value: by("Ready").length, unit: "Ready", sub: wip + " in progress · " + by("Backlog").length + " in backlog" }),
+    ovTile({ label: "Awaiting your review", value: review.length, href: "#recent-runs", attn: review.length > 0, sub: review.length ? "oldest " + ago(oldest) : "nothing waiting" }),
+    ovTile({ label: "Blocked", value: blocked.length, href: "#board", sub: blocked.length ? "see the board" : "nothing stuck", subCls: blocked.length ? "link" : "" }),
   ].join("");
+  renderGreeting();
 }
 
-function meter(label, value, max, valueText, markerAt) {
-  const p = Math.max(0, Math.min(1, max ? value / max : 0)) * 100;
-  const marker = markerAt == null || markerAt >= 1 ? "" : '<span class="marker" style="left:calc(' + (markerAt * 100) + '% - 1px)" title="Stops starting tasks here"></span>';
-  return '<div class="meter"><div class="row"><span>' + label + "</span><b>" + valueText + '</b></div><div class="track"><div class="fill" style="width:' + p + '%"></div>' + marker + "</div></div>";
+let ovAgents = null, ovAgentsAt = 0;
+async function ovLoadAgents() {
+  try {
+    const r = await fetch(api("/api/agents")).then((res) => res.json());
+    ovAgents = r.agents || [];
+    ovAgentsAt = Date.now();
+    if (summary) ovRenderAgents(summary.snapshot);
+  } catch (_) { /* keep last known / fallback labels */ }
+}
+function ovRenderAgents(snap) {
+  const list = ovAgents || Object.keys(AGENT_LABELS).map((id) => ({ id, label: AGENT_LABELS[id], enabled: true, available: true, detail: "" }));
+  $("ov-agents").innerHTML = list.map((a) => {
+    const id = a.id;
+    const label = a.label || AGENT_LABELS[id] || id;
+    const p = (snap.pauses || []).find((x) => x.tool === id);
+    let stCls = "ok", stText = "available", dotCls = "ok";
+    if (p) {
+      stCls = "warn";
+      dotCls = "warn";
+      stText = p.until === "manual" ? "paused until you run nightshift resume" : "paused until " + clock(p.until);
+    } else if (!a.enabled) {
+      stCls = "off";
+      dotCls = "";
+      stText = "off";
+    } else if (!a.available) {
+      stCls = "off";
+      dotCls = "";
+      stText = "not found";
+    }
+    const detail = id === "local" && a.detail ? '<span class="detail">' + esc(a.detail) + "</span>" : "";
+    const why = p ? '<span class="why">' + esc(p.reason) + "</span>" : "";
+    return '<li><span class="dot ' + dotCls + '" aria-hidden="true"></span><span>' + esc(label) + "</span>" + detail + '<span class="st ' + stCls + '">' + esc(stText) + "</span>" + why + "</li>";
+  }).join("");
 }
 
 function renderWindow(snap) {
   const w = snap.window;
   let html = "";
-  if (!w) html = '<p class="muted">No window open. The next task that starts opens one.</p>';
-  else {
-    const left = new Date(w.endsAt) - Date.now();
-    if (w.maxTasks) html += meter("Tasks this window", w.tasksStarted, w.maxTasks, w.tasksStarted + " / " + w.maxTasks);
-    else html += '<div class="meter"><div class="row"><span>Tasks this window</span><b>' + w.tasksStarted + " · no cap</b></div></div>";
+  if (!w) {
+    html = '<p class="ov-empty">No window open. The next task that starts opens one.</p>';
+    $("window-len").textContent = "";
+  } else {
+    const startedAt = new Date(w.startedAt).getTime();
+    const endsAt = new Date(w.endsAt).getTime();
+    const now = Date.now();
+    const left = endsAt - now;
+    const hours = Math.round((endsAt - startedAt) / 3.6e6);
+    $("window-len").textContent = hours + " hours";
+    const elapsed = Math.max(0, Math.min(1, (now - startedAt) / Math.max(1, endsAt - startedAt)));
+    const pctNow = Math.round(elapsed * 100);
+    const leftText = left > 0 ? fmtDur(left) + " left" : "ended";
+    const endsText = clock(w.endsAt);
+    html += '<div class="ov-kv"><span class="ov-num">' + leftText + '</span><span class="muted">ends ' + endsText + "</span></div>";
+    html += '<div class="ov-bar" role="progressbar" aria-label="Usage window elapsed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctNow + '" aria-valuetext="' + esc(leftText + ", ends " + endsText) + '"><i style="width:' + pctNow + '%"></i></div>';
+    html += '<div>Tasks this window: <span class="ov-num">' + w.tasksStarted + "</span>" + (w.maxTasks ? " / " + w.maxTasks : " · no cap") + "</div>";
+
     const u = w.claudeUtilization;
-    html += meter("Claude 5-hour usage", u ?? 0, 1, u == null ? "not reported yet" : Math.round(u * 100) + "%", w.stopAtUtilization);
-    html += '<div class="small muted">Started ' + fmtTime(w.startedAt) + " · ends " + fmtTime(w.endsAt) + (left > 0 ? " (in " + fmtDur(left) + ")" : "") + " · " + (w.stopAtUtilization >= 1 ? "runs until Claude's limit" : "stops at " + Math.round(w.stopAtUtilization * 100) + "% usage") + "</div>";
+    const stopAt = w.stopAtUtilization;
+    const uPct = u == null ? null : Math.round(u * 100);
+    const limPct = Math.round(stopAt * 100);
+    const amber = (u != null && u >= stopAt) || (snap.pauses || []).some((p) => p.tool === "claude");
+    const marker = stopAt < 1 ? '<span class="ov-mark" style="left:calc(' + limPct + '% - 1px)" title="Stops starting tasks here"></span>' : "";
+    html += '<div class="ov-kv"><span>Claude usage</span><span class="ov-num">' + (uPct == null ? "not reported yet" : uPct + "%") + "</span></div>";
+    html += '<div class="ov-bar thin' + (amber ? " amber" : "") + '" role="meter" aria-label="Claude usage" aria-valuemin="0" aria-valuemax="100"' + (uPct == null ? "" : ' aria-valuenow="' + uPct + '"') + ' aria-valuetext="' + (uPct == null ? "not reported yet" : uPct + " percent used, your limit is " + limPct + " percent") + '"><i style="width:' + (uPct == null ? 0 : uPct) + '%"></i>' + marker + "</div>";
+    html += '<div class="ov-kv small muted"><span>Started ' + clock(w.startedAt) + '</span><span class="ov-num" style="color:var(--accent)">' + (stopAt >= 1 ? "runs until Claude's limit" : "your limit " + limPct + "%") + "</span></div>";
   }
+
   const wk = snap.claudeWeekly;
-  html += meter("Claude weekly usage", wk ? wk.utilization : 0, 1, wk ? Math.round(wk.utilization * 100) + "%" : "not reported yet", snap.weeklyMaxUtilization);
-  if (wk && wk.resetsAt) html += '<div class="small muted">Weekly limit resets ' + fmtTime(wk.resetsAt) + " · " + (snap.weeklyMaxUtilization >= 1 ? "no reserve" : "new Claude jobs stop at " + Math.round(snap.weeklyMaxUtilization * 100) + "%") + "</div>";
-  for (const p of snap.pauses) html += '<div class="pause">⏸ <b>' + esc(p.tool) + "</b> paused " + (p.until === "manual" ? "until you run <code>nightshift resume</code>" : "until " + fmtTime(p.until)) + "<br><span class=\"muted\">" + esc(p.reason) + "</span></div>";
+  const wMax = snap.weeklyMaxUtilization;
+  const wkPct = wk ? Math.round(wk.utilization * 100) : null;
+  const stopPct = Math.round(wMax * 100);
+  const wkMarker = wMax < 1 ? '<span class="ov-mark" style="left:calc(' + stopPct + '% - 1px)" title="Stops starting tasks here"></span>' : "";
+  const reserve = wMax >= 1 ? "No daytime reserve" : "Daytime reserve " + Math.round((1 - wMax) * 100) + "% kept";
+  html += '<div class="ov-kv"><span>Claude weekly usage</span><span class="ov-num">' + (wkPct == null ? "not reported yet" : wkPct + "%") + "</span></div>";
+  html += '<div class="ov-bar thin" role="meter" aria-label="Claude weekly usage" aria-valuemin="0" aria-valuemax="100"' + (wkPct == null ? "" : ' aria-valuenow="' + wkPct + '"') + ' aria-valuetext="' + (wkPct == null ? "not reported yet" : wkPct + " percent used, your limit is " + stopPct + " percent") + '"><i style="width:' + (wkPct == null ? 0 : wkPct) + '%"></i>' + wkMarker + "</div>";
+  html += '<div class="ov-kv small muted"><span>' + reserve + (wk && wk.resetsAt ? " · resets " + fmtTime(wk.resetsAt) : "") + '</span><span class="ov-num" style="color:var(--accent)">new jobs stop at ' + stopPct + "%</span></div>";
+
   $("window").innerHTML = html;
+  ovRenderAgents(snap);
+  if (ovAgents == null || Date.now() - ovAgentsAt > 60_000) ovLoadAgents();
 }
+
+const OV_SEG = { ready: "ov-c-ready", needsYou: "ov-c-needs-you", paused: "ov-c-paused", failed: "ov-c-failed" };
+const OV_STACK = ["failed", "paused", "needsYou", "ready"];
 
 function renderDays(days) {
-  const wrap = $("days"), tip = wrap.querySelector(".tooltip");
-  wrap.querySelectorAll("svg, .empty").forEach((n) => n.remove());
   const total = (d) => OUTCOMES.reduce((a, o) => a + d[o.field], 0);
+  const sums = {};
+  for (const o of OUTCOMES) sums[o.field] = days.reduce((a, d) => a + d[o.field], 0);
+  $("outcome-legend").innerHTML = OUTCOMES.map((o) =>
+    '<span><span class="ov-sw ' + OV_SEG[o.field] + '" aria-hidden="true"></span>' + o.label + ' <span class="ov-num muted">' + sums[o.field] + "</span></span>"
+  ).join("");
+
   const maxV = Math.max(1, ...days.map(total));
-  const W = Math.max(320, wrap.clientWidth || 600), H = 180, padL = 26, padB = 22, padT = 8;
-  const plotW = W - padL, plotH = H - padB - padT, step = plotW / days.length, bw = Math.max(6, Math.min(28, step * 0.6));
-  const y = (v) => padT + plotH - (v / maxV) * plotH;
-  const ticks = maxV <= 4 ? Array.from({ length: maxV + 1 }, (_, i) => i) : [0, Math.round(maxV / 2), maxV];
-  let s = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Task outcomes per day">';
-  for (const t of ticks) s += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="' + css("--line") + '" stroke-width="1"/><text x="' + (padL - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + t + "</text>";
+  const mid = Math.round(maxV / 2);
+  const yTicks = [{ cls: "ov-ytop", v: maxV }];
+  if (mid > 0 && mid !== maxV) yTicks.push({ cls: "ov-ymid", v: mid });
+  yTicks.push({ cls: "ov-ybot", v: 0 });
+
+  const n = days.length;
+  const dayLabel = (d) => new Date(d.day + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
+  const tipColors = { ready: "var(--ok)", needsYou: "var(--accent)", paused: "var(--accent)", failed: "var(--bad-2)" };
+
+  let cols = "";
   days.forEach((d, i) => {
-    const x = padL + i * step + (step - bw) / 2;
-    let acc = 0;
-    const segs = OUTCOMES.filter((o) => d[o.field] > 0);
-    segs.forEach((o, j) => {
-      const v = d[o.field];
-      const top = y(acc + v), bottom = y(acc);
-      const h = Math.max(1, bottom - top - (acc > 0 ? 2 : 0)); // 2px surface gap between stacked segments
-      const isTop = j === segs.length - 1, r = isTop ? Math.min(4, h / 2) : 0;
-      s += isTop
-        ? '<path d="M' + x + "," + (top + h) + " V" + (top + r) + " Q" + x + "," + top + " " + (x + r) + "," + top + " H" + (x + bw - r) + " Q" + (x + bw) + "," + top + " " + (x + bw) + "," + (top + r) + " V" + (top + h) + ' Z" fill="' + css(o.color) + '"/>'
-        : '<rect x="' + x + '" y="' + top + '" width="' + bw + '" height="' + h + '" fill="' + css(o.color) + '"/>';
-      acc += v;
-    });
-    const label = d.day.slice(5).replace("-", "/");
-    if (i % Math.ceil(days.length / 7) === 0 || i === days.length - 1) s += '<text x="' + (padL + i * step + step / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + label + "</text>";
-    s += '<rect class="hit" data-i="' + i + '" x="' + (padL + i * step) + '" y="' + padT + '" width="' + step + '" height="' + plotH + '" fill="transparent"/>';
+    const aria = dayLabel(d) + ": " + d.ready + " ready for review, " + d.needsYou + " needs you, " + d.paused + " paused at limit, " + d.failed + " failed";
+    let stack = "";
+    let stackH = 0;
+    for (const field of OV_STACK) {
+      const v = d[field];
+      if (!(v > 0)) continue;
+      const h = Math.round((v / maxV) * 128);
+      stackH += h;
+      stack += '<span class="' + OV_SEG[field] + '" style="height:' + h + 'px"></span>';
+    }
+    cols += '<button type="button" class="ov-day" data-i="' + i + '" data-stack="' + stackH + '" aria-label="' + esc(aria) + '"><span class="ov-stack" aria-hidden="true">' + stack + "</span></button>";
   });
-  s += "</svg>";
-  wrap.insertAdjacentHTML("beforeend", s);
-  if (!days.some(total)) wrap.insertAdjacentHTML("beforeend", '<div class="empty">No finished runs in the last 14 days.</div>');
-  wrap.querySelectorAll(".hit").forEach((el) => {
-    el.addEventListener("mousemove", (e) => {
-      const d = days[+el.dataset.i];
-      tip.innerHTML = "<b>" + new Date(d.day + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + "</b>" + OUTCOMES.map((o) => '<div><span style="color:var(' + o.color + ')">' + o.icon + "</span> " + o.label + ": " + d[o.field] + "</div>").join("");
-      tip.style.display = "block";
-      const rect = wrap.getBoundingClientRect();
-      let left = e.clientX - rect.left + 12;
-      if (left + 190 > rect.width) left = e.clientX - rect.left - 190;
-      tip.style.left = left + "px"; tip.style.top = (e.clientY - rect.top - 10) + "px";
-    });
-    el.addEventListener("mouseleave", () => (tip.style.display = "none"));
+
+  const empty = !days.some(total);
+  let html = '<div class="ov-plot"><div class="ov-yaxis" aria-hidden="true">' + yTicks.map((t) => '<span class="' + t.cls + '">' + t.v + "</span>").join("") + '</div><div class="ov-area"><div class="ov-base" aria-hidden="true"></div><div class="ov-cols">' + cols + '</div><div class="ov-tip" role="tooltip"></div>' + (empty ? '<div class="ov-empty">No finished runs in the last 14 days.</div>' : "") + "</div></div>";
+
+  html += '<div class="ov-xaxis" aria-hidden="true"><span></span><div class="ov-xticks">';
+  days.forEach((d, i) => {
+    const show = (n - 1 - i) % 2 === 0;
+    let tick = "";
+    if (show) tick = i === n - 1 ? "Today" : String(new Date(d.day + "T12:00").getDate());
+    html += "<span>" + tick + "</span>";
+  });
+  html += "</div></div>";
+
+  html += '<table class="ov-sr"><caption>Outcomes per day, last 14 days</caption><thead><tr><th>Day</th>' + OUTCOMES.map((o) => "<th>" + o.label + "</th>").join("") + "</tr></thead><tbody>";
+  for (const d of days) {
+    html += "<tr><td>" + esc(dayLabel(d)) + "</td>" + OUTCOMES.map((o) => "<td>" + d[o.field] + "</td>").join("") + "</tr>";
+  }
+  html += "</tbody></table>";
+
+  const wrap = $("days");
+  wrap.innerHTML = html;
+  const tip = wrap.querySelector(".ov-tip");
+  const showTip = (btn) => {
+    const i = +btn.dataset.i;
+    const d = days[i];
+    const t = total(d);
+    tip.innerHTML = '<span class="ov-tip-h">' + esc(dayLabel(d)) + " · " + t + " run" + (t === 1 ? "" : "s") + "</span>" +
+      OUTCOMES.map((o) => '<span class="ov-tip-row"><span>' + o.label + '</span><span class="ov-num" style="color:' + tipColors[o.field] + '">' + d[o.field] + "</span></span>").join("");
+    const stackH = +btn.dataset.stack || 0;
+    tip.style.bottom = (stackH + 10) + "px";
+    tip.style.top = "auto";
+    tip.style.left = "";
+    tip.style.right = "";
+    tip.style.transform = "";
+    if (i < 2) {
+      tip.style.left = btn.offsetLeft + "px";
+    } else if (i > n - 4) {
+      tip.style.right = (btn.parentElement.clientWidth - btn.offsetLeft - btn.offsetWidth) + "px";
+    } else {
+      tip.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + "px";
+      tip.style.transform = "translateX(-50%)";
+    }
+    tip.classList.add("on");
+  };
+  const hideTip = () => tip.classList.remove("on");
+  wrap.querySelectorAll(".ov-day").forEach((btn) => {
+    btn.addEventListener("mouseenter", () => showTip(btn));
+    btn.addEventListener("focus", () => showTip(btn));
+    btn.addEventListener("mouseleave", hideTip);
+    btn.addEventListener("blur", hideTip);
   });
 }
 
-function bars(rows, fmt) {
-  const maxV = Math.max(...rows.map((r) => r.value));
-  return rows.map((r) => '<div class="meter" title="' + esc(r.title || "") + '"><div class="row"><span>' + r.label + "</span><b>" + fmt(r.value) + '</b></div><div class="track"><div class="fill" style="width:' + (r.value / maxV * 100) + '%"></div></div></div>').join("");
+function ovHBars(rows, fmt) {
+  const maxV = Math.max(1, ...rows.map((r) => r.value));
+  return rows.map((r) => {
+    const p = Math.round((r.value / maxV) * 100);
+    return '<li title="' + esc(r.title || "") + '"><span class="lbl">' + r.label + '</span><span class="ov-bar" aria-hidden="true"><i style="width:' + p + '%"></i></span><span class="val">' + fmt(r.value) + "</span></li>";
+  }).join("");
 }
 function renderReasons(reasons) {
-  $("reasons").innerHTML = reasons.length ? bars(reasons.map((r) => ({ label: esc(r.kind), value: r.count, title: "e.g. " + r.example })), (v) => v + (v === 1 ? " run" : " runs")) : '<div class="empty">No failed runs. 🎉</div>';
+  const sum = reasons.reduce((a, r) => a + r.count, 0);
+  $("reasons-meta").textContent = sum ? sum + " failed" : "";
+  $("reasons").innerHTML = reasons.length
+    ? ovHBars(reasons.map((r) => ({ label: esc(r.kind), value: r.count, title: "e.g. " + r.example })), (v) => v + (v === 1 ? " run" : " runs"))
+    : '<li class="ov-empty">No failed runs.</li>';
 }
 function renderPhases(avg) {
   const names = { setup: "Setup", planning: "Plan", coding: "Code", checks: "Checks", review: "Review", fixing: "Fix rounds" };
   const rows = Object.keys(names).filter((k) => avg[k] != null);
-  $("phases").innerHTML = rows.length ? bars(rows.map((k) => ({ label: names[k], value: avg[k] })), fmtDur) : '<div class="empty">No finished runs yet.</div>';
+  $("phases").innerHTML = rows.length
+    ? ovHBars(rows.map((k) => ({ label: names[k], value: avg[k], title: "Average for the " + names[k] + " step: " + fmtDur(avg[k]) })), fmtDur)
+    : '<li class="ov-empty">No finished runs yet.</li>';
 }
 
+function ovAppMark(n) {
+  if (apps.find((x) => x.name === n)?.icon) return appLogo(n, "ov-logo");
+  return '<span class="ov-mono" aria-hidden="true">' + esc((n || "?")[0].toUpperCase()) + "</span>";
+}
 function renderApps() {
   if (!summary) return;
   const byApp = summary.stats.byApp;
   const names = [...new Set([...apps.map((a) => a.name), ...Object.keys(byApp)])];
   const count = (n, s) => boardTasks.filter((t) => t.app === n && (Array.isArray(s) ? s.includes(t.status) : t.status === s)).length;
-  $("apps").innerHTML = '<table><thead><tr><th>App</th><th>Repo</th><th class="num">Queue</th><th class="num">In progress</th><th class="num">In review</th><th class="num">Blocked</th><th class="num">Runs</th><th class="num">PRs</th><th class="num">Failed</th><th class="num">Success</th><th class="num">Median time</th></tr></thead><tbody>' +
+  $("apps-meta").textContent = names.length + " app" + (names.length === 1 ? "" : "s");
+  $("apps").innerHTML = '<table class="ov-table"><thead><tr><th>App</th><th class="num">Queue</th><th class="num">In progress</th><th class="num">In review</th><th class="num">Blocked</th><th class="num">Runs</th><th class="num">PRs</th><th class="num">Failed</th><th class="num">Success</th><th class="num">Median</th></tr></thead><tbody>' +
     names.map((n) => {
       const a = byApp[n] || { started: 0, ready: 0, needsYou: 0, failed: 0 }, cfg = apps.find((x) => x.name === n);
       const fin = a.ready + a.needsYou + a.failed;
-      return "<tr><td>" + appLabel(n) + "</td><td>" + (cfg ? '<a href="https://github.com/' + esc(cfg.githubRepo) + '" target="_blank" rel="noopener">' + esc(cfg.githubRepo) + '</a> <span class="muted small">' + esc(cfg.baseBranch) + "</span>" : "—") +
-        '</td><td class="num">' + count(n, "Ready") + '</td><td class="num">' + count(n, IN_PROGRESS) + '</td><td class="num">' + count(n, "In review") + '</td><td class="num">' + count(n, "Blocked") +
+      const ip = count(n, IN_PROGRESS), bl = count(n, "Blocked");
+      const repo = cfg ? esc(cfg.githubRepo) + " · branch " + esc(cfg.baseBranch) : "not configured";
+      return '<tr><td><div class="ov-app">' + ovAppMark(n) + "<div><b>" + esc(n) + '</b><div class="ov-repo">' + repo + "</div></div></div></td>" +
+        '<td class="num">' + count(n, "Ready") + '</td><td class="num' + (ip > 0 ? " ov-pos-ok" : "") + '">' + ip + '</td><td class="num">' + count(n, "In review") + '</td><td class="num' + (bl > 0 ? " ov-pos-warn" : "") + '">' + bl +
         '</td><td class="num">' + a.started + '</td><td class="num">' + a.ready + '</td><td class="num">' + a.failed + '</td><td class="num">' + (fin ? Math.round(a.ready / fin * 100) + "%" : "—") + '</td><td class="num">' + fmtDur(a.medianDurationMs) + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
+function ovChip(r) {
+  if (r.result === "running") {
+    return '<span class="ov-chip running"><span class="dot" aria-hidden="true"></span>Running now: ' + esc(r.phase || "starting") + "</span>";
+  }
+  const o = outcome(r.result);
+  return '<span class="ov-chip ' + r.result + '">' + o.icon + " " + esc(o.label) + "</span>";
+}
 function renderRuns(runs) {
-  if (!runs.length) { $("runs").innerHTML = '<div class="empty">No runs logged yet.</div>'; return; }
-  $("runs").innerHTML = '<table><thead><tr><th>Task</th><th>App</th><th>Result</th><th>Started</th><th class="num">Took</th><th class="num">Fixes</th><th>Detail</th></tr></thead><tbody>' +
-    runs.slice(0, 50).map((r) => {
-      const o = outcome(r.result);
-      const detail = r.prUrl ? '<a href="' + esc(r.prUrl) + '" target="_blank" rel="noopener">Pull request</a>' : esc(r.result === "running" ? "now: " + (r.phase || "starting") : r.detail);
-      return '<tr><td><span class="key">' + esc(r.key) + "</span> " + esc(r.title) + "</td><td>" + appLabel(r.app) + "</td><td>" + chip(o) + "</td><td>" + fmtTime(r.startedAt) + '</td><td class="num">' + fmtDur(r.durationMs ?? (Date.now() - new Date(r.startedAt))) + '</td><td class="num">' + r.fixRounds + '</td><td class="ellipsis" title="' + esc(r.detail) + '">' + detail + "</td></tr>";
+  const list = runs.slice(0, 50);
+  const running = list.filter((r) => r.result === "running").length;
+  $("runs-meta").textContent = list.length + " run" + (list.length === 1 ? "" : "s") + (running ? " · " + running + " running" : "");
+  if (!list.length) {
+    $("runs").innerHTML = '<div class="ov-empty" style="padding:16px 20px">No runs logged yet.</div>';
+    return;
+  }
+  const today = new Date().toDateString();
+  $("runs").innerHTML = '<table class="ov-table ov-runs"><thead><tr><th>Task</th><th>App</th><th>Result</th><th>Started</th><th>Took</th><th>Fix rounds</th><th>Detail</th></tr></thead><tbody>' +
+    list.map((r) => {
+      const started = new Date(r.startedAt);
+      const startedText = started.toDateString() === today ? clock(r.startedAt) : fmtTime(r.startedAt);
+      const took = '<span class="ov-num">' + fmtDur(r.durationMs ?? (Date.now() - started.getTime())) + "</span>";
+      let detail;
+      if (r.prUrl) {
+        const m = /\/pull\/(\d+)/.exec(r.prUrl);
+        detail = '<a href="' + esc(r.prUrl) + '" target="_blank" rel="noopener">Pull request</a>' + (m ? ' <span class="ov-prno">#' + m[1] + "</span>" : "");
+      } else if (r.result === "running") {
+        detail = '<span class="ov-num" style="color:var(--ok)">now: ' + esc(r.phase || "starting") + "</span>";
+      } else {
+        const tone = r.result === "failed" ? "bad" : (r.result === "needs-you" || r.result === "paused" ? "warn" : "");
+        detail = '<span class="ov-reason' + (tone ? " " + tone : "") + '" title="' + esc(r.detail) + '">' + esc(r.detail) + "</span>";
+      }
+      return '<tr class="' + (r.result === "running" ? "ov-live" : "") + '"><td><span class="ov-taskkey">' + esc(r.key) + '</span> <span class="ov-tasktitle" title="' + esc(r.title) + '">' + esc(r.title) + "</span></td><td>" + appLabel(r.app) + "</td><td>" + ovChip(r) + "</td><td>" + startedText + "</td><td>" + took + "</td><td class=\"ov-num\">" + r.fixRounds + "</td><td>" + detail + "</td></tr>";
     }).join("") + "</tbody></table>";
 }
 
@@ -145,11 +316,15 @@ $("reset").onclick = async () => {
   } catch (e) { msg.textContent = "Reset failed: " + e.message; }
   finally { btn.disabled = false; }
 };
+$("ov-first-run").onclick = () => startRun(undefined, undefined, $("ov-first-run"));
 
 function renderOverview() {
   const { snapshot, stats } = summary;
+  const firstDay = stats.runs.length === 0;
+  $("view-overview").classList.toggle("ov-firstday", firstDay);
+  $("ov-first").hidden = !firstDay;
   renderTiles(); renderWindow(snapshot);
-  if ($("view-overview").classList.contains("on")) renderDays(stats.days);
+  renderDays(stats.days);
   renderReasons(stats.failureReasons); renderPhases(stats.avgPhaseMs); renderApps(); renderRuns(stats.runs);
 }
 
@@ -161,25 +336,46 @@ function lineHtml(raw) {
   const t = m[1] ? new Date(m[1]) : null;
   let msg = esc(m[2]);
   let cls = "";
-  if (/failed|ENOENT|error|Couldn't/i.test(m[2])) cls = "bad";
-  else if (/Ready for review/.test(m[2])) cls = "ok";
-  else if (/Paused|Needs you|Stopping/.test(m[2])) cls = "warn";
+  if (/failed|ENOENT|error|Couldn't|Failed/i.test(m[2])) cls = "bad";
+  else if (/Paused|paused|Needs you|Stopping/.test(m[2])) cls = "warn";
   else if (IDLE.test(m[2])) cls = "quiet";
-  msg = msg.replace(/\b(NS-\d+)\b/g, '<span class="k">$1</span>');
-  return '<div class="' + cls + '"><span class="t">' + (t && !isNaN(t) ? t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "  " : "") + "</span>" + msg + "</div>";
+  const urlRe = /https?:\/\/[^\s<]+[^\s<.,;:)]/g;
+  const parts = [];
+  let last = 0, um;
+  while ((um = urlRe.exec(msg)) !== null) {
+    parts.push({ kind: "text", v: msg.slice(last, um.index) });
+    parts.push({ kind: "url", v: um[0] });
+    last = um.index + um[0].length;
+  }
+  parts.push({ kind: "text", v: msg.slice(last) });
+  const keyRe = /\b([A-Z][A-Z0-9]+-\d+)\b/g;
+  msg = parts.map((p) => {
+    if (p.kind === "url") return '<a href="' + p.v + '" target="_blank" rel="noopener">' + p.v + "</a>";
+    return p.v.replace(keyRe, '<span class="k">$1</span>');
+  }).join("");
+  const timeStr = t && !isNaN(t) ? t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+  const fullTs = t && !isNaN(t) ? t.toLocaleString() : "";
+  return '<div class="ov-ln' + (cls ? " " + cls : "") + '"><span class="t" title="' + esc(fullTs) + '">' + timeStr + '</span><span class="m">' + msg + "</span></div>";
 }
 function renderLog() {
   const f = $("log-filter").value.toLowerCase(), quiet = $("log-quiet").checked;
   const shown = lines.filter((l) => (!f || l.toLowerCase().includes(f)) && !(quiet && IDLE.test(l)));
-  logEl.innerHTML = shown.length ? shown.slice(-1000).map(lineHtml).join("") : '<div class="quiet">Nothing logged yet.</div>';
+  if (!shown.length) {
+    logEl.innerHTML = '<p class="ov-empty">' + (lines.length > 0 ? "No lines match this filter." : "Nothing logged yet.") + "</p>";
+  } else {
+    logEl.innerHTML = shown.slice(-1000).map(lineHtml).join("");
+  }
+  const active = !!(f || quiet);
+  $("log-count").textContent = shown.length + " lines" + (active ? " of " + lines.length : " · streaming");
   if ($("log-follow").checked) logEl.scrollTop = logEl.scrollHeight;
 }
 $("log-filter").oninput = renderLog;
 $("log-quiet").onchange = renderLog;
+$("log-follow").onchange = renderLog;
 function connectLog() {
   const es = new EventSource(api("/api/logs"));
-  es.onopen = () => setLogStream(true);
-  es.onerror = () => setLogStream(false);
+  es.onopen = () => { setLogStream(true); $("log-live").className = "dot live"; };
+  es.onerror = () => { setLogStream(false); $("log-live").className = "dot warn"; };
   es.addEventListener("backlog", (e) => { lines.length = 0; lines.push(...JSON.parse(e.data)); renderLog(); });
   es.addEventListener("lines", (e) => {
     lines.push(...JSON.parse(e.data));
@@ -188,5 +384,3 @@ function connectLog() {
     loadSummary(); // a new log line can change the stats
   });
 }
-
-window.addEventListener("resize", () => summary && $("view-overview").classList.contains("on") && renderDays(summary.stats.days));

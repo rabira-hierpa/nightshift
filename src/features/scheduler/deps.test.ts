@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskSummary } from "../board/board.js";
-import { pickNextReady, unmetDependencies } from "./deps.js";
+import { dependencyStates, pickNextReady, unmetDependencies } from "./deps.js";
 
 const t = (key: string, status: string, extra: Partial<TaskSummary> = {}): TaskSummary => ({
   pageId: `id-${key}`,
@@ -12,6 +12,24 @@ const t = (key: string, status: string, extra: Partial<TaskSummary> = {}): TaskS
   updatedAt: "",
   url: "",
   ...extra,
+});
+
+describe("dependencyStates", () => {
+  it("returns keys with done true/false in relation order", () => {
+    const all = [t("NS-1", "Done"), t("NS-2", "Ready"), t("NS-3", "Ready", { dependsOn: ["id-NS-1", "id-NS-2"] })];
+    expect(dependencyStates(all[2], all)).toEqual([
+      { key: "NS-1", done: true },
+      { key: "NS-2", done: false },
+    ]);
+  });
+  it("skips ids that aren't on the board", () => {
+    const all = [t("NS-1", "Done"), t("NS-3", "Ready", { dependsOn: ["id-NS-1", "gone"] })];
+    expect(dependencyStates(all[1], all)).toEqual([{ key: "NS-1", done: true }]);
+  });
+  it("matches dashed and undashed page ids", () => {
+    const all = [t("NS-1", "Done", { pageId: "aaaa-bbbb" }), t("NS-3", "Ready", { dependsOn: ["aaaabbbb"] })];
+    expect(dependencyStates(all[1], all)).toEqual([{ key: "NS-1", done: true }]);
+  });
 });
 
 describe("unmetDependencies", () => {

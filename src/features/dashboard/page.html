@@ -26,140 +26,304 @@
     <a class="pill stream" id="conn" href="#overview"><span class="dot"></span><span>Log stream</span></a>
   </div>
 </header></div>
-<div class="toast" id="run-msg" role="status" aria-live="polite"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <main>
   <!-- ───────────── Overview ───────────── -->
   <section class="view" id="view-overview">
-    <section class="grid tiles" id="tiles"></section>
+    <div class="ov-greet">
+      <p class="ov-dateline" id="ov-dateline"></p>
+      <h1 class="ov-hello" id="ov-hello"></h1>
+    </div>
+    <div class="ov-tiles" id="tiles"></div>
+    <div class="ov-first" id="ov-first" hidden>
+      <svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="8" fill="#edbd86" fill-opacity="0.9"></circle><circle cx="17.5" cy="11" r="7" fill="#020305"></circle></svg>
+      <p class="ov-first-h">No runs yet.</p>
+      <p class="ov-first-sub">Move a task to Ready in Notion, or press Run now.</p>
+      <div class="ov-first-actions">
+        <button type="button" class="ov-first-run" id="ov-first-run"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" fill="currentColor"/></svg>Run now</button>
+        <a href="#board">Open the board</a>
+      </div>
+    </div>
 
-    <section class="grid two">
-      <div class="card">
-        <div class="card-head"><h2>Usage window</h2><button id="reset" title="Start a fresh window now and kick off a run. Use it when Claude's limit has reset or you know there's room.">Reset window</button></div>
+    <div class="ov-row">
+      <section class="card ov-card ov-usage" aria-labelledby="usage-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="usage-h">Usage window</h2>
+            <span class="ov-meta" id="window-len"></span>
+          </div>
+          <button id="reset" class="ov-btn" type="button" title="Start a fresh window now and kick off a run. Use it when Claude's limit has reset or you know there's room.">Reset window</button>
+        </div>
         <div id="window"></div>
-        <div class="small muted" id="reset-msg"></div>
+        <ul class="ov-agents" id="ov-agents"></ul>
+        <div class="ov-note" id="reset-msg" role="status"></div>
+      </section>
+      <section class="card ov-card ov-outcomes" aria-labelledby="out-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="out-h">Outcomes per day</h2>
+            <span class="ov-meta">last 14 days</span>
+          </div>
+        </div>
+        <div class="ov-legend" id="outcome-legend"></div>
+        <div class="ov-chart" id="days"></div>
+      </section>
+    </div>
+
+    <div class="ov-row ov-even">
+      <section class="card ov-card" aria-labelledby="fail-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="fail-h">Why runs fail</h2>
+            <span class="ov-meta" id="reasons-meta"></span>
+          </div>
+        </div>
+        <ul class="ov-hbars" id="reasons"></ul>
+      </section>
+      <section class="card ov-card" aria-labelledby="step-h">
+        <div class="ov-head">
+          <div class="ov-title">
+            <h2 id="step-h">Average time per step</h2>
+            <span class="ov-meta">finished runs</span>
+          </div>
+        </div>
+        <ul class="ov-hbars ov-steps" id="phases"></ul>
+      </section>
+    </div>
+
+    <section class="card ov-card ov-flush" aria-labelledby="app-h">
+      <div class="ov-head">
+        <div class="ov-title">
+          <h2 id="app-h">By app</h2>
+          <span class="ov-meta" id="apps-meta"></span>
+        </div>
       </div>
-      <div class="card">
-        <h2>Outcomes per day · last 14 days</h2>
-        <div class="legend" id="outcome-legend"></div>
-        <div class="chart-wrap" id="days"><div class="tooltip"></div></div>
-      </div>
+      <div class="ov-scroll" id="apps"></div>
     </section>
 
-    <section class="grid two-even">
-      <div class="card">
-        <h2>Why runs fail</h2>
-        <div id="reasons"></div>
+    <section class="card ov-card ov-flush" id="recent-runs" aria-labelledby="rr-h">
+      <div class="ov-head">
+        <div class="ov-title">
+          <h2 id="rr-h">Recent runs</h2>
+          <span class="ov-meta" id="runs-meta"></span>
+        </div>
       </div>
-      <div class="card">
-        <h2>Average time per step</h2>
-        <div id="phases"></div>
-      </div>
+      <div class="ov-scroll ov-scroll-y" id="runs"></div>
     </section>
 
-    <section class="card">
-      <h2>By app</h2>
-      <div class="scroll" id="apps"></div>
-    </section>
-
-    <section class="card">
-      <h2>Recent runs</h2>
-      <div class="scroll" id="runs"></div>
-    </section>
-
-    <section class="card">
-      <div class="toolbar">
-        <h2>Live log</h2>
-        <span class="spacer"></span>
-        <input id="log-filter" placeholder="Filter, e.g. NS-2" size="18">
-        <label class="small muted"><input type="checkbox" id="log-quiet"> Hide idle ticks</label>
-        <label class="small muted"><input type="checkbox" id="log-follow" checked> Follow</label>
+    <section class="card ov-card ov-flush ov-logcard" id="live-log" aria-labelledby="log-h">
+      <div class="ov-logbar">
+        <div class="ov-title">
+          <span class="dot" id="log-live" aria-hidden="true"></span>
+          <h2 id="log-h">Live log</h2>
+          <span class="ov-meta" id="log-count"></span>
+        </div>
+        <label for="log-filter" class="ov-sr">Filter log lines</label>
+        <input id="log-filter" type="search" placeholder="Filter, e.g. NS-2" autocomplete="off">
+        <label class="ov-switch"><input type="checkbox" role="switch" id="log-quiet"><span class="ov-knob" aria-hidden="true"></span>Hide idle ticks</label>
+        <label class="ov-switch"><input type="checkbox" role="switch" id="log-follow" checked><span class="ov-knob" aria-hidden="true"></span>Follow</label>
       </div>
-      <div id="log"></div>
+      <div id="log" class="ov-log" role="log" aria-label="nightshift log" tabindex="0"></div>
     </section>
   </section>
 
   <!-- ───────────── Board ───────────── -->
   <section class="view" id="view-board">
-    <div class="card">
-      <div class="toolbar">
-        <div class="filters" id="app-filters"></div>
-        <span class="spacer"></span>
-        <input id="board-search" placeholder="Search tasks" size="18">
-        <select id="board-priority"><option value="">Any priority</option><option>P1</option><option>P2</option><option>P3</option></select>
-        <label class="small muted"><input type="checkbox" id="board-done"> Show Done</label>
-        <button id="board-refresh">Refresh</button>
-      </div>
-      <div class="small muted" id="board-meta"></div>
+    <div class="bd-head"><h1>Board</h1><span class="bd-sub">Mirrors your Notion board. Drag a card to move it in Notion, or start one from here.</span><a class="bd-notion" id="board-notion" href="#" target="_blank" rel="noopener" hidden>Open in Notion</a></div>
+    <div class="bd-banner" id="board-error" role="alert" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="#e06a6a" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="#e06a6a" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="#e06a6a"></circle></svg>
+      <span><b>Notion error:</b> <span id="board-error-text"></span></span>
+      <button type="button" id="board-retry">Try again</button>
     </div>
-    <div class="kanban" id="kanban"></div>
+    <div class="bd-toolbar">
+      <div class="bd-chips" id="app-filters" role="group" aria-label="Filter by app"></div>
+      <div class="bd-tools">
+        <label for="board-search" class="bd-sr">Search tasks</label>
+        <div class="bd-search"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.3" fill="none" stroke="#8a8b93" stroke-width="1.4"></circle><path d="M9.3 9.3l3 3" stroke="#8a8b93" stroke-width="1.4" stroke-linecap="round"></path></svg><input id="board-search" type="search" placeholder="Search tasks or keys" autocomplete="off"></div>
+        <label for="board-priority" class="bd-sr">Priority</label>
+        <select id="board-priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option></select>
+        <label class="bd-switch"><input type="checkbox" role="switch" id="board-done"><span class="bd-knob" aria-hidden="true"></span>Show Done</label>
+        <button type="button" id="board-refresh"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 7a5 5 0 1 1-1.5-3.6M12 1.8v2.6H9.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><span id="board-refresh-label">Refresh</span></button>
+        <button type="button" id="board-reset-cols" title="Go back to Notion's column order (the order of the Status options). This only reorders nightshift's board: Notion's API can't change the column order of your Notion board view.">Reset column order</button>
+        <span class="bd-meta" id="board-meta"></span>
+      </div>
+    </div>
+    <div class="bd-scroll"><div class="bd-cols" id="kanban"></div></div>
   </section>
 
   <!-- ───────────── Settings ───────────── -->
   <section class="view" id="view-settings">
-    <div class="card">
-      <div class="card-head"><h2>Agents &amp; jobs</h2><button id="agents-refresh">Check again</button></div>
-      <p class="small muted" style="margin-top:-6px">Each job goes to the first agent in its order that is installed, turned on and not paused, so one subscription or one local model is enough. Leave a model empty to use that agent's default. Bigger models use more of your plan per task; nightshift never buys credits.</p>
-      <div id="agents-list" class="agents"></div>
-      <table class="jobs">
-        <thead><tr><th>Job</th><th>First choice</th><th>Claude Code model</th><th>Cursor model</th><th>Local model</th></tr></thead>
-        <tbody id="jobs-form"></tbody>
-      </table>
-      <datalist id="models-claude"></datalist>
-      <datalist id="models-cursor"></datalist>
-      <datalist id="models-local"></datalist>
-    </div>
+    <nav class="st-nav" id="st-nav" aria-label="Settings sections">
+      <a href="#settings/agents" data-sec="agents">Agents &amp; jobs</a>
+      <a href="#settings/local" data-sec="local">Local model</a>
+      <a href="#settings/apps" data-sec="apps">Apps</a>
+      <a href="#settings/scheduling" data-sec="scheduling">Scheduling</a>
+      <a href="#settings/notifications" data-sec="notifications">Notifications</a>
+      <a href="#settings/advanced" data-sec="advanced">Advanced · raw config</a>
+    </nav>
 
-    <div class="card">
-      <div class="card-head"><h2>Local model</h2><button id="local-test">Test connection</button></div>
-      <p class="small muted" style="margin-top:-6px">Any OpenAI-compatible server: Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>), llama.cpp, vLLM. The model must support tool calls (qwen3-coder, qwen2.5-coder, llama3.1+, gpt-oss…).</p>
-      <div class="form">
-        <label class="field"><span>Server URL</span><input id="l-url" placeholder="http://localhost:11434/v1"></label>
-        <label class="field"><span>Default model</span><input id="l-model" list="models-local" placeholder="The server's first model"></label>
-        <label class="field"><span>API key variable</span><input id="l-key" placeholder="Optional, e.g. LMSTUDIO_API_KEY (read from .env)"></label>
-        <label class="field"><span>Max steps per call</span><input id="l-steps" type="number" min="5" max="400" step="1"></label>
-        <label class="check"><input type="checkbox" id="l-remote"> Allow a server outside this machine and network <small class="muted">(hosted APIs can bill per token)</small></label>
+    <div class="st-main">
+      <div class="st-title">
+        <h1>Settings</h1>
+        <p>Stored on this computer. Changes apply from the next tick.</p>
       </div>
-      <div class="small" id="local-msg"></div>
+
+      <section class="st-card" id="set-agents" aria-labelledby="set-agents-h">
+        <div class="st-card-head">
+          <h2 id="set-agents-h">Agents &amp; jobs</h2>
+          <p>Which coding agents nightshift may use, and who does each job.</p>
+        </div>
+        <div id="agents-list" class="st-agents"></div>
+        <div id="jobs-form" class="st-jobs"></div>
+        <div id="jobs-live" class="st-sr" role="status" aria-live="polite"></div>
+        <p class="st-help">Each job goes to the first agent in its order that is installed, turned on and not paused. nightshift never buys credits. Drag to reorder, or use the arrow.</p>
+        <datalist id="models-claude"></datalist>
+        <datalist id="models-cursor"></datalist>
+        <datalist id="models-local"></datalist>
+      </section>
+
+      <section class="st-card" id="set-local" aria-labelledby="set-local-h">
+        <div class="st-card-head">
+          <h2 id="set-local-h">Local model</h2>
+          <p>Any OpenAI-compatible server on this computer: Ollama, LM Studio, llama.cpp or vLLM.</p>
+        </div>
+        <div class="st-grid">
+          <div class="st-field">
+            <label for="l-url">Base URL</label>
+            <input id="l-url" placeholder="http://localhost:11434/v1">
+          </div>
+          <div class="st-field">
+            <label for="l-model">Default model</label>
+            <input id="l-model" list="models-local" placeholder="The server's first model">
+          </div>
+          <div class="st-field">
+            <label for="l-key">API key variable name <span class="st-opt">(optional)</span></label>
+            <input id="l-key" placeholder="e.g. LOCAL_LLM_KEY">
+            <small>The name of an environment variable, never the key itself.</small>
+          </div>
+          <div class="st-field">
+            <label for="l-steps">Max steps</label>
+            <input id="l-steps" type="number" min="5" max="400" step="1">
+            <small>Tool calls per job before the model is stopped.</small>
+          </div>
+          <div class="st-field">
+            <label for="l-time">Timeout (minutes)</label>
+            <input id="l-time" type="number" min="1" step="1">
+            <small>Per job on the local server.</small>
+          </div>
+        </div>
+        <div class="st-hosted">
+          <label class="st-switch"><input type="checkbox" role="switch" id="l-remote"><span class="st-knob" aria-hidden="true"></span>Allow hosted endpoints</label>
+          <p class="st-warn"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="currentColor"></circle></svg>Hosted APIs bill per token, and nightshift can't cap that. Leave off unless you mean it.</p>
+        </div>
+        <div class="st-actions">
+          <button id="local-test" type="button">Test connection</button>
+          <span id="local-msg" role="status" class="st-status"></span>
+        </div>
+      </section>
+
+      <section class="st-card" id="set-apps" aria-labelledby="set-apps-h">
+        <div class="st-card-head st-card-head-row">
+          <div>
+            <h2 id="set-apps-h">Apps</h2>
+            <p>One per repository. nightshift opens draft pull requests against the base branch and never merges.</p>
+          </div>
+          <button id="icons-sync" type="button">Update Notion icons</button>
+          <button id="app-add" type="button"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>Add app</button>
+        </div>
+        <div id="apps-form" class="st-apps"></div>
+        <div id="icons-msg" class="st-status" role="status"></div>
+      </section>
+
+      <section class="st-card" id="set-scheduling" aria-labelledby="set-scheduling-h">
+        <div class="st-card-head">
+          <h2 id="set-scheduling-h">Scheduling</h2>
+          <p>How much of your subscriptions a night may use, and how hard a run tries.</p>
+        </div>
+        <div class="st-grid">
+          <div class="st-field">
+            <label for="s-stop">Stop at Claude usage (%)</label>
+            <input id="s-stop" type="number" min="1" max="100" step="1">
+            <small>Claude is paused once this much of the window is used.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-max">Max tasks per window</label>
+            <input id="s-max" type="number" min="1" step="1" placeholder="No cap">
+            <small>Leave empty for no cap.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-hours">Window length (hours)</label>
+            <input id="s-hours" type="number" min="1" step="0.5">
+            <small>The length of your plan's usage window.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-fix">Fix rounds per task</label>
+            <input id="s-fix" type="number" min="0" max="5" step="1">
+            <small>Times failing checks go back to the coder before the run fails.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-follow">Follow-up rounds after the PR</label>
+            <input id="s-follow" type="number" min="0" max="10" step="1">
+            <small>Rounds of review comments nightshift answers on its own draft PR. Default 3.</small>
+          </div>
+        </div>
+        <fieldset class="st-fieldset">
+          <legend>Timeouts per agent (minutes)</legend>
+          <div class="st-grid st-timeouts">
+            <div class="st-field">
+              <label for="t-claude">Claude Code</label>
+              <input id="t-claude" type="number" min="1" step="1">
+            </div>
+            <div class="st-field">
+              <label for="t-cursor">Cursor</label>
+              <input id="t-cursor" type="number" min="1" step="1">
+            </div>
+            <div class="st-field">
+              <label for="t-local">Local model</label>
+              <input id="t-local" type="number" min="1" step="1">
+            </div>
+          </div>
+          <small>A job that runs longer is stopped and the run is marked Cut off.</small>
+        </fieldset>
+      </section>
+
+      <section class="st-card" id="set-notifications" aria-labelledby="set-notifications-h">
+        <div class="st-card-head">
+          <h2 id="set-notifications-h">Notifications</h2>
+          <p>Told when a draft PR opens or a run needs you.</p>
+        </div>
+        <label class="st-switch"><input type="checkbox" role="switch" id="n-desktop"><span class="st-knob" aria-hidden="true"></span>System notifications</label>
+        <div class="st-field">
+          <label for="n-ntfy">ntfy topic <span class="st-opt">(optional)</span></label>
+          <input id="n-ntfy" placeholder="pick a long random name">
+          <small>Anyone who knows the topic can read it, so pick a long random name.</small>
+        </div>
+      </section>
+
+      <section class="st-card" id="set-advanced" aria-labelledby="set-advanced-h">
+        <div class="st-card-head st-card-head-row">
+          <div>
+            <h2 id="set-advanced-h">Advanced · raw config</h2>
+            <p>The same settings as JSON. Edit here, then apply to the form.</p>
+          </div>
+          <button id="raw-apply" type="button">Apply JSON to the form</button>
+        </div>
+        <p class="st-help" id="config-path"></p>
+        <label for="raw" class="st-sr">Raw config as JSON</label>
+        <div class="st-json" id="raw-box">
+          <pre id="raw-gutter" aria-hidden="true"></pre>
+          <textarea id="raw" wrap="off" spellcheck="false"></textarea>
+        </div>
+        <div id="raw-status" class="st-status" role="status"></div>
+      </section>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Apps</h2><span><button id="icons-sync">Update Notion icons</button> <button id="app-add">Add app</button></span></div>
-      <p class="small muted" style="margin-top:-6px">Each app's logo is set as the icon of its task pages in Notion. Leave Icon empty to use the logo found in the repo, or give an emoji, an https:// image URL, or an image path in the repo.</p>
-      <div id="apps-form"></div>
-      <div class="small" id="icons-msg"></div>
-    </div>
-
-    <div class="card">
-      <h2>Scheduling</h2>
-      <div class="form">
-        <label class="field"><span>Stop at Claude usage (%)</span><input id="s-stop" type="number" min="1" max="100" step="1"><small>100 = run until Claude Code's own 5-hour limit.</small></label>
-        <label class="field"><span>Max tasks per window</span><input id="s-max" type="number" min="1" step="1" placeholder="No cap"><small>Optional. Empty = no cap.</small></label>
-        <label class="field"><span>Window length (hours)</span><input id="s-hours" type="number" min="1" step="0.5"></label>
-        <label class="field"><span>Fix rounds per task</span><input id="s-fix" type="number" min="0" max="5" step="1"><small>The coding agent fixes after failed checks or review.</small></label>
-        <label class="field"><span>Claude timeout (min)</span><input id="s-ctime" type="number" min="1" step="1"></label>
-        <label class="field"><span>Cursor timeout (min)</span><input id="s-xtime" type="number" min="1" step="1"></label>
-        <label class="field"><span>Local model timeout (min)</span><input id="s-ltime" type="number" min="1" step="1"></label>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Notifications</h2>
-      <div class="form">
-        <label class="check"><input type="checkbox" id="n-desktop"> Desktop notifications</label>
-        <label class="field"><span>ntfy.sh topic (phone push)</span><input id="n-ntfy" placeholder="Optional; pick a long random name"></label>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Advanced · raw config</h2><button id="raw-apply">Apply JSON to the form</button></div>
-      <p class="small muted" style="margin-top:-6px" id="config-path"></p>
-      <textarea id="raw" rows="16" spellcheck="false"></textarea>
-    </div>
-
-    <div class="savebar">
-      <button class="primary" id="save">Save settings</button>
-      <button id="revert">Discard changes</button>
-      <span id="save-msg" class="small muted">Changes apply from the next run.</span>
+    <div class="st-savebar">
+      <span id="save-state" class="st-state" role="status"><i aria-hidden="true"></i><span>All changes saved</span></span>
+      <span id="save-msg" class="st-status"></span>
+      <span class="spacer"></span>
+      <button id="revert" type="button">Discard changes</button>
+      <button class="st-save" id="save" type="button">Save settings</button>
     </div>
   </section>
 </main>

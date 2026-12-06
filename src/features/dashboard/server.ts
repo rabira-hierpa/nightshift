@@ -16,8 +16,10 @@ import { detectAgents, modelFor, resolveRoles, type AgentStatus } from "../agent
 import { listLocalModels } from "../agents/local.js";
 import { ROLES } from "../../shared/agents.js";
 import type { TaskSummary } from "../board/board.js";
+import { dependencyStates, type DependencyState } from "../scheduler/deps.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { startNow } from "../scheduler/ondemand.js";
+import { moveTask } from "../scheduler/move.js";
 import { snapshot } from "../status/snapshot.js";
 import { ASSETS, LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
@@ -41,6 +43,41 @@ export interface DashboardOptions {
 const STATS_BYTES = 8 * 1024 * 1024;
 const BACKLOG_LINES = 400;
 const BOARD_TTL_MS = 60_000;
+
+/** What the server remembers of the board: the last good list, when it was fetched (okAt), and the last error. */
+export interface BoardCache { at: number; okAt?: number; tasks?: TaskSummary[]; error?: string }
+export interface BoardTask extends TaskSummary {
+  /** Depends on as task keys, each with whether it is Done. Only set when the task has dependencies on the board. */
+  deps?: DependencyState[];
+}
+export interface BoardResponse { tasks?: BoardTask[]; error?: string; fetchedAt?: string; statuses?: string[]; notionUrl?: string }
+
+/** Attach deps (keys + Done) for tasks that have dependencies still on the board. */
+export function withDependencies(tasks: TaskSummary[]): BoardTask[] {
+  return tasks.map((t) => {
+    const deps = dependencyStates(t, tasks);
+    return deps.length ? { ...t, deps } : t;
+  });
+}
+
+/** Returns prev while it is fresh (unless force). Otherwise asks the source again; a failure keeps the last list and okAt and records the error. */
+export async function readBoard(prev: BoardCache | undefined, list: () => Promise<TaskSummary[]>, opts: { force?: boolean; ttlMs?: number; now?: () => number } = {}): Promise<BoardCache> {
+  const now = opts.now ?? Date.now;
+  const ttl = opts.ttlMs ?? BOARD_TTL_MS;
+  if (prev && !opts.force && now() - prev.at <= ttl) return prev;
+  try {
+    const tasks = await list();
+    const t = now();
+    return { at: t, okAt: t, tasks };
+  } catch (e) {
+    return { at: now(), okAt: prev?.okAt, tasks: prev?.tasks, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** fetchedAt is when the list shown was fetched (the last good fetch), or undefined if none has worked yet. */
+export function boardResponse(c: BoardCache): BoardResponse {
+  return { tasks: c.tasks && withDependencies(c.tasks), error: c.error, fetchedAt: c.okAt !== undefined ? new Date(c.okAt).toISOString() : undefined };
+}
 
 /** Reads up to maxBytes from the end of a file, dropping a cut-off first line. */
 export function readTail(file: string, maxBytes: number): string[] {
@@ -75,7 +112,7 @@ function authorized(req: IncomingMessage, url: URL, token: string | undefined): 
 }
 
 /**
- * Guards the one state-changing route against other websites posting to the local dashboard:
+ * Guards the state-changing routes against other websites posting to the local dashboard:
  * the custom header forces a CORS preflight (which this server never approves), and Origin, when sent, must be this host.
  */
 function sameOrigin(req: IncomingMessage): boolean {
@@ -136,6 +173,8 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   const reload = (): void => {
     ({ cfg, store, board, configPath } = createContext());
     boardCache = undefined;
+    statusOrder = undefined;
+    notionUrl = undefined;
     agentsCache = undefined;
   };
   const appInfo = (): unknown[] =>
@@ -143,17 +182,37 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
       const icon = appIcon(a);
       return { name: a.name, githubRepo: a.githubRepo, baseBranch: a.baseBranch, icon: icon ? (icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "image" }) : undefined };
     });
-  let boardCache: { at: number; tasks?: TaskSummary[]; error?: string } | undefined;
+  let boardCache: BoardCache | undefined;
+  let statusOrder: { at: number; list: string[] } | undefined;
+  let notionUrl: string | undefined;
 
-  async function boardTasks(): Promise<{ tasks?: TaskSummary[]; error?: string; fetchedAt?: string }> {
-    if (!boardCache || Date.now() - boardCache.at > BOARD_TTL_MS) {
+  async function boardStatuses(force: boolean): Promise<string[] | undefined> {
+    if (!board.statusOptions) return undefined;
+    if (!force && statusOrder && Date.now() - statusOrder.at <= BOARD_TTL_MS) return statusOrder.list;
+    try {
+      statusOrder = { at: Date.now(), list: await board.statusOptions() };
+    } catch {
+      /* keep the last order */
+    }
+    return statusOrder?.list;
+  }
+
+  async function boardLink(): Promise<string | undefined> {
+    if (!board.boardUrl) return undefined;
+    if (notionUrl === undefined) {
       try {
-        boardCache = { at: Date.now(), tasks: await board.listTasks() };
-      } catch (e) {
-        boardCache = { at: Date.now(), tasks: boardCache?.tasks, error: e instanceof Error ? e.message : String(e) };
+        notionUrl = await board.boardUrl();
+      } catch {
+        /* try again next time */
       }
     }
-    return { tasks: boardCache.tasks, error: boardCache.error, fetchedAt: new Date(boardCache.at).toISOString() };
+    return notionUrl || undefined;
+  }
+
+  async function boardTasks(force = false): Promise<BoardResponse> {
+    const [c, statuses, link] = await Promise.all([readBoard(boardCache, () => board.listTasks(), { force }), boardStatuses(force), boardLink()]);
+    boardCache = c;
+    return { ...boardResponse(c), statuses: statuses?.length ? statuses : undefined, notionUrl: link };
   }
 
   function streamLog(req: IncomingMessage, res: ServerResponse): void {
@@ -276,8 +335,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
           return json(res, await syncTaskIcons(cfg, board, { force: url.searchParams.has("force") }));
         case "/api/board":
-          if (url.searchParams.has("refresh")) boardCache = undefined;
-          json(res, await boardTasks());
+          json(res, await boardTasks(url.searchParams.has("refresh")));
           return;
         case "/api/reset":
           if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
@@ -292,6 +350,19 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
             const r = await startNow(store, board, url.searchParams.get("task") ?? undefined);
             boardCache = undefined;
             return json(res, r);
+          } catch (e) {
+            return json(res, { error: e instanceof Error ? e.message : String(e) }, 400);
+          }
+        }
+        case "/api/task/status": {
+          // Drag and drop on the Board: set a task's Status in the source. Body: { task: <pageId|NS-12>, status }.
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          try {
+            const task = await moveTask(board, await readJson(req));
+            boardCache = undefined;
+            store.log(`${task.key}: moved to ${task.status} from the dashboard`);
+            return json(res, { ok: true, task });
           } catch (e) {
             return json(res, { error: e instanceof Error ? e.message : String(e) }, 400);
           }
