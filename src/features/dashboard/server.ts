@@ -16,6 +16,7 @@ import { detectAgents, modelFor, resolveRoles, type AgentStatus } from "../agent
 import { listLocalModels } from "../agents/local.js";
 import { ROLES } from "../../shared/agents.js";
 import type { TaskSummary } from "../board/board.js";
+import { dependencyStates, type DependencyState } from "../scheduler/deps.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { startNow } from "../scheduler/ondemand.js";
 import { moveTask } from "../scheduler/move.js";
@@ -45,7 +46,19 @@ const BOARD_TTL_MS = 60_000;
 
 /** What the server remembers of the board: the last good list, when it was fetched (okAt), and the last error. */
 export interface BoardCache { at: number; okAt?: number; tasks?: TaskSummary[]; error?: string }
-export interface BoardResponse { tasks?: TaskSummary[]; error?: string; fetchedAt?: string; statuses?: string[] }
+export interface BoardTask extends TaskSummary {
+  /** Depends on as task keys, each with whether it is Done. Only set when the task has dependencies on the board. */
+  deps?: DependencyState[];
+}
+export interface BoardResponse { tasks?: BoardTask[]; error?: string; fetchedAt?: string; statuses?: string[]; notionUrl?: string }
+
+/** Attach deps (keys + Done) for tasks that have dependencies still on the board. */
+export function withDependencies(tasks: TaskSummary[]): BoardTask[] {
+  return tasks.map((t) => {
+    const deps = dependencyStates(t, tasks);
+    return deps.length ? { ...t, deps } : t;
+  });
+}
 
 /** Returns prev while it is fresh (unless force). Otherwise asks the source again; a failure keeps the last list and okAt and records the error. */
 export async function readBoard(prev: BoardCache | undefined, list: () => Promise<TaskSummary[]>, opts: { force?: boolean; ttlMs?: number; now?: () => number } = {}): Promise<BoardCache> {
@@ -63,7 +76,7 @@ export async function readBoard(prev: BoardCache | undefined, list: () => Promis
 
 /** fetchedAt is when the list shown was fetched (the last good fetch), or undefined if none has worked yet. */
 export function boardResponse(c: BoardCache): BoardResponse {
-  return { tasks: c.tasks, error: c.error, fetchedAt: c.okAt !== undefined ? new Date(c.okAt).toISOString() : undefined };
+  return { tasks: c.tasks && withDependencies(c.tasks), error: c.error, fetchedAt: c.okAt !== undefined ? new Date(c.okAt).toISOString() : undefined };
 }
 
 /** Reads up to maxBytes from the end of a file, dropping a cut-off first line. */
@@ -161,6 +174,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
     ({ cfg, store, board, configPath } = createContext());
     boardCache = undefined;
     statusOrder = undefined;
+    notionUrl = undefined;
     agentsCache = undefined;
   };
   const appInfo = (): unknown[] =>
@@ -170,6 +184,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
     });
   let boardCache: BoardCache | undefined;
   let statusOrder: { at: number; list: string[] } | undefined;
+  let notionUrl: string | undefined;
 
   async function boardStatuses(force: boolean): Promise<string[] | undefined> {
     if (!board.statusOptions) return undefined;
@@ -182,10 +197,22 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
     return statusOrder?.list;
   }
 
+  async function boardLink(): Promise<string | undefined> {
+    if (!board.boardUrl) return undefined;
+    if (notionUrl === undefined) {
+      try {
+        notionUrl = await board.boardUrl();
+      } catch {
+        /* try again next time */
+      }
+    }
+    return notionUrl || undefined;
+  }
+
   async function boardTasks(force = false): Promise<BoardResponse> {
-    const [c, statuses] = await Promise.all([readBoard(boardCache, () => board.listTasks(), { force }), boardStatuses(force)]);
+    const [c, statuses, link] = await Promise.all([readBoard(boardCache, () => board.listTasks(), { force }), boardStatuses(force), boardLink()]);
     boardCache = c;
-    return { ...boardResponse(c), statuses: statuses?.length ? statuses : undefined };
+    return { ...boardResponse(c), statuses: statuses?.length ? statuses : undefined, notionUrl: link };
   }
 
   function streamLog(req: IncomingMessage, res: ServerResponse): void {
