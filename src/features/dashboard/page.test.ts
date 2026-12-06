@@ -156,6 +156,84 @@ describe("overview tab", () => {
   });
 });
 
+describe("board tab", () => {
+  const boardHtml = PAGE.slice(PAGE.indexOf('id="view-board"'), PAGE.indexOf('id="view-settings"'));
+  const boardJs = ASSETS["/assets/board.js"]!.body.toString("utf8");
+  const dashboardCss = ASSETS["/assets/dashboard.css"]!.body.toString("utf8");
+
+  it("has the Board ids, subtitle, search label, switch, and Try again", () => {
+    for (const id of [
+      "app-filters", "board-search", "board-priority", "board-done", "board-refresh",
+      "board-meta", "kanban", "board-error", "board-retry", "board-error-text",
+    ]) {
+      expect(boardHtml).toContain(`id="${id}"`);
+    }
+    expect(boardHtml).toContain("Mirrors your Notion board. Move tasks in Notion, or start one from here.");
+    expect(boardHtml).toContain('<label for="board-search"');
+    expect(boardHtml).toMatch(/id="board-done"[^>]*role="switch"|role="switch"[^>]*id="board-done"/);
+    expect(boardHtml).toContain("Try again");
+  });
+
+  it("board.js has empty state, last-copy banner, refresh, and card copy", () => {
+    for (const needle of [
+      "Nothing here",
+      "showing the last copy from",
+      "?refresh=1",
+      "not run yet",
+      "edited ",
+      "aria-pressed",
+      "bd-reason",
+    ]) {
+      expect(boardJs).toContain(needle);
+    }
+  });
+
+  it("boardLiveText maps phase to agent and duration", () => {
+    const roleMatch = boardJs.match(/^const BOARD_PHASE_ROLE = .+$/m);
+    const fnMatch = boardJs.match(/function boardLiveText[\s\S]*?\n}\n/);
+    expect(roleMatch).toBeTruthy();
+    expect(fnMatch).toBeTruthy();
+    const fmtDur = (ms: number | null | undefined) => {
+      if (ms == null) return "—";
+      const m = Math.round(ms / 60000);
+      if (m < 1) return Math.round(ms / 1000) + "s";
+      if (m < 60) return m + "m";
+      if (m < 2880) return Math.floor(m / 60) + "h " + (m % 60) + "m";
+      return Math.round(m / 1440) + "d";
+    };
+    const AGENT_LABELS = { claude: "Claude Code", cursor: "Cursor", local: "Local model" };
+    const boardLiveText = new Function(
+      "fmtDur",
+      "AGENT_LABELS",
+      roleMatch![0] + "\n" + fnMatch![0] + "; return boardLiveText;",
+    )(fmtDur, AGENT_LABELS) as (run: { phase?: string; startedAt: string }, jobs: Record<string, { agent: string }> | undefined, now: number) => string;
+    const now = Date.parse("2026-12-06T12:00:00Z");
+    const started = new Date(now - 4 * 60_000).toISOString();
+    expect(boardLiveText({ phase: "coding", startedAt: started }, { code: { agent: "cursor" } }, now)).toBe("coding with Cursor · 4m");
+    expect(boardLiveText({ phase: "planning", startedAt: started }, { plan: { agent: "claude" } }, now)).toBe("planning with Claude Code · 4m");
+    expect(boardLiveText({ phase: "coding", startedAt: started }, undefined, now)).toBe("coding · 4m");
+  });
+
+  it("Board CSS block is scoped to #view-board or bd- classes", () => {
+    const start = dashboardCss.indexOf("/* Board */");
+    const end = dashboardCss.indexOf("/* Settings */", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const slice = dashboardCss.slice(start, end);
+    expect(slice).toContain("prefers-reduced-motion");
+    expect(slice).toContain("-webkit-line-clamp: 2");
+    expect(slice).toContain("bdPulse");
+    for (const line of slice.split("\n")) {
+      if (!/[{}]/.test(line) && !line.trim()) continue;
+      const trimmed = line.replace(/^\s+/, "");
+      if (!trimmed || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("//")) continue;
+      if (line.includes("{") || /^\s*@media/.test(line) || /^\s*@keyframes/.test(line) || /^\s*}/.test(line)) {
+        expect(line).toMatch(/^(#view-board|\.bd-|@media|@keyframes|\}|\s)/);
+      }
+    }
+  });
+});
+
 describe("serveAsset", () => {
   it("serves known assets and 404s unknown or traversal paths", async () => {
     const server = createServer((req, res) => {
