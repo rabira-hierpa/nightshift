@@ -164,6 +164,6 @@ $("run-now").onclick = () => startRun(undefined, undefined, $("run-now"));
 document.addEventListener("DOMContentLoaded", () => {
   show(); loadSummary(); loadBoard(false); connectLog();
   setInterval(loadSummary, 15000);
-  setInterval(() => loadBoard(false), 60000);
+  setInterval(() => { if (!document.hidden) loadBoard(true); }, 60000);
 });
 

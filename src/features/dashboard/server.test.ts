@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
-import { boardResponse, readBoard, type BoardCache } from "./server.js";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { AddressInfo } from "node:net";
+import type { Config } from "../../shared/config.js";
+import { StateStore } from "../../shared/state.js";
+import type { TaskSource } from "../board/source.js";
 import type { TaskSummary } from "../board/board.js";
+import { boardResponse, readBoard, startDashboard, type BoardCache } from "./server.js";
 
 const task = (key: string): TaskSummary => ({
   pageId: key,
@@ -87,3 +94,112 @@ describe("readBoard / boardResponse", () => {
     expect(c.okAt).toBe(t0 + 1);
   });
 });
+
+describe("POST /api/task/status", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ns-"));
+  const tasks: TaskSummary[] = [
+    {
+      pageId: "page-1",
+      key: "NS-1",
+      title: "One",
+      app: "App",
+      status: "Backlog",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      url: "https://example.com/1",
+    },
+  ];
+  const fakeBoard = {
+    listTasks: vi.fn(async () => tasks.map((t) => ({ ...t }))),
+    update: vi.fn(async () => {}),
+    statusOptions: vi.fn(async () => ["Done", "Backlog", "Ready", "Blocked", "In review"]),
+  } as unknown as TaskSource;
+  let server: Awaited<ReturnType<typeof startDashboard>>;
+  let base: string;
+
+  const post = (body: unknown, headers: Record<string, string> = { "x-nightshift": "1" }) =>
+    fetch(`${base}/api/task/status`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+
+  beforeAll(async () => {
+    server = await startDashboard(
+      {
+        configPath: join(tmp, "c.json"),
+        cfg: { apps: [], roles: {} } as unknown as Config,
+        store: new StateStore(tmp),
+        board: fakeBoard,
+      },
+      { host: "127.0.0.1", port: 0 },
+    );
+    const { port } = server.address() as AddressInfo;
+    base = `http://127.0.0.1:${port}`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  it("refuses without x-nightshift", async () => {
+    const r = await post({ task: "NS-1", status: "Ready" }, {});
+    expect(r.status).toBe(403);
+  });
+
+  it("GET gives 405", async () => {
+    const r = await fetch(`${base}/api/task/status`, { headers: { "x-nightshift": "1" } });
+    expect(r.status).toBe(405);
+  });
+
+  it("rejects a nightshift-owned status with 400", async () => {
+    const r = await post({ task: "NS-1", status: "Coding" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toMatch(/set by nightshift/);
+  });
+
+  it("invalid JSON gives 400", async () => {
+    const r = await post("{", { "x-nightshift": "1", "content-type": "application/json" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBeTruthy();
+  });
+
+  it("valid move returns 200 and calls update", async () => {
+    vi.mocked(fakeBoard.update).mockClear();
+    const r = await post({ task: "NS-1", status: "Ready" });
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body).toMatchObject({ ok: true, task: { status: "Ready" } });
+    expect(fakeBoard.update).toHaveBeenCalled();
+  });
+
+  it("foreign Origin gives 403", async () => {
+    const r = await post(
+      { task: "NS-1", status: "Ready" },
+      { "x-nightshift": "1", origin: "https://evil.example" },
+    );
+    expect(r.status).toBe(403);
+  });
+
+  it("Notion refusal becomes 400 with the message", async () => {
+    vi.mocked(fakeBoard.update).mockRejectedValueOnce(new Error("notion said no"));
+    tasks[0]!.status = "Backlog";
+    const r = await post({ task: "NS-1", status: "Blocked" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe("notion said no");
+  });
+
+  it("clears the board cache after a move", async () => {
+    vi.mocked(fakeBoard.listTasks).mockClear();
+    tasks[0]!.status = "Backlog";
+    await post({ task: "NS-1", status: "In review" });
+    vi.mocked(fakeBoard.listTasks).mockClear();
+    await fetch(`${base}/api/board`);
+    expect(fakeBoard.listTasks).toHaveBeenCalled();
+  });
+
+  it("/api/board returns statuses from statusOptions", async () => {
+    const r = await fetch(`${base}/api/board?refresh=1`);
+    const body = await r.json();
+    expect(body.statuses).toEqual(["Done", "Backlog", "Ready", "Blocked", "In review"]);
+  });
+});
+

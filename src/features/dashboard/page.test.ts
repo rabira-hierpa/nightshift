@@ -217,14 +217,15 @@ describe("board tab", () => {
   it("has the Board ids, subtitle, search label, switch, and Try again", () => {
     for (const id of [
       "app-filters", "board-search", "board-priority", "board-done", "board-refresh",
-      "board-meta", "kanban", "board-error", "board-retry", "board-error-text",
+      "board-reset-cols", "board-meta", "kanban", "board-error", "board-retry", "board-error-text",
     ]) {
       expect(boardHtml).toContain(`id="${id}"`);
     }
-    expect(boardHtml).toContain("Mirrors your Notion board. Move tasks in Notion, or start one from here.");
+    expect(boardHtml).toContain("Mirrors your Notion board. Drag a card to move it in Notion, or start one from here.");
     expect(boardHtml).toContain('<label for="board-search"');
     expect(boardHtml).toMatch(/id="board-done"[^>]*role="switch"|role="switch"[^>]*id="board-done"/);
     expect(boardHtml).toContain("Try again");
+    expect(boardHtml).toMatch(/id="board-reset-cols"[^>]*title="[^"]*Notion's API can't/);
   });
 
   it("board.js has empty state, last-copy banner, refresh, and card copy", () => {
@@ -236,6 +237,11 @@ describe("board tab", () => {
       "edited ",
       "aria-pressed",
       "bd-reason",
+      "/api/task/status",
+      "Move to",
+      "pointerdown",
+      "localStorage",
+      "bd-drop-ok",
     ]) {
       expect(boardJs).toContain(needle);
     }
@@ -255,6 +261,19 @@ describe("board tab", () => {
     expect(boardStatusFilter("#board/nope")).toBe("");
     expect(boardStatusFilter("#overview/blocked")).toBe("");
     expect(boardStatusFilter("")).toBe("");
+  });
+
+  it("boardColumnOrder merges saved order with the Notion base", () => {
+    const fnMatch = boardJs.match(/function boardColumnOrder[\s\S]*?\n}\n/);
+    expect(fnMatch).toBeTruthy();
+    const boardColumnOrder = new Function(fnMatch![0] + "; return boardColumnOrder;")() as (
+      base: string[],
+      saved: unknown,
+    ) => string[];
+    expect(boardColumnOrder(["A", "B", "C"], null)).toEqual(["A", "B", "C"]);
+    expect(boardColumnOrder(["A", "B", "C"], ["C", "A"])).toEqual(["C", "A", "B"]);
+    expect(boardColumnOrder(["A", "B", "C"], ["X", "B"])).toEqual(["B", "A", "C"]);
+    expect(boardColumnOrder(["A", "B", "C"], "nope")).toEqual(["A", "B", "C"]);
   });
 
   it("boardLiveText maps phase to agent and duration", () => {
