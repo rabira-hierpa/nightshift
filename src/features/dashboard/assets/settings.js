@@ -2,7 +2,7 @@
 
 // ───── Settings ─────
 let draft, saved, modelLists = { claude: [], cursor: [], local: [] }, agentStatus = [];
-let stOpenApp = 0, stObs = null, stNavIgnoreUntil = 0;
+let stOpenApp = 0, stObs = null, stNavIgnoreUntil = 0, stDrag = null;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const setIn = (obj, path, value) => {
   const keys = path.split("."); let o = obj;
@@ -25,6 +25,7 @@ const AGENT_ICON = {
   local: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="none" stroke="#c9cad0" stroke-width="1.2"></rect><path d="M6.5 2v2M9.5 2v2M6.5 12v2M9.5 12v2M2 6.5h2M2 9.5h2M12 6.5h2M12 9.5h2" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round"></path></svg>',
 };
 const CHEVRON_UP = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2L3.5 5l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+const GRIP = '<svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true"><circle cx="2" cy="2" r="1" fill="currentColor"></circle><circle cx="6" cy="2" r="1" fill="currentColor"></circle><circle cx="2" cy="6" r="1" fill="currentColor"></circle><circle cx="6" cy="6" r="1" fill="currentColor"></circle><circle cx="2" cy="10" r="1" fill="currentColor"></circle><circle cx="6" cy="10" r="1" fill="currentColor"></circle></svg>';
 const CHEVRON_DOWN = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 const CHIP_X = '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
 
@@ -68,11 +69,32 @@ function renderAgents() {
   }));
 }
 
-function stMove(role, i) {
-  const list = roleOrder(role).slice();
-  const tmp = list[i - 1]; list[i - 1] = list[i]; list[i] = tmp;
+function stReorder(list, from, to) {
+  const out = list.slice();
+  if (from === to || from < 0 || to < 0 || from >= out.length || to >= out.length) return out;
+  const [item] = out.splice(from, 1);
+  out.splice(to, 0, item);
+  return out;
+}
+
+function stDropIndex(rects, x, y) {
+  let n = 0;
+  for (const r of rects) {
+    if (y > r.bottom || (y >= r.top && y <= r.bottom && x > (r.left + r.right) / 2)) n++;
+  }
+  return n;
+}
+
+function stOrderAnnouncement(roleLabel, labels) {
+  return roleLabel + " order: " + labels.map((l, i) => (i + 1) + " " + l).join(", ") + ".";
+}
+
+function stMoveTo(role, from, to, focus) {
+  const list = stReorder(roleOrder(role), from, to);
   setIn(draft, "roles." + role, list);
   renderJobs(); syncRaw();
+  const live = $("jobs-live"); if (live) live.textContent = stOrderAnnouncement(ROLE_LABELS[role], list.map((id) => AGENT_LABELS[id]));
+  if (focus) $("jobs-form").querySelector('[data-up-role="' + role + '"][data-up-i="' + Math.max(to, 1) + '"]')?.focus();
 }
 
 function renderJobs() {
@@ -85,22 +107,80 @@ function renderJobs() {
       : '<div class="st-job-now bad">no agent available</div>';
     const lis = order.map((id, i) => {
       const off = !agentOn(id);
-      return '<li><span class="st-ord-n">' + (i + 1) + "</span>" + esc(AGENT_LABELS[id]) +
-        (off ? '<span class="st-ord-tag">· off</span>' : "") +
+      const st = agentStatus.find((a) => a.id === id);
+      const missing = !off && st && !st.available;
+      const dim = off || missing;
+      return '<li data-i="' + i + '" class="' + (dim ? "st-ord-dim" : "") + (stDrag && stDrag.role === role && stDrag.from === i ? " st-dragging" : "") + '">' +
+        '<span class="st-ord-grip" data-grip-role="' + role + '" data-grip-i="' + i + '" aria-hidden="true" title="Drag to reorder">' + GRIP + "</span>" +
+        '<span class="st-ord-n">' + (i + 1) + "</span>" + esc(AGENT_LABELS[id]) +
+        (off ? '<span class="st-ord-tag">· off</span>' : missing ? '<span class="st-ord-tag">· not available</span>' : "") +
         (i > 0 ? '<button type="button" data-up-role="' + role + '" data-up-i="' + i + '" aria-label="Move ' + AGENT_LABELS[id] + " earlier for " + ROLE_LABELS[role] + '">' + CHEVRON_UP + "</button>" : '<span class="st-ord-pad" aria-hidden="true"></span>') +
         "</li>";
     }).join("");
     const modelVal = (draft.agents && draft.agents[first] && draft.agents[first].models && draft.agents[first].models[role]) || "";
     return '<div class="st-job"><div class="st-job-name"><strong>' + ROLE_LABELS[role] + "</strong>" + nowLine + "</div>" +
-      '<ol class="st-order" aria-label="' + ROLE_LABELS[role] + ': agents to try, in order">' + lis + "</ol>" +
+      '<ol class="st-order" data-role="' + role + '" aria-label="' + ROLE_LABELS[role] + ': agents to try, in order">' + lis + "</ol>" +
       '<div class="st-job-model"><label class="st-sr" for="model-' + role + '">' + ROLE_LABELS[role] + ' model</label>' +
       '<input id="model-' + role + '" list="models-' + first + '" data-model-agent="' + first + '" data-model-role="' + role + '" value="' + esc(modelVal) + '" placeholder="' + esc(AGENT_LABELS[first]) + ' default"></div></div>';
   }).join("");
-  $("jobs-form").querySelectorAll("[data-up-role]").forEach((el) => (el.onclick = () => stMove(el.dataset.upRole, +el.dataset.upI)));
+  $("jobs-form").querySelectorAll("[data-up-role]").forEach((el) => (el.onclick = () => stMoveTo(el.dataset.upRole, +el.dataset.upI, +el.dataset.upI - 1, true)));
   $("jobs-form").querySelectorAll("[data-model-agent]").forEach((el) => el.addEventListener("input", () => {
     setIn(draft, "agents." + el.dataset.modelAgent + ".models." + el.dataset.modelRole, el.value.trim() || undefined); syncRaw();
   }));
 }
+
+function stClearDrop() {
+  $("jobs-form").querySelectorAll(".st-drop-before, .st-drop-after").forEach((el) => {
+    el.classList.remove("st-drop-before", "st-drop-after");
+  });
+}
+
+function stDragEnd() {
+  stClearDrop();
+  $("jobs-form").querySelector("li.st-dragging")?.classList.remove("st-dragging");
+  $("jobs-form").classList.remove("st-reordering");
+  stDrag = null;
+}
+
+$("jobs-form").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const g = e.target.closest("[data-grip-role]");
+  if (!g) return;
+  e.preventDefault();
+  stDrag = { role: g.dataset.gripRole, from: +g.dataset.gripI, to: +g.dataset.gripI, pointerId: e.pointerId };
+  try { g.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  g.closest("li")?.classList.add("st-dragging");
+  $("jobs-form").classList.add("st-reordering");
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (!stDrag || e.pointerId !== stDrag.pointerId) return;
+  const ol = $("jobs-form").querySelector('.st-order[data-role="' + stDrag.role + '"]');
+  if (!ol) return;
+  const others = [...ol.children].filter((li) => +li.dataset.i !== stDrag.from);
+  stDrag.to = stDropIndex(others.map((li) => li.getBoundingClientRect()), e.clientX, e.clientY);
+  stClearDrop();
+  if (stDrag.to !== stDrag.from) {
+    if (stDrag.to < others.length) others[stDrag.to].classList.add("st-drop-before");
+    else if (others.length) others[others.length - 1].classList.add("st-drop-after");
+  }
+});
+
+window.addEventListener("pointerup", (e) => {
+  if (!stDrag || e.pointerId !== stDrag.pointerId) return;
+  const { role, from, to } = stDrag;
+  stDragEnd();
+  if (to !== from) stMoveTo(role, from, to);
+});
+
+window.addEventListener("pointercancel", (e) => {
+  if (!stDrag || e.pointerId !== stDrag.pointerId) return;
+  stDragEnd();
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && stDrag) stDragEnd();
+});
 
 async function loadAgents(refresh) {
   try {
