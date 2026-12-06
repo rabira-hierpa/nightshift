@@ -3,11 +3,13 @@
  * always-on dashboard. Each OS backend (launchd, systemd, cron, Windows Task Scheduler) turns
  * a JobSpec into its own files and commands.
  */
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, isAbsolute, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { findOnPath } from "../../shared/proc.js";
+import { packageRoot } from "../../shared/config.js";
+
+export { packageRoot } from "../../shared/config.js";
 
 export interface JobSpec {
   label: string;
@@ -41,8 +43,10 @@ export interface Scheduler {
   status(label: string): Promise<ScheduleStatus>;
 }
 
-/** The nightshift folder: three levels up from dist/features/schedule (or src/features/schedule). */
-export const packageRoot = (): string => fileURLToPath(new URL("../../../", import.meta.url)).replace(/[\\/]$/, "");
+/** True when the path is under npm's npx cache (cleared at any time). */
+export const isNpxCache = (p: string): boolean => /[\\/]_npx[\\/]/.test(p);
+
+const packageName = (): string => (JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as { name: string }).name;
 
 const POSIX_DEFAULTS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 
@@ -74,6 +78,13 @@ export function jobPath(programs: string[], terminalPath = process.env.PATH ?? "
 
 export function defaultJob(opts: { label: string; configPath: string; logDir: string; intervalSeconds: number; dashboardPort?: number; programs: string[] }): JobSpec {
   const dir = packageRoot();
+  if (isNpxCache(dir)) {
+    throw new Error(
+      "nightshift is running from the npx cache, which npm can clear at any time. Install it first: npm install -g " +
+        packageName() +
+        ", then run: nightshift install",
+    );
+  }
   const cli = resolve(dir, "dist", "cli.js");
   if (!existsSync(cli)) throw new Error(`${cli} is missing: run \`npm run build\` first.`);
   return {

@@ -11,7 +11,8 @@
     "status": "node dist/cli.js status",
     "dashboard": "node dist/cli.js dashboard",
     "setup": "node dist/cli.js setup",
-    "skill:zip": "node scripts/build.mjs && node scripts/pack-skill.mjs"
+    "skill:zip": "node scripts/build.mjs && node scripts/pack-skill.mjs",
+    "prepack": "npm run build"
   },
   "license": "MIT",
   "dependencies": {
@@ -25,12 +26,31 @@
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
   },
-  "private": true,
   "type": "module",
   "bin": {
     "nightshift": "dist/cli.js"
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rabira-hierpa/nightshift.git"
+  },
+  "homepage": "https://nightshift.rzcodes.com",
+  "bugs": {
+    "url": "https://github.com/rabira-hierpa/nightshift/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "cursor",
+    "agents",
+    "notion",
+    "github",
+    "cli"
+  ]
 }

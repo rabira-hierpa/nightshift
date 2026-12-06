@@ -1,5 +1,6 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { migrateConfig, parseConfig } from "./config.js";
+import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
 import { agentEnv, findOnPath } from "./proc.js";
 import { emptyState, recordFollowUp } from "./state.js";
@@ -54,6 +55,29 @@ describe("config", () => {
         apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-org/my-app" }],
       }),
     ).toThrow();
+  });
+
+  it("isInstalledPackage detects node_modules installs", () => {
+    expect(isInstalledPackage("/Users/me/.npm/_npx/abc/node_modules/nightshift")).toBe(true);
+    expect(isInstalledPackage("/usr/local/lib/node_modules/@rabira-hierpa/nightshift")).toBe(true);
+    expect(isInstalledPackage("C:\\Users\\me\\AppData\\npm-cache\\_npx\\x\\node_modules\\nightshift")).toBe(true);
+    expect(isInstalledPackage("/Users/me/code/nightshift")).toBe(false);
+  });
+
+  it("configDir uses ~/.nightshift for installs and the root for clones", () => {
+    expect(configDir("/x/.npm/_npx/a/node_modules/nightshift", "/home/me")).toBe(join("/home/me", ".nightshift"));
+    expect(configDir("/code/nightshift", "/home/me")).toBe("/code/nightshift");
+  });
+
+  it("defaultConfigPath honors NIGHTSHIFT_CONFIG", () => {
+    const prev = process.env.NIGHTSHIFT_CONFIG;
+    process.env.NIGHTSHIFT_CONFIG = "/tmp/custom-nightshift.config.json";
+    try {
+      expect(defaultConfigPath()).toBe("/tmp/custom-nightshift.config.json");
+    } finally {
+      if (prev === undefined) delete process.env.NIGHTSHIFT_CONFIG;
+      else process.env.NIGHTSHIFT_CONFIG = prev;
+    }
   });
 });
 
