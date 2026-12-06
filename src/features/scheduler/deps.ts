@@ -8,10 +8,20 @@ import type { TaskSummary } from "../board/board.js";
 
 const id = (pageId: string): string => pageId.replace(/-/g, "").toLowerCase();
 
+export interface DependencyState { key: string; done: boolean }
+
+/** Each dependency on the board as its key and whether it is Done. Ids not on the board are dropped (treated as met). */
+export function dependencyStates(task: TaskSummary, all: TaskSummary[]): DependencyState[] {
+  const byId = new Map(all.map((t) => [id(t.pageId), t]));
+  return (task.dependsOn ?? [])
+    .map((d) => byId.get(id(d)))
+    .filter((d): d is TaskSummary => !!d)
+    .map((d) => ({ key: d.key, done: d.status === "Done" }));
+}
+
 /** The keys of the tasks `task` still waits on. A dependency that is no longer on the board counts as met. */
 export function unmetDependencies(task: TaskSummary, all: TaskSummary[]): string[] {
-  const byId = new Map(all.map((t) => [id(t.pageId), t]));
-  return (task.dependsOn ?? []).map((d) => byId.get(id(d))).filter((d): d is TaskSummary => !!d && d.status !== "Done").map((d) => d.key);
+  return dependencyStates(task, all).filter((d) => !d.done).map((d) => d.key);
 }
 
 const rank = (p?: string): string => p || "P9";

@@ -72,6 +72,8 @@ export interface TaskSource {
   ensureAppOptions?(names: string[]): Promise<string[]>;
   /** Optional, Notion only: the Status property's options, in Notion's order. */
   statusOptions?(): Promise<string[]>;
+  /** Optional, Notion only: a link to the task database, for the dashboard's Open in Notion. */
+  boardUrl?(): Promise<string>;
 }
 
 export async function countTasksByStatus(src: Pick<TaskSource, "listTasks">): Promise<Record<string, number>> {

@@ -1029,6 +1029,8 @@ button.danger { color: var(--critical); }
 .bd-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
 .bd-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
 .bd-sub { font-size: 13px; color: var(--muted); }
+.bd-notion { margin-left: auto; font-size: 13px; }
+.bd-notion[hidden] { display: none; }
 .bd-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px 10px 14px; border: 1px solid rgba(212, 91, 91, .4); background: rgba(212, 91, 91, .07); border-radius: 10px; font-size: 13px; }
 .bd-banner[hidden] { display: none; }
 .bd-banner b { font-weight: 600; color: var(--bad-2); }
@@ -1079,9 +1081,14 @@ button.danger { color: var(--critical); }
 .bd-live { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--ok); }
 .bd-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; animation: nsBreathe 1.6s ease-in-out infinite; }
 .bd-reason { margin: 0; font-size: 12px; line-height: 1.45; color: var(--bad-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bd-waits { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .bd-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--muted); }
 .bd-ran { margin-left: auto; font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.bd-start-wrap { align-self: flex-start; }
 .bd-start { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--line-2); border-radius: 7px; background: #15171b; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; }
+.bd-start:disabled { opacity: .5; cursor: not-allowed; }
+.bd-more { height: 32px; border: 1px dashed var(--line-2); border-radius: 8px; background: transparent; color: var(--text-2, #c9cad0); font-size: 12.5px; cursor: pointer; }
+.bd-more:hover, .bd-more:focus-visible { border-color: #2c2e34; color: var(--text); }
 .bd-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .bd-card[data-drag] { cursor: grab; }
 .bd-card.dragging { opacity: .4; }

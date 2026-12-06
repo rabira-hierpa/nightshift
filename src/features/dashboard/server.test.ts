@@ -7,7 +7,7 @@ import type { Config } from "../../shared/config.js";
 import { StateStore } from "../../shared/state.js";
 import type { TaskSource } from "../board/source.js";
 import type { TaskSummary } from "../board/board.js";
-import { boardResponse, readBoard, startDashboard, type BoardCache } from "./server.js";
+import { boardResponse, readBoard, startDashboard, withDependencies, type BoardCache } from "./server.js";
 
 const task = (key: string): TaskSummary => ({
   pageId: key,
@@ -93,6 +93,22 @@ describe("readBoard / boardResponse", () => {
     expect(c.tasks).toEqual([task("NS-9")]);
     expect(c.okAt).toBe(t0 + 1);
   });
+
+  it("withDependencies maps Depends on to keys with done flags", () => {
+    const done = { ...task("NS-1"), pageId: "page-1", status: "Done" };
+    const ready = { ...task("NS-2"), pageId: "page-2", status: "Ready" };
+    const waiting = { ...task("NS-3"), pageId: "page-3", dependsOn: ["page-1", "page-2"] };
+    const plain = task("NS-4");
+    const out = withDependencies([done, ready, waiting, plain]);
+    expect(out[2]).toMatchObject({
+      key: "NS-3",
+      deps: [
+        { key: "NS-1", done: true },
+        { key: "NS-2", done: false },
+      ],
+    });
+    expect(out[3]).not.toHaveProperty("deps");
+  });
 });
 
 describe("POST /api/task/status", () => {
@@ -108,11 +124,23 @@ describe("POST /api/task/status", () => {
       updatedAt: "2026-01-01T00:00:00Z",
       url: "https://example.com/1",
     },
+    {
+      pageId: "page-2",
+      key: "NS-2",
+      title: "Two",
+      app: "App",
+      status: "Ready",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+      url: "https://example.com/2",
+      dependsOn: ["page-1"],
+    },
   ];
   const fakeBoard = {
     listTasks: vi.fn(async () => tasks.map((t) => ({ ...t }))),
     update: vi.fn(async () => {}),
     statusOptions: vi.fn(async () => ["Done", "Backlog", "Ready", "Blocked", "In review"]),
+    boardUrl: vi.fn(async () => "https://www.notion.so/abc"),
   } as unknown as TaskSource;
   let server: Awaited<ReturnType<typeof startDashboard>>;
   let base: string;
@@ -200,6 +228,14 @@ describe("POST /api/task/status", () => {
     const r = await fetch(`${base}/api/board?refresh=1`);
     const body = await r.json();
     expect(body.statuses).toEqual(["Done", "Backlog", "Ready", "Blocked", "In review"]);
+  });
+
+  it("/api/board returns notionUrl and deps", async () => {
+    const r = await fetch(`${base}/api/board?refresh=1`);
+    const body = await r.json();
+    expect(body.notionUrl).toBe("https://www.notion.so/abc");
+    const waiting = body.tasks.find((t: { key: string }) => t.key === "NS-2");
+    expect(waiting.deps).toEqual([{ key: "NS-1", done: false }]);
   });
 });
 
