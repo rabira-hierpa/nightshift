@@ -23,6 +23,8 @@ const AppSchema = z.object({
   createIssues: z.boolean().default(true),
   /** Open PRs as drafts. */
   draftPullRequests: z.boolean().default(true),
+  /** Opt-in: let GitHub auto-merge (squash) this app's nightshift PRs once a human marks them ready and required checks/reviews pass. Lifts the never-merge rule for this app. */
+  autoMerge: z.boolean().default(false),
   /**
    * Icon for this app's task pages in Notion: an emoji, an https:// image URL, or an image file
    * (relative to repoPath, or absolute). Unset: nightshift looks for a logo in the repo.

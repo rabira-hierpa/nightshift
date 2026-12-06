@@ -55,6 +55,21 @@ describe("config", () => {
       }),
     ).toThrow();
   });
+
+  it("defaults autoMerge to false, keeps true when set, rejects non-boolean", () => {
+    expect(cfg.apps[0]!.autoMerge).toBe(false);
+    const on = parseConfig({
+      notion: { dataSourceId: "ds" },
+      apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", autoMerge: true }],
+    });
+    expect(on.apps[0]!.autoMerge).toBe(true);
+    expect(() =>
+      parseConfig({
+        notion: { dataSourceId: "ds" },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", autoMerge: "yes" }],
+      }),
+    ).toThrow();
+  });
 });
 
 describe("helpers", () => {

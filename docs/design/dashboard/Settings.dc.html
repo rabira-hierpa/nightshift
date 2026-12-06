@@ -146,7 +146,7 @@ select option{background:#101114;color:#e8e8ea}
 <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
 <div style="margin-right: auto">
 <h2 id="apps-h" style="margin: 0; font-size: 15px; font-weight: 600; color: #f2f2f3">Apps</h2>
-<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">One per repository. nightshift opens draft pull requests against the base branch and never merges.</p>
+<p style="margin: 4px 0 0; font-size: 13px; color: #8a8b93">One per repository. nightshift opens draft pull requests against the base branch and never merges unless you turn on Auto-merge for an app.</p>
 </div>
 <button type="button" onClick="{{updateIcons}}" style="height: 32px; padding: 0 12px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer">{{iconsLabel}}</button>
 <button type="button" onClick="{{addApp}}" style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 1px solid #2c2e34; border-radius: 8px; background: #15171b; color: #e8e8ea; font-size: 12.5px; font-weight: 500; cursor: pointer"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>Add app</button>
@@ -344,7 +344,7 @@ class Component extends DCLogic {
         code: { order: s.jobs.code, model: s.f.codeModel },
         review: { order: s.jobs.review, model: s.f.reviewModel }
       },
-      apps: s.apps.map((a) => ({ name: a.name, path: a.path, github: a.gh, baseBranch: a.branch, setup: a.setup, checks: a.checks, createIssues: a.issues, draftPullRequests: a.drafts })),
+      apps: s.apps.map((a) => ({ name: a.name, path: a.path, github: a.gh, baseBranch: a.branch, setup: a.setup, checks: a.checks, createIssues: a.issues, draftPullRequests: a.drafts, autoMerge: a.autoMerge })),
       scheduling: { stopAtClaudeUsage: num(s.f.stop), maxTasksPerWindow: num(s.f.maxTasks), windowHours: num(s.f.windowH), fixRounds: num(s.f.fixRounds), followUpRounds: num(s.f.followUps), timeoutsMin: { claude: num(s.f.toClaude), cursor: num(s.f.toCursor), local: num(s.f.toLocal) } },
       notifications: { system: s.sysNotif, ntfyTopic: s.f.ntfy || null }
     };
@@ -541,7 +541,7 @@ class Component extends DCLogic {
           toClaude: str(to.claude), toCursor: str(to.cursor), toLocal: str(to.local), ntfy: str(no.ntfyTopic)
         });
         const apps2 = Array.isArray(c.apps)
-          ? c.apps.map((a) => ({ name: str(a.name), path: str(a.path), gh: str(a.github), branch: str(a.baseBranch), setup: str(a.setup), checks: Array.isArray(a.checks) ? a.checks.map(String) : [], issues: a.createIssues !== false, drafts: a.draftPullRequests !== false }))
+          ? c.apps.map((a) => ({ name: str(a.name), path: str(a.path), gh: str(a.github), branch: str(a.baseBranch), setup: str(a.setup), checks: Array.isArray(a.checks) ? a.checks.map(String) : [], issues: a.createIssues !== false, drafts: a.draftPullRequests !== false, autoMerge: a.autoMerge === true }))
           : s.apps;
         this.setState({
           f: f, apps: apps2, open: -1,

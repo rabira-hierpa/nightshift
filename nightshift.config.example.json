@@ -56,7 +56,8 @@
       "setupCommand": "npm ci",
       "checks": ["npm run typecheck", "npm run lint", "npm test"],
       "createIssues": true,
-      "draftPullRequests": true
+      "draftPullRequests": true,
+      "autoMerge": false
     },
     {
       "name": "MyMonorepo",
@@ -66,7 +67,8 @@
       "setupCommand": "cd web && npm ci && npx prisma generate",
       "checks": ["cd web && npx tsc --noEmit", "cd web && npx eslint", "cd web && npm test"],
       "createIssues": true,
-      "draftPullRequests": true
+      "draftPullRequests": true,
+      "autoMerge": false
     }
   ]
 }
