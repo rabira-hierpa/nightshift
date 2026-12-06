@@ -28,7 +28,7 @@ const pct = (v) => v == null ? "—" : Math.round(v * 100) + "%";
 
 // ───── Views ─────
 function show() {
-  const v = (location.hash || "#overview").slice(1);
+  const v = (location.hash || "#overview").slice(1).split("/")[0];
   const name = ["overview", "board", "settings"].includes(v) ? v : "overview";
   document.querySelectorAll(".view").forEach((el) => el.classList.toggle("on", el.id === "view-" + name));
   document.querySelectorAll("#nav a").forEach((a) => {

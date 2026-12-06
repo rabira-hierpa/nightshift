@@ -234,6 +234,68 @@ describe("board tab", () => {
   });
 });
 
+describe("settings tab", () => {
+  const settingsHtml = PAGE.slice(PAGE.indexOf('id="view-settings"'));
+  const settingsJs = ASSETS["/assets/settings.js"]!.body.toString("utf8");
+  const sharedJs = ASSETS["/assets/shared.js"]!.body.toString("utf8");
+  const dashboardCss = ASSETS["/assets/dashboard.css"]!.body.toString("utf8");
+
+  it("has a section nav with six links and matching set-* sections", () => {
+    expect(settingsHtml).toContain('aria-label="Settings sections"');
+    for (const key of ["agents", "local", "apps", "scheduling", "notifications", "advanced"]) {
+      expect(settingsHtml).toContain(`href="#settings/${key}"`);
+      expect(settingsHtml).toContain(`id="set-${key}"`);
+    }
+  });
+
+  it("has required field ids, s-follow 0–10, and switch roles", () => {
+    for (const id of [
+      "s-follow", "l-time", "t-claude", "t-cursor", "t-local", "l-remote",
+      "raw", "raw-gutter", "raw-status", "save", "revert", "save-state",
+      "local-test", "app-add", "icons-sync",
+    ]) {
+      expect(settingsHtml).toContain(`id="${id}"`);
+    }
+    expect(settingsHtml).toMatch(/id="s-follow"[^>]*min="0"|min="0"[^>]*id="s-follow"/);
+    expect(settingsHtml).toMatch(/id="s-follow"[^>]*max="10"|max="10"[^>]*id="s-follow"/);
+    expect(settingsHtml).toMatch(/id="l-remote"[^>]*role="switch"|role="switch"[^>]*id="l-remote"/);
+    expect(settingsHtml).toMatch(/id="n-desktop"[^>]*role="switch"|role="switch"[^>]*id="n-desktop"/);
+  });
+
+  it("settings.js has sticky-nav behaviour and follow-up field wiring", () => {
+    for (const needle of [
+      "IntersectionObserver",
+      "replaceState",
+      "prefers-reduced-motion",
+      "maxFollowUpRounds",
+      "?? 3",
+      "Unsaved changes",
+      "Not found on PATH",
+      "Server answering",
+    ]) {
+      expect(settingsJs).toContain(needle);
+    }
+    expect(settingsJs).not.toContain("s-ctime");
+    expect(settingsJs).not.toContain("data-role-first");
+  });
+
+  it("shared.js show() takes the first hash segment", () => {
+    expect(sharedJs).toContain('.split("/")[0]');
+  });
+
+  it("Settings CSS has sticky nav, savebar, and the 900px breakpoint", () => {
+    expect(dashboardCss).toContain(".st-nav");
+    expect(dashboardCss).toContain("position: sticky");
+    expect(dashboardCss).toContain(".st-savebar");
+    expect(dashboardCss).toContain("@media (max-width: 900px)");
+  });
+
+  it("page.html has no duplicate ids", () => {
+    const ids = [...PAGE.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe("serveAsset", () => {
   it("serves known assets and 404s unknown or traversal paths", async () => {
     const server = createServer((req, res) => {

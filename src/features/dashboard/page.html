@@ -139,70 +139,176 @@
 
   <!-- ───────────── Settings ───────────── -->
   <section class="view" id="view-settings">
-    <div class="card">
-      <div class="card-head"><h2>Agents &amp; jobs</h2><button id="agents-refresh">Check again</button></div>
-      <p class="small muted" style="margin-top:-6px">Each job goes to the first agent in its order that is installed, turned on and not paused, so one subscription or one local model is enough. Leave a model empty to use that agent's default. Bigger models use more of your plan per task; nightshift never buys credits.</p>
-      <div id="agents-list" class="agents"></div>
-      <table class="jobs">
-        <thead><tr><th>Job</th><th>First choice</th><th>Claude Code model</th><th>Cursor model</th><th>Local model</th></tr></thead>
-        <tbody id="jobs-form"></tbody>
-      </table>
-      <datalist id="models-claude"></datalist>
-      <datalist id="models-cursor"></datalist>
-      <datalist id="models-local"></datalist>
-    </div>
+    <nav class="st-nav" id="st-nav" aria-label="Settings sections">
+      <a href="#settings/agents" data-sec="agents">Agents &amp; jobs</a>
+      <a href="#settings/local" data-sec="local">Local model</a>
+      <a href="#settings/apps" data-sec="apps">Apps</a>
+      <a href="#settings/scheduling" data-sec="scheduling">Scheduling</a>
+      <a href="#settings/notifications" data-sec="notifications">Notifications</a>
+      <a href="#settings/advanced" data-sec="advanced">Advanced · raw config</a>
+    </nav>
 
-    <div class="card">
-      <div class="card-head"><h2>Local model</h2><button id="local-test">Test connection</button></div>
-      <p class="small muted" style="margin-top:-6px">Any OpenAI-compatible server: Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>), llama.cpp, vLLM. The model must support tool calls (qwen3-coder, qwen2.5-coder, llama3.1+, gpt-oss…).</p>
-      <div class="form">
-        <label class="field"><span>Server URL</span><input id="l-url" placeholder="http://localhost:11434/v1"></label>
-        <label class="field"><span>Default model</span><input id="l-model" list="models-local" placeholder="The server's first model"></label>
-        <label class="field"><span>API key variable</span><input id="l-key" placeholder="Optional, e.g. LMSTUDIO_API_KEY (read from .env)"></label>
-        <label class="field"><span>Max steps per call</span><input id="l-steps" type="number" min="5" max="400" step="1"></label>
-        <label class="check"><input type="checkbox" id="l-remote"> Allow a server outside this machine and network <small class="muted">(hosted APIs can bill per token)</small></label>
+    <div class="st-main">
+      <div class="st-title">
+        <h1>Settings</h1>
+        <p>Stored on this computer. Changes apply from the next tick.</p>
       </div>
-      <div class="small" id="local-msg"></div>
+
+      <section class="st-card" id="set-agents" aria-labelledby="set-agents-h">
+        <div class="st-card-head">
+          <h2 id="set-agents-h">Agents &amp; jobs</h2>
+          <p>Which coding agents nightshift may use, and who does each job.</p>
+        </div>
+        <div id="agents-list" class="st-agents"></div>
+        <div id="jobs-form" class="st-jobs"></div>
+        <p class="st-help">Each job goes to the first agent in its order that is installed, turned on and not paused. nightshift never buys credits. Use the arrow to move an agent earlier.</p>
+        <datalist id="models-claude"></datalist>
+        <datalist id="models-cursor"></datalist>
+        <datalist id="models-local"></datalist>
+      </section>
+
+      <section class="st-card" id="set-local" aria-labelledby="set-local-h">
+        <div class="st-card-head">
+          <h2 id="set-local-h">Local model</h2>
+          <p>Any OpenAI-compatible server on this computer: Ollama, LM Studio, llama.cpp or vLLM.</p>
+        </div>
+        <div class="st-grid">
+          <div class="st-field">
+            <label for="l-url">Base URL</label>
+            <input id="l-url" placeholder="http://localhost:11434/v1">
+          </div>
+          <div class="st-field">
+            <label for="l-model">Default model</label>
+            <input id="l-model" list="models-local" placeholder="The server's first model">
+          </div>
+          <div class="st-field">
+            <label for="l-key">API key variable name <span class="st-opt">(optional)</span></label>
+            <input id="l-key" placeholder="e.g. LOCAL_LLM_KEY">
+            <small>The name of an environment variable, never the key itself.</small>
+          </div>
+          <div class="st-field">
+            <label for="l-steps">Max steps</label>
+            <input id="l-steps" type="number" min="5" max="400" step="1">
+            <small>Tool calls per job before the model is stopped.</small>
+          </div>
+          <div class="st-field">
+            <label for="l-time">Timeout (minutes)</label>
+            <input id="l-time" type="number" min="1" step="1">
+            <small>Per job on the local server.</small>
+          </div>
+        </div>
+        <div class="st-hosted">
+          <label class="st-switch"><input type="checkbox" role="switch" id="l-remote"><span class="st-knob" aria-hidden="true"></span>Allow hosted endpoints</label>
+          <p class="st-warn"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="currentColor"></circle></svg>Hosted APIs bill per token, and nightshift can't cap that. Leave off unless you mean it.</p>
+        </div>
+        <div class="st-actions">
+          <button id="local-test" type="button">Test connection</button>
+          <span id="local-msg" role="status" class="st-status"></span>
+        </div>
+      </section>
+
+      <section class="st-card" id="set-apps" aria-labelledby="set-apps-h">
+        <div class="st-card-head st-card-head-row">
+          <div>
+            <h2 id="set-apps-h">Apps</h2>
+            <p>One per repository. nightshift opens draft pull requests against the base branch and never merges.</p>
+          </div>
+          <button id="icons-sync" type="button">Update Notion icons</button>
+          <button id="app-add" type="button"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>Add app</button>
+        </div>
+        <div id="apps-form" class="st-apps"></div>
+        <div id="icons-msg" class="st-status" role="status"></div>
+      </section>
+
+      <section class="st-card" id="set-scheduling" aria-labelledby="set-scheduling-h">
+        <div class="st-card-head">
+          <h2 id="set-scheduling-h">Scheduling</h2>
+          <p>How much of your subscriptions a night may use, and how hard a run tries.</p>
+        </div>
+        <div class="st-grid">
+          <div class="st-field">
+            <label for="s-stop">Stop at Claude usage (%)</label>
+            <input id="s-stop" type="number" min="1" max="100" step="1">
+            <small>Claude is paused once this much of the window is used.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-max">Max tasks per window</label>
+            <input id="s-max" type="number" min="1" step="1" placeholder="No cap">
+            <small>Leave empty for no cap.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-hours">Window length (hours)</label>
+            <input id="s-hours" type="number" min="1" step="0.5">
+            <small>The length of your plan's usage window.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-fix">Fix rounds per task</label>
+            <input id="s-fix" type="number" min="0" max="5" step="1">
+            <small>Times failing checks go back to the coder before the run fails.</small>
+          </div>
+          <div class="st-field">
+            <label for="s-follow">Follow-up rounds after the PR</label>
+            <input id="s-follow" type="number" min="0" max="10" step="1">
+            <small>Rounds of review comments nightshift answers on its own draft PR. Default 3.</small>
+          </div>
+        </div>
+        <fieldset class="st-fieldset">
+          <legend>Timeouts per agent (minutes)</legend>
+          <div class="st-grid st-timeouts">
+            <div class="st-field">
+              <label for="t-claude">Claude Code</label>
+              <input id="t-claude" type="number" min="1" step="1">
+            </div>
+            <div class="st-field">
+              <label for="t-cursor">Cursor</label>
+              <input id="t-cursor" type="number" min="1" step="1">
+            </div>
+            <div class="st-field">
+              <label for="t-local">Local model</label>
+              <input id="t-local" type="number" min="1" step="1">
+            </div>
+          </div>
+          <small>A job that runs longer is stopped and the run is marked Cut off.</small>
+        </fieldset>
+      </section>
+
+      <section class="st-card" id="set-notifications" aria-labelledby="set-notifications-h">
+        <div class="st-card-head">
+          <h2 id="set-notifications-h">Notifications</h2>
+          <p>Told when a draft PR opens or a run needs you.</p>
+        </div>
+        <label class="st-switch"><input type="checkbox" role="switch" id="n-desktop"><span class="st-knob" aria-hidden="true"></span>System notifications</label>
+        <div class="st-field">
+          <label for="n-ntfy">ntfy topic <span class="st-opt">(optional)</span></label>
+          <input id="n-ntfy" placeholder="pick a long random name">
+          <small>Anyone who knows the topic can read it, so pick a long random name.</small>
+        </div>
+      </section>
+
+      <section class="st-card" id="set-advanced" aria-labelledby="set-advanced-h">
+        <div class="st-card-head st-card-head-row">
+          <div>
+            <h2 id="set-advanced-h">Advanced · raw config</h2>
+            <p>The same settings as JSON. Edit here, then apply to the form.</p>
+          </div>
+          <button id="raw-apply" type="button">Apply JSON to the form</button>
+        </div>
+        <p class="st-help" id="config-path"></p>
+        <label for="raw" class="st-sr">Raw config as JSON</label>
+        <div class="st-json" id="raw-box">
+          <pre id="raw-gutter" aria-hidden="true"></pre>
+          <textarea id="raw" wrap="off" spellcheck="false"></textarea>
+        </div>
+        <div id="raw-status" class="st-status" role="status"></div>
+      </section>
     </div>
 
-    <div class="card">
-      <div class="card-head"><h2>Apps</h2><span><button id="icons-sync">Update Notion icons</button> <button id="app-add">Add app</button></span></div>
-      <p class="small muted" style="margin-top:-6px">Each app's logo is set as the icon of its task pages in Notion. Leave Icon empty to use the logo found in the repo, or give an emoji, an https:// image URL, or an image path in the repo.</p>
-      <div id="apps-form"></div>
-      <div class="small" id="icons-msg"></div>
-    </div>
-
-    <div class="card">
-      <h2>Scheduling</h2>
-      <div class="form">
-        <label class="field"><span>Stop at Claude usage (%)</span><input id="s-stop" type="number" min="1" max="100" step="1"><small>100 = run until Claude Code's own 5-hour limit.</small></label>
-        <label class="field"><span>Max tasks per window</span><input id="s-max" type="number" min="1" step="1" placeholder="No cap"><small>Optional. Empty = no cap.</small></label>
-        <label class="field"><span>Window length (hours)</span><input id="s-hours" type="number" min="1" step="0.5"></label>
-        <label class="field"><span>Fix rounds per task</span><input id="s-fix" type="number" min="0" max="5" step="1"><small>The coding agent fixes after failed checks or review.</small></label>
-        <label class="field"><span>Claude timeout (min)</span><input id="s-ctime" type="number" min="1" step="1"></label>
-        <label class="field"><span>Cursor timeout (min)</span><input id="s-xtime" type="number" min="1" step="1"></label>
-        <label class="field"><span>Local model timeout (min)</span><input id="s-ltime" type="number" min="1" step="1"></label>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Notifications</h2>
-      <div class="form">
-        <label class="check"><input type="checkbox" id="n-desktop"> Desktop notifications</label>
-        <label class="field"><span>ntfy.sh topic (phone push)</span><input id="n-ntfy" placeholder="Optional; pick a long random name"></label>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>Advanced · raw config</h2><button id="raw-apply">Apply JSON to the form</button></div>
-      <p class="small muted" style="margin-top:-6px" id="config-path"></p>
-      <textarea id="raw" rows="16" spellcheck="false"></textarea>
-    </div>
-
-    <div class="savebar">
-      <button class="primary" id="save">Save settings</button>
-      <button id="revert">Discard changes</button>
-      <span id="save-msg" class="small muted">Changes apply from the next run.</span>
+    <div class="st-savebar">
+      <span id="save-state" class="st-state" role="status"><i aria-hidden="true"></i><span>All changes saved</span></span>
+      <span id="save-msg" class="st-status"></span>
+      <span class="spacer"></span>
+      <button id="revert" type="button">Discard changes</button>
+      <button class="st-save" id="save" type="button">Save settings</button>
     </div>
   </section>
 </main>
