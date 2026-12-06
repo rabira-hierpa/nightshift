@@ -296,6 +296,67 @@ describe("settings tab", () => {
   });
 });
 
+describe("toasts", () => {
+  const sharedJs = ASSETS["/assets/shared.js"]!.body.toString("utf8");
+  const css = ASSETS["/assets/dashboard.css"]!.body.toString("utf8");
+
+  it("page has a polite toast container and no inline run message", () => {
+    expect(PAGE).toMatch(/id="toasts"[^>]*aria-live="polite"/);
+    expect(PAGE).not.toContain("run-msg");
+    expect(sharedJs).not.toContain("run-msg");
+  });
+
+  it("runResultToast builds the Run now / Start now messages", () => {
+    const escImpl = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const fnMatch = sharedJs.match(/function runResultToast[\s\S]*?\n}\n/);
+    expect(fnMatch).toBeTruthy();
+    const runResultToast = new Function("esc", fnMatch![0] + "; return runResultToast;")(escImpl) as (
+      r: { runStarted?: boolean; alreadyRunning?: boolean; task?: string },
+      key?: string,
+    ) => { kind: string; html: string };
+
+    const runNow = runResultToast({ runStarted: true, alreadyRunning: false });
+    expect(runNow.kind).toBe("ok");
+    expect(runNow.html).toContain("Run started");
+    expect(runNow.html).toContain("follow the live log");
+    expect(runNow.html).toContain("data-live-log");
+
+    const started = runResultToast({ runStarted: true, alreadyRunning: false, task: "NS-7" });
+    expect(started.html).toContain("NS-7 started");
+    expect(started.html).not.toContain("data-live-log");
+
+    const queued = runResultToast({ runStarted: false, alreadyRunning: true, task: "NS-7" });
+    expect(queued.html).toBe("A run is in progress; NS-7 goes next");
+
+    const keyFallback = runResultToast({ runStarted: false, alreadyRunning: true }, "NS-3");
+    expect(keyFallback.html).toBe("A run is in progress; NS-3 goes next");
+
+    const err = runResultToast({ runStarted: false, alreadyRunning: false });
+    expect(err.kind).toBe("error");
+
+    const escaped = runResultToast({ runStarted: true, alreadyRunning: false, task: "<b>" });
+    expect(escaped.html).toContain("&lt;b&gt;");
+  });
+
+  it("toast() auto-dismisses after 5s and has a close button", () => {
+    const toastMatch = sharedJs.match(/function toast[\s\S]*?\n}\n/);
+    expect(toastMatch).toBeTruthy();
+    expect(toastMatch![0]).toContain("5000");
+    expect(toastMatch![0]).toContain('aria-label="Dismiss"');
+    expect(toastMatch![0]).toContain('$("toasts")');
+    const startMatch = sharedJs.match(/async function startRun[\s\S]*?\n}\n/);
+    expect(startMatch).toBeTruthy();
+    expect(startMatch![0]).toContain('toast(esc(e.message), "error")');
+  });
+
+  it("toast CSS stacks bottom right with error and reduced motion", () => {
+    expect(css).toMatch(/\.toasts \{[^}]*position: fixed[^}]*flex-direction: column/);
+    expect(css).toContain(".toast.error .toast-dot");
+    expect(css).toContain("var(--critical)");
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.toast \{ animation: none/);
+  });
+});
+
 describe("serveAsset", () => {
   it("serves known assets and 404s unknown or traversal paths", async () => {
     const server = createServer((req, res) => {

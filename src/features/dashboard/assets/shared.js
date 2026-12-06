@@ -121,18 +121,43 @@ function setLogStream(ok) {
   $("conn").innerHTML = '<span class="dot ' + (ok ? "live" : "warn") + '"></span><span>' + (ok ? "Log stream live" : "Reconnecting…") + "</span>";
 }
 
+function runResultToast(r, key) {
+  const k = r.task || key;
+  if (r.alreadyRunning) return { kind: "ok", html: k ? "A run is in progress; " + esc(k) + " goes next" : "A run is already in progress" };
+  if (r.runStarted) return k
+    ? { kind: "ok", html: '<b>' + esc(k) + ' started</b>' }
+    : { kind: "ok", html: '<b>Run started</b> · <a href="#overview" data-live-log>follow the live log</a>' };
+  return { kind: "error", html: "Couldn't start a run; see the log" };
+}
+
+function toast(html, kind) {
+  const el = document.createElement("div");
+  el.className = "toast" + (kind === "error" ? " error" : "");
+  el.innerHTML = '<i class="toast-dot" aria-hidden="true"></i><span class="toast-msg">' + html + '</span><button type="button" class="toast-x" aria-label="Dismiss"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>';
+  const timer = setTimeout(() => el.remove(), 5000);
+  el.querySelector(".toast-x").onclick = () => { clearTimeout(timer); el.remove(); };
+  $("toasts").appendChild(el);
+  return el;
+}
+
+$("toasts").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-live-log]");
+  if (!a) return;
+  e.preventDefault();
+  if (location.hash !== "#overview") location.hash = "#overview";
+  show();
+  $("live-log").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+
 async function startRun(pageId, key, btn) {
-  const msg = $("run-msg");
   if (btn) btn.disabled = true;
-  msg.textContent = key ? "Starting " + key + "…" : "Starting a run…";
   try {
     const r = await send("/api/run" + (pageId ? "?task=" + encodeURIComponent(pageId) : ""), "POST");
-    msg.textContent = r.alreadyRunning
-      ? (key ? key + " is Ready; the run in progress takes it next" : "A run is already in progress")
-      : r.runStarted ? (key ? key + " started" : "Run started") + " · follow the live log" : "Couldn't start a run; see the log";
+    const t = runResultToast(r, key);
+    toast(t.html, t.kind);
     loadSummary(); loadBoard(true);
-  } catch (e) { msg.textContent = "Couldn't start: " + e.message; }
-  finally { if (btn) btn.disabled = false; setTimeout(() => { if (!msg.textContent.startsWith("Starting")) msg.textContent = ""; }, 15000); }
+  } catch (e) { toast(esc(e.message), "error"); }
+  finally { if (btn) btn.disabled = false; }
 }
 $("run-now").onclick = () => startRun(undefined, undefined, $("run-now"));
 
