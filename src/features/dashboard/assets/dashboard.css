@@ -1378,6 +1378,25 @@ button.danger { color: var(--critical); }
   cursor: pointer;
 }
 #view-settings .st-ord-pad { width: 4px; }
+#view-settings .st-ord-grip {
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 22px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#view-settings .st-reordering,
+#view-settings .st-reordering .st-ord-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+#view-settings .st-order li.st-dragging { opacity: .45; }
+#view-settings .st-order li.st-drop-before { box-shadow: -4px 0 0 var(--accent); }
+#view-settings .st-order li.st-drop-after { box-shadow: 4px 0 0 var(--accent); }
+#view-settings .st-order li.st-ord-dim { color: var(--muted); opacity: .7; }
 #view-settings .st-job-model {
   flex: 0 1 220px;
   min-width: 180px;

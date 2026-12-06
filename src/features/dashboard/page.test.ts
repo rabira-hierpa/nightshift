@@ -408,6 +408,76 @@ describe("settings tab", () => {
     expect(dashboardCss).toContain("@media (max-width: 900px)");
   });
 
+  it("stReorder moves an agent to its new index", () => {
+    const fnMatch = settingsJs.match(/function stReorder[\s\S]*?\n}\n/);
+    expect(fnMatch).toBeTruthy();
+    const stReorder = new Function(fnMatch![0] + "; return stReorder;")() as (
+      list: string[],
+      from: number,
+      to: number,
+    ) => string[];
+    const input = ["a", "b", "c"];
+    expect(stReorder(input, 2, 0)).toEqual(["c", "a", "b"]);
+    expect(stReorder(input, 0, 2)).toEqual(["b", "c", "a"]);
+    expect(stReorder(input, 1, 1)).toEqual(["a", "b", "c"]);
+    expect(stReorder(input, 5, 0)).toEqual(["a", "b", "c"]);
+    expect(input).toEqual(["a", "b", "c"]);
+  });
+
+  it("stDropIndex counts chips before the pointer, across wrapped rows", () => {
+    const fnMatch = settingsJs.match(/function stDropIndex[\s\S]*?\n}\n/);
+    expect(fnMatch).toBeTruthy();
+    const stDropIndex = new Function(fnMatch![0] + "; return stDropIndex;")() as (
+      rects: { left: number; top: number; right: number; bottom: number }[],
+      x: number,
+      y: number,
+    ) => number;
+    const row = [
+      { left: 0, top: 0, right: 50, bottom: 30 },
+      { left: 60, top: 0, right: 110, bottom: 30 },
+    ];
+    expect(stDropIndex(row, 10, 15)).toBe(0);
+    expect(stDropIndex(row, 40, 15)).toBe(1);
+    expect(stDropIndex(row, 100, 15)).toBe(2);
+    const wrapped = [
+      ...row,
+      { left: 0, top: 40, right: 50, bottom: 70 },
+    ];
+    expect(stDropIndex(wrapped, 5, 55)).toBe(2);
+  });
+
+  it("stOrderAnnouncement reads the order aloud", () => {
+    const fnMatch = settingsJs.match(/function stOrderAnnouncement[\s\S]*?\n}\n/);
+    expect(fnMatch).toBeTruthy();
+    const stOrderAnnouncement = new Function(fnMatch![0] + "; return stOrderAnnouncement;")() as (
+      roleLabel: string,
+      labels: string[],
+    ) => string;
+    expect(stOrderAnnouncement("Plan", ["Cursor", "Claude Code"])).toBe(
+      "Plan order: 1 Cursor, 2 Claude Code.",
+    );
+  });
+
+  it("jobs rows support drag, keyboard arrows and an announced order", () => {
+    for (const needle of [
+      "pointerdown",
+      "pointercancel",
+      "setPointerCapture",
+      "st-ord-grip",
+      "data-up-role",
+      "jobs-live",
+      "st-ord-dim",
+      '"roles." + role',
+    ]) {
+      expect(settingsJs).toContain(needle);
+    }
+    expect(settingsHtml).toMatch(/id="jobs-live"[^>]*aria-live="polite"/);
+    expect(settingsHtml).toContain("Drag to reorder, or use the arrow.");
+    expect(ASSETS["/assets/dashboard.css"]!.body.toString("utf8")).toContain(".st-ord-grip");
+    expect(ASSETS["/assets/dashboard.css"]!.body.toString("utf8")).toContain("touch-action: none");
+    expect(ASSETS["/assets/dashboard.css"]!.body.toString("utf8")).toContain("st-drop-before");
+  });
+
   it("page.html has no duplicate ids", () => {
     const ids = [...PAGE.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!);
     expect(new Set(ids).size).toBe(ids.length);
