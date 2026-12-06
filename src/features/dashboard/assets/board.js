@@ -6,7 +6,7 @@ const BOARD_PHASE_ROLE = { setup: "code", planning: "plan", coding: "code", chec
 const BOARD_STATUS_HASH = { "in-review": "In review", blocked: "Blocked" };
 const MOVE_TARGETS = ["Backlog", "Ready", "Blocked", "In review", "Done"];
 const COL_ORDER_KEY = "nightshift.board.columns";
-let boardStatuses = [], drag = null, boardRenderQueued = false, lastBoardLoad = 0;
+let boardStatuses = [], drag = null, boardRenderQueued = false, lastBoardLoad = 0, boardMoveGen = 0;
 function boardStatusFilter(hash) {
   const [view, slug] = String(hash || "").slice(1).split("/");
   return view === "board" ? BOARD_STATUS_HASH[slug] || "" : "";
@@ -114,10 +114,12 @@ function renderBoardStatus() {
 
 async function loadBoard(refresh) {
   if (drag) return;
+  const gen = boardMoveGen;
   boardLoading = true;
   renderBoardStatus();
   try {
     const r = await fetch(api("/api/board" + (refresh ? "?refresh=1" : ""))).then((x) => x.json());
+    if (gen !== boardMoveGen) return;
     if (r.tasks) boardTasks = r.tasks;
     else if (!r.error) boardTasks = [];
     if (Array.isArray(r.statuses)) boardStatuses = r.statuses;
@@ -127,6 +129,7 @@ async function loadBoard(refresh) {
     renderTiles();
     renderApps();
   } catch (e) {
+    if (gen !== boardMoveGen) return;
     boardMeta = Object.assign({}, boardMeta, { error: "couldn't reach the dashboard server: " + e.message });
   } finally {
     boardLoading = false;
@@ -138,6 +141,7 @@ async function moveCard(pageId, status) {
   const t = boardTasks.find((x) => x.pageId === pageId);
   if (!t || t.status === status) return;
   const prev = { status: t.status, blockedReason: t.blockedReason };
+  boardMoveGen++;
   t.status = status; if (status === "Ready") t.blockedReason = undefined;
   renderBoard();
   try {
@@ -160,6 +164,7 @@ function clearDropIndicators() {
 function cleanupDrag() {
   if (drag) {
     suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
     drag.el.classList.remove("dragging");
     if (drag.ghost) drag.ghost.remove();
   }
