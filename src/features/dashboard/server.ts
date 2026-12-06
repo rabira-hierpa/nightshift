@@ -18,6 +18,7 @@ import { ROLES } from "../../shared/agents.js";
 import type { TaskSummary } from "../board/board.js";
 import { resetUsageWindow } from "../scheduler/reset.js";
 import { startNow } from "../scheduler/ondemand.js";
+import { moveTask } from "../scheduler/move.js";
 import { snapshot } from "../status/snapshot.js";
 import { ASSETS, LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
@@ -44,7 +45,7 @@ const BOARD_TTL_MS = 60_000;
 
 /** What the server remembers of the board: the last good list, when it was fetched (okAt), and the last error. */
 export interface BoardCache { at: number; okAt?: number; tasks?: TaskSummary[]; error?: string }
-export interface BoardResponse { tasks?: TaskSummary[]; error?: string; fetchedAt?: string }
+export interface BoardResponse { tasks?: TaskSummary[]; error?: string; fetchedAt?: string; statuses?: string[] }
 
 /** Returns prev while it is fresh (unless force). Otherwise asks the source again; a failure keeps the last list and okAt and records the error. */
 export async function readBoard(prev: BoardCache | undefined, list: () => Promise<TaskSummary[]>, opts: { force?: boolean; ttlMs?: number; now?: () => number } = {}): Promise<BoardCache> {
@@ -98,7 +99,7 @@ function authorized(req: IncomingMessage, url: URL, token: string | undefined): 
 }
 
 /**
- * Guards the one state-changing route against other websites posting to the local dashboard:
+ * Guards the state-changing routes against other websites posting to the local dashboard:
  * the custom header forces a CORS preflight (which this server never approves), and Origin, when sent, must be this host.
  */
 function sameOrigin(req: IncomingMessage): boolean {
@@ -159,6 +160,7 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   const reload = (): void => {
     ({ cfg, store, board, configPath } = createContext());
     boardCache = undefined;
+    statusOrder = undefined;
     agentsCache = undefined;
   };
   const appInfo = (): unknown[] =>
@@ -167,10 +169,23 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
       return { name: a.name, githubRepo: a.githubRepo, baseBranch: a.baseBranch, icon: icon ? (icon.type === "emoji" ? { type: "emoji", emoji: icon.emoji } : { type: "image" }) : undefined };
     });
   let boardCache: BoardCache | undefined;
+  let statusOrder: { at: number; list: string[] } | undefined;
+
+  async function boardStatuses(force: boolean): Promise<string[] | undefined> {
+    if (!board.statusOptions) return undefined;
+    if (!force && statusOrder && Date.now() - statusOrder.at <= BOARD_TTL_MS) return statusOrder.list;
+    try {
+      statusOrder = { at: Date.now(), list: await board.statusOptions() };
+    } catch {
+      /* keep the last order */
+    }
+    return statusOrder?.list;
+  }
 
   async function boardTasks(force = false): Promise<BoardResponse> {
-    boardCache = await readBoard(boardCache, () => board.listTasks(), { force });
-    return boardResponse(boardCache);
+    const [c, statuses] = await Promise.all([readBoard(boardCache, () => board.listTasks(), { force }), boardStatuses(force)]);
+    boardCache = c;
+    return { ...boardResponse(c), statuses: statuses?.length ? statuses : undefined };
   }
 
   function streamLog(req: IncomingMessage, res: ServerResponse): void {
@@ -308,6 +323,19 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
             const r = await startNow(store, board, url.searchParams.get("task") ?? undefined);
             boardCache = undefined;
             return json(res, r);
+          } catch (e) {
+            return json(res, { error: e instanceof Error ? e.message : String(e) }, 400);
+          }
+        }
+        case "/api/task/status": {
+          // Drag and drop on the Board: set a task's Status in the source. Body: { task: <pageId|NS-12>, status }.
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          try {
+            const task = await moveTask(board, await readJson(req));
+            boardCache = undefined;
+            store.log(`${task.key}: moved to ${task.status} from the dashboard`);
+            return json(res, { ok: true, task });
           } catch (e) {
             return json(res, { error: e instanceof Error ? e.message : String(e) }, 400);
           }

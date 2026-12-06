@@ -1083,6 +1083,19 @@ button.danger { color: var(--critical); }
 .bd-ran { margin-left: auto; font-family: var(--mono); font-size: 11px; white-space: nowrap; }
 .bd-start { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border: 1px solid var(--line-2); border-radius: 7px; background: #15171b; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; }
 .bd-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.bd-card[data-drag] { cursor: grab; }
+.bd-card.dragging { opacity: .4; }
+.bd-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; box-shadow: 0 12px 32px rgba(0,0,0,.5); cursor: grabbing; }
+.bd-grip { touch-action: none; cursor: grab; color: var(--muted); letter-spacing: -2px; padding: 0 2px; user-select: none; }
+.bd-col-head[data-col-drag] { cursor: grab; touch-action: none; user-select: none; }
+.bd-col.bd-drop-ok .bd-col-body { border-color: var(--accent); background: rgba(237,189,134,.06); outline: 2px dashed var(--accent); outline-offset: -4px; }
+.bd-col.bd-drop-no .bd-col-body { border-color: rgba(212,91,91,.5); cursor: not-allowed; }
+.bd-col.bd-col-before { box-shadow: -3px 0 0 var(--accent); }
+.bd-col.bd-col-after { box-shadow: 3px 0 0 var(--accent); }
+#view-board.bd-dragging { user-select: none; }
+.bd-move { align-self: flex-start; font-size: 11.5px; }
+#view-board #board-reset-cols { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px; background: #15171b; color: var(--text); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+#view-board #board-reset-cols:disabled { opacity: .45; cursor: default; }
 @media (prefers-reduced-motion: reduce) { #view-board .bd-card.live, #view-board .bd-live i { animation: none; } }
 @media (pointer: coarse) { #view-board button, #view-board input, #view-board select, #view-board .bd-switch { min-height: 44px; } }
 /* Settings */

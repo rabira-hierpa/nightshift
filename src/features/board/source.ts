@@ -70,6 +70,8 @@ export interface TaskSource {
   setIcon?(id: string, icon: PageIcon): Promise<void>;
   uploadFile?(path: string): Promise<string>;
   ensureAppOptions?(names: string[]): Promise<string[]>;
+  /** Optional, Notion only: the Status property's options, in Notion's order. */
+  statusOptions?(): Promise<string[]>;
 }
 
 export async function countTasksByStatus(src: Pick<TaskSource, "listTasks">): Promise<Record<string, number>> {
