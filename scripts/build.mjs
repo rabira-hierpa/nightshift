@@ -12,3 +12,4 @@ const r = spawnSync(process.execPath, [tsc, "-p", join(root, "tsconfig.json")], 
 if (r.status !== 0) process.exit(r.status ?? 1);
 copyFileSync(join(root, "src/features/dashboard/page.html"), join(root, "dist/features/dashboard/page.html"));
 cpSync(join(root, "src/features/dashboard/assets"), join(root, "dist/features/dashboard/assets"), { recursive: true });
+copyFileSync(join(root, "docs/logo.svg"), join(root, "dist/logo.svg"));

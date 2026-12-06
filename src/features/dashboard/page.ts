@@ -1,10 +1,16 @@
 /** The dashboard page and its icon. page.html and assets/ sit next to this file (the build copies them into dist/). */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export const PAGE = readFileSync(new URL("./page.html", import.meta.url), "utf8");
 
-/** The project logo, docs/logo.svg: three levels up from both src/features/dashboard and dist/features/dashboard. */
-export const LOGO_SVG = readFileSync(new URL("../../../docs/logo.svg", import.meta.url), "utf8");
+/** Logo: dist/logo.svg when built (published package); else docs/logo.svg for source and tests. */
+const logoUrl = (() => {
+  const built = new URL("../../logo.svg", import.meta.url);
+  if (existsSync(fileURLToPath(built))) return built;
+  return new URL("../../../docs/logo.svg", import.meta.url);
+})();
+export const LOGO_SVG = readFileSync(logoUrl, "utf8");
 
 export interface Asset {
   type: string;

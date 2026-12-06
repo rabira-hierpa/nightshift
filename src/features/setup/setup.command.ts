@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { Client } from "@notionhq/client";
 import { flag, type Command } from "../../shared/command.js";
-import { defaultConfigPath, expandHome, loadDotEnv } from "../../shared/config.js";
+import { defaultConfigPath, expandHome, loadDotEnv, packageRoot } from "../../shared/config.js";
 import { ensureStatusLabels } from "../board/github.js";
 import { TASKS_MD_TEMPLATE } from "../board/markdown.js";
 
@@ -53,10 +53,11 @@ interface RawConfig {
 async function setup(argv: string[]): Promise<void> {
   const configPath = defaultConfigPath();
   const root = dirname(configPath);
-  const example = (name: string): string => resolve(root, name);
+  const template = (name: string): string => join(packageRoot(), "templates", name);
 
+  mkdirSync(root, { recursive: true });
   if (!existsSync(configPath)) {
-    copyFileSync(example("nightshift.config.example.json"), configPath);
+    copyFileSync(template("nightshift.config.example.json"), configPath);
     console.log(`Created ${configPath}: put your apps (repo paths, GitHub repos, checks) in it.`);
   } else console.log(`Config: ${configPath}`);
 
@@ -74,7 +75,7 @@ async function setup(argv: string[]): Promise<void> {
 
   const envPath = resolve(root, ".env");
   if (!existsSync(envPath)) {
-    copyFileSync(example(".env.example"), envPath);
+    copyFileSync(template("env.example"), envPath);
     if (kind === "notion") console.log(`Created ${envPath}: paste your Notion integration secret into NOTION_TOKEN.`);
     else console.log(`Created ${envPath}.`);
   }
