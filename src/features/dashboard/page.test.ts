@@ -222,6 +222,9 @@ describe("board tab", () => {
       expect(boardHtml).toContain(`id="${id}"`);
     }
     expect(boardHtml).toContain("Mirrors your Notion board. Drag a card to move it in Notion, or start one from here.");
+    expect(boardHtml).toContain('id="board-notion"');
+    expect(boardHtml).toContain("Open in Notion");
+    expect(boardHtml).toContain('target="_blank"');
     expect(boardHtml).toContain('<label for="board-search"');
     expect(boardHtml).toMatch(/id="board-done"[^>]*role="switch"|role="switch"[^>]*id="board-done"/);
     expect(boardHtml).toContain("Try again");
@@ -242,9 +245,36 @@ describe("board tab", () => {
       "pointerdown",
       "localStorage",
       "bd-drop-ok",
+      "Show fewer",
+      "bd-waits",
+      "waits on ",
+      "Merge that pull request first",
+      "notionUrl",
     ]) {
       expect(boardJs).toContain(needle);
     }
+  });
+
+  it("boardColSlice caps columns and boardWaitsOn filters unmet deps", () => {
+    const sliceMatch = boardJs.match(/function boardColSlice[\s\S]*?\n}\n/);
+    expect(sliceMatch).toBeTruthy();
+    const boardColSlice = new Function(sliceMatch![0] + "; return boardColSlice;")() as (
+      items: unknown[],
+      expanded: boolean,
+      cap: number,
+    ) => { shown: unknown[]; hidden: number };
+    expect(boardColSlice([1, 2, 3, 4, 5], false, 8)).toEqual({ shown: [1, 2, 3, 4, 5], hidden: 0 });
+    const eleven = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    expect(boardColSlice(eleven, false, 8)).toEqual({ shown: [1, 2, 3, 4, 5, 6, 7, 8], hidden: 3 });
+    expect(boardColSlice(eleven, true, 8)).toEqual({ shown: eleven, hidden: 0 });
+
+    const waitsMatch = boardJs.match(/function boardWaitsOn[\s\S]*?\n}\n/);
+    expect(waitsMatch).toBeTruthy();
+    const boardWaitsOn = new Function(waitsMatch![0] + "; return boardWaitsOn;")() as (
+      t: { deps?: { key: string; done: boolean }[] },
+    ) => string[];
+    expect(boardWaitsOn({ deps: [{ key: "NS-1", done: true }, { key: "NS-2", done: false }] })).toEqual(["NS-2"]);
+    expect(boardWaitsOn({})).toEqual([]);
   });
 
   it("boardStatusFilter maps hash slugs to statuses", () => {

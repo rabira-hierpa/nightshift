@@ -6,6 +6,8 @@ const BOARD_PHASE_ROLE = { setup: "code", planning: "plan", coding: "code", chec
 const BOARD_STATUS_HASH = { "in-review": "In review", blocked: "Blocked" };
 const MOVE_TARGETS = ["Backlog", "Ready", "Blocked", "In review", "Done"];
 const COL_ORDER_KEY = "nightshift.board.columns";
+const BOARD_COL_CAP = 8;
+const expandedCols = new Set();
 let boardStatuses = [], drag = null, boardRenderQueued = false, lastBoardLoad = 0, boardMoveGen = 0;
 function boardStatusFilter(hash) {
   const [view, slug] = String(hash || "").slice(1).split("/");
@@ -14,6 +16,13 @@ function boardStatusFilter(hash) {
 function boardColumnOrder(base, saved) {
   const s = (Array.isArray(saved) ? saved : []).filter((x) => base.includes(x));
   return s.concat(base.filter((x) => !s.includes(x)));
+}
+function boardColSlice(items, expanded, cap) {
+  if (expanded || items.length <= cap) return { shown: items, hidden: 0 };
+  return { shown: items.slice(0, cap), hidden: items.length - cap };
+}
+function boardWaitsOn(t) {
+  return (t.deps || []).filter((d) => !d.done).map((d) => d.key);
 }
 function savedColumnOrder() {
   try { return JSON.parse(localStorage.getItem(COL_ORDER_KEY) || "null"); } catch { return null; }
@@ -52,6 +61,7 @@ function renderFilters() {
 }
 
 function card(t, live) {
+  const waits = boardWaitsOn(t);
   const movable = !live && !IN_PROGRESS.includes(t.status);
   const grip = movable ? '<span class="bd-grip" aria-hidden="true" title="Drag to move">⋮⋮</span>' : "";
   const top = '<div class="bd-top">' + grip + boardLogo(t.app) + '<span class="bd-key">' + esc(t.key) + "</span>" +
@@ -61,6 +71,7 @@ function card(t, live) {
   const title = '<a class="bd-title" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + esc(t.title) + "</a>";
   const liveRow = live ? '<div class="bd-live"><i aria-hidden="true"></i>' + esc(boardLiveText(live, summary.jobs, Date.now())) + "</div>" : "";
   const reason = !live && t.status === "Blocked" && t.blockedReason ? '<p class="bd-reason" title="' + esc(t.blockedReason) + '">' + esc(t.blockedReason) + "</p>" : "";
+  const waitRow = waits.length ? '<p class="bd-waits" id="wt-' + esc(t.pageId) + '">waits on ' + esc(waits.join(", ")) + "</p>" : "";
   const ran = live ? "running now" : t.lastRun ? "ran " + ago(t.lastRun) : "not run yet";
   const meta = '<div class="bd-meta-row"><span>' + esc(t.app || "No app") + "</span>" +
     (t.pr ? '<a href="' + esc(t.pr) + '" target="_blank" rel="noopener">Pull request</a>' : "") +
@@ -71,12 +82,19 @@ function card(t, live) {
       MOVE_TARGETS.filter((s) => s !== t.status).map((s) => '<option value="' + esc(s) + '">' + esc(s) + "</option>").join("") +
       "</select>"
     : "";
-  const start = STARTABLE.includes(t.status) && !live
-    ? '<button type="button" class="bd-start" data-start="' + esc(t.pageId) + '" data-key="' + esc(t.key) + '" aria-label="Start now: ' + esc(t.key) + '" title="Set to Ready and start a run with this task first"><svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" fill="#edbd86"></path></svg>Start now</button>'
-    : "";
+  let start = "";
+  if (STARTABLE.includes(t.status) && !live) {
+    const tip = waits.length
+      ? "Waits on " + waits.join(", ") + ". Merge that pull request first."
+      : "Set to Ready and start a run with this task first";
+    const btn = '<button type="button" class="bd-start" data-start="' + esc(t.pageId) + '" data-key="' + esc(t.key) + '" aria-label="Start now: ' + esc(t.key) + '"' +
+      (waits.length ? ' disabled aria-describedby="wt-' + esc(t.pageId) + '"' : "") +
+      ' title="' + esc(tip) + '"><svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" fill="#edbd86"></path></svg>Start now</button>';
+    start = waits.length ? '<span class="bd-start-wrap" title="' + esc(tip) + '">' + btn + "</span>" : btn;
+  }
   return '<article class="bd-card' + (live ? " live" : "") + (t.status === "Blocked" ? " blocked" : "") + '"' +
     ' data-page-id="' + esc(t.pageId) + '" data-status="' + esc(t.status) + '"' +
-    (movable ? ' data-drag="1"' : "") + ">" + top + title + liveRow + reason + meta + move + start + "</article>";
+    (movable ? ' data-drag="1"' : "") + ">" + top + title + liveRow + reason + waitRow + meta + move + start + "</article>";
 }
 
 function renderBoard() {
@@ -91,9 +109,13 @@ function renderBoard() {
   const run = boardLiveRun();
   $("kanban").innerHTML = cols.map((c) => {
     const items = rows.filter((t) => t.status === c.status).sort(order);
+    const { shown, hidden } = boardColSlice(items, expandedCols.has(c.status), BOARD_COL_CAP);
     const dot = BOARD_DOTS[c.status] || "var(--muted)";
     const drop = MOVE_TARGETS.includes(c.status) ? "1" : "0";
-    const body = items.length ? items.map((t) => card(t, run && t.key === run.key ? run : null)).join("") : '<p class="bd-empty">Nothing here</p>';
+    let more = "";
+    if (hidden > 0) more = '<button type="button" class="bd-more" data-more="' + esc(c.status) + '">Show ' + hidden + " more</button>";
+    else if (expandedCols.has(c.status) && items.length > BOARD_COL_CAP) more = '<button type="button" class="bd-more" data-more="' + esc(c.status) + '" data-less="1">Show fewer</button>';
+    const body = items.length ? shown.map((t) => card(t, run && t.key === run.key ? run : null)).join("") + more : '<p class="bd-empty">Nothing here</p>';
     return '<section class="bd-col' + (items.length ? "" : " empty") + '" data-status="' + esc(c.status) + '" data-drop="' + drop + '" aria-label="' + esc(c.status) + '"><div class="bd-col-head" data-col-drag title="Drag to reorder columns"><span class="bd-dot" style="background:' + dot + '"></span><h2>' + esc(c.status) + '</h2><span class="bd-n">' + items.length + "</span></div><div class=\"bd-col-body\">" + body + "</div></section>";
   }).join("");
   $("board-reset-cols").disabled = !savedColumnOrder();
@@ -123,6 +145,11 @@ async function loadBoard(refresh) {
     if (r.tasks) boardTasks = r.tasks;
     else if (!r.error) boardTasks = [];
     if (Array.isArray(r.statuses)) boardStatuses = r.statuses;
+    const nl = $("board-notion");
+    if (typeof r.notionUrl === "string" && /^https:\/\//.test(r.notionUrl)) {
+      nl.href = r.notionUrl;
+      nl.hidden = false;
+    } else if (!r.error) nl.hidden = true;
     lastBoardLoad = Date.now();
     boardMeta = Object.assign({}, r, { fetchedAt: r.fetchedAt || boardMeta.fetchedAt });
     renderBoard();
@@ -179,6 +206,13 @@ function cleanupDrag() {
 }
 
 $("kanban").addEventListener("click", (e) => {
+  const m = e.target.closest("button[data-more]");
+  if (m) {
+    if (m.dataset.less) expandedCols.delete(m.dataset.more);
+    else expandedCols.add(m.dataset.more);
+    renderBoard();
+    return;
+  }
   const b = e.target.closest("button[data-start]");
   if (b) startRun(b.dataset.start, b.dataset.key, b);
 });
