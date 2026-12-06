@@ -5,6 +5,34 @@ function ovTile({ label, value, unit, sub, subCls, href, attn }) {
   const attrs = ' class="ov-tile' + (attn ? " attn" : "") + '"' + (href ? ' href="' + href + '"' : "");
   return "<" + tag + attrs + '><span class="ov-tile-label">' + label + '</span><span class="ov-tile-value">' + esc(value) + (unit ? "<small> " + esc(unit) + "</small>" : "") + '</span><span class="ov-tile-sub' + (subCls ? " " + subCls : "") + '">' + sub + "</span></" + tag + ">";
 }
+
+function ovGreeting(hour, drafts, blocked) {
+  const hello = hour >= 5 && hour < 12 ? "Good morning." : hour >= 12 && hour < 18 ? "Good afternoon." : "Good evening.";
+  const parts = [];
+  if (drafts > 0) parts.push({ hash: "#board/in-review", text: drafts + (drafts === 1 ? " draft PR is" : " draft PRs are") + " waiting for you" });
+  if (blocked > 0) parts.push({ hash: "#board/blocked", text: blocked + (blocked === 1 ? " task is" : " tasks are") + " blocked" });
+  const text = hello + " " + (parts.length ? parts.map((p) => p.text).join(", ") + "." : "Nothing needs you.");
+  return { hello, parts, text };
+}
+
+function ovNightSpan(runs, now) {
+  const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 18, 0, 0, 0).getTime();
+  const starts = runs.map((r) => r.startedAt).filter((s) => new Date(s).getTime() >= cutoff).sort();
+  return { count: starts.length, first: starts[0] || null, last: starts[starts.length - 1] || null };
+}
+
+function renderGreeting() {
+  if (!summary) return;
+  const now = new Date();
+  const n = ovNightSpan(summary.stats.runs, now);
+  const date = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  $("ov-dateline").textContent = date + (n.count ? " · last night " + clock(n.first) + " → " + clock(n.last) + " · " + n.count + " run" + (n.count === 1 ? "" : "s") : " · no runs last night");
+  const drafts = boardTasks.filter((t) => t.status === "In review" && t.pr).length;
+  const blocked = boardTasks.filter((t) => t.status === "Blocked").length;
+  const g = ovGreeting(now.getHours(), drafts, blocked);
+  $("ov-hello").innerHTML = esc(g.hello) + " " + (g.parts.length ? g.parts.map((p) => '<a href="' + p.hash + '">' + esc(p.text) + "</a>").join(", ") + "." : "Nothing needs you.");
+}
+
 function renderTiles() {
   if (!summary) return;
   const { stats } = summary;
@@ -25,6 +53,7 @@ function renderTiles() {
     ovTile({ label: "Awaiting your review", value: review.length, href: "#recent-runs", attn: review.length > 0, sub: review.length ? "oldest " + ago(oldest) : "nothing waiting" }),
     ovTile({ label: "Blocked", value: blocked.length, href: "#board", sub: blocked.length ? "see the board" : "nothing stuck", subCls: blocked.length ? "link" : "" }),
   ].join("");
+  renderGreeting();
 }
 
 let ovAgents = null, ovAgentsAt = 0;
@@ -287,9 +316,13 @@ $("reset").onclick = async () => {
   } catch (e) { msg.textContent = "Reset failed: " + e.message; }
   finally { btn.disabled = false; }
 };
+$("ov-first-run").onclick = () => startRun(undefined, undefined, $("ov-first-run"));
 
 function renderOverview() {
   const { snapshot, stats } = summary;
+  const firstDay = stats.runs.length === 0;
+  $("view-overview").classList.toggle("ov-firstday", firstDay);
+  $("ov-first").hidden = !firstDay;
   renderTiles(); renderWindow(snapshot);
   renderDays(stats.days);
   renderReasons(stats.failureReasons); renderPhases(stats.avgPhaseMs); renderApps(); renderRuns(stats.runs);

@@ -97,15 +97,68 @@ describe("overview tab", () => {
 
   it("has the Overview ids, switch roles, and filter label", () => {
     for (const id of [
+      "ov-dateline", "ov-hello", "ov-first", "ov-first-run",
       "tiles", "window", "ov-agents", "reset", "reset-msg", "outcome-legend", "days",
       "reasons", "phases", "apps", "runs", "recent-runs", "log", "log-filter",
       "log-quiet", "log-follow", "log-count",
     ]) {
       expect(overviewHtml).toContain(`id="${id}"`);
     }
+    expect(overviewHtml).toContain("No runs yet.");
+    expect(overviewHtml).toContain("Move a task to Ready in Notion, or press Run now.");
+    expect(overviewHtml).toContain("Open the board");
+    expect(overviewHtml).toContain('href="#board"');
+    expect(overviewHtml).toMatch(/id="ov-first"[^>]*hidden/);
     expect(overviewHtml).toMatch(/id="log-quiet"[^>]*role="switch"|role="switch"[^>]*id="log-quiet"/);
     expect(overviewHtml).toMatch(/id="log-follow"[^>]*role="switch"|role="switch"[^>]*id="log-follow"/);
     expect(overviewHtml).toContain('<label for="log-filter"');
+  });
+
+  it("ovGreeting words the greeting by hour and counts", () => {
+    const m = overviewJs.match(/function ovGreeting[\s\S]*?\n}\n/);
+    expect(m).toBeTruthy();
+    const ovGreeting = new Function(m![0] + "; return ovGreeting;")() as (
+      hour: number, drafts: number, blocked: number,
+    ) => { hello: string; parts: { hash: string; text: string }[]; text: string };
+
+    expect(ovGreeting(8, 3, 1).text).toBe("Good morning. 3 draft PRs are waiting for you, 1 task is blocked.");
+    expect(ovGreeting(14, 1, 0).text).toBe("Good afternoon. 1 draft PR is waiting for you.");
+    expect(ovGreeting(20, 0, 2).text).toBe("Good evening. 2 tasks are blocked.");
+    const empty = ovGreeting(2, 0, 0);
+    expect(empty.text).toBe("Good evening. Nothing needs you.");
+    expect(empty.parts).toEqual([]);
+
+    expect(ovGreeting(5, 0, 0).hello).toBe("Good morning.");
+    expect(ovGreeting(11, 0, 0).hello).toBe("Good morning.");
+    expect(ovGreeting(12, 0, 0).hello).toBe("Good afternoon.");
+    expect(ovGreeting(17, 0, 0).hello).toBe("Good afternoon.");
+    expect(ovGreeting(18, 0, 0).hello).toBe("Good evening.");
+
+    const both = ovGreeting(8, 3, 1);
+    expect(both.parts[0]!.hash).toBe("#board/in-review");
+    expect(both.parts[1]!.hash).toBe("#board/blocked");
+  });
+
+  it("ovNightSpan counts runs since the previous evening", () => {
+    const m = overviewJs.match(/function ovNightSpan[\s\S]*?\n}\n/);
+    expect(m).toBeTruthy();
+    const ovNightSpan = new Function(m![0] + "; return ovNightSpan;")() as (
+      runs: { startedAt: string }[], now: Date,
+    ) => { count: number; first: string | null; last: string | null };
+
+    const now = new Date(2026, 11, 5, 9, 0);
+    const excluded = new Date(2026, 11, 4, 17, 0).toISOString();
+    const first = new Date(2026, 11, 4, 23, 0).toISOString();
+    const mid = new Date(2026, 11, 5, 3, 10).toISOString();
+    const last = new Date(2026, 11, 5, 7, 44).toISOString();
+    const runs = [
+      { startedAt: last },
+      { startedAt: excluded },
+      { startedAt: first },
+      { startedAt: mid },
+    ];
+    expect(ovNightSpan(runs, now)).toEqual({ count: 3, first, last });
+    expect(ovNightSpan([], now)).toEqual({ count: 0, first: null, last: null });
   });
 
   it("overview.js uses HTML bars, agents, and filter empty state", () => {
@@ -186,6 +239,22 @@ describe("board tab", () => {
     ]) {
       expect(boardJs).toContain(needle);
     }
+  });
+
+  it("boardStatusFilter maps hash slugs to statuses", () => {
+    const hashMatch = boardJs.match(/^const BOARD_STATUS_HASH = .+$/m);
+    const fnMatch = boardJs.match(/function boardStatusFilter[\s\S]*?\n}\n/);
+    expect(hashMatch).toBeTruthy();
+    expect(fnMatch).toBeTruthy();
+    const boardStatusFilter = new Function(
+      hashMatch![0] + "\n" + fnMatch![0] + "; return boardStatusFilter;",
+    )() as (hash: string) => string;
+    expect(boardStatusFilter("#board/in-review")).toBe("In review");
+    expect(boardStatusFilter("#board/blocked")).toBe("Blocked");
+    expect(boardStatusFilter("#board")).toBe("");
+    expect(boardStatusFilter("#board/nope")).toBe("");
+    expect(boardStatusFilter("#overview/blocked")).toBe("");
+    expect(boardStatusFilter("")).toBe("");
   });
 
   it("boardLiveText maps phase to agent and duration", () => {

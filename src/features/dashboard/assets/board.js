@@ -3,6 +3,11 @@
 // ───── Board ─────
 const BOARD_DOTS = { Backlog: "#4a4c54", Ready: "var(--ok)", Planning: "var(--muted)", Coding: "var(--muted)", Verifying: "var(--muted)", Blocked: "var(--bad)", "In review": "var(--accent)", Done: "#4a4c54" };
 const BOARD_PHASE_ROLE = { setup: "code", planning: "plan", coding: "code", checks: "code", fixing: "code", review: "review" };
+const BOARD_STATUS_HASH = { "in-review": "In review", blocked: "Blocked" };
+function boardStatusFilter(hash) {
+  const [view, slug] = String(hash || "").slice(1).split("/");
+  return view === "board" ? BOARD_STATUS_HASH[slug] || "" : "";
+}
 let appFilter = "", boardLoading = false;
 
 function boardLogo(name) {
@@ -50,9 +55,10 @@ function card(t, live) {
 function renderBoard() {
   renderFilters();
   const q = $("board-search").value.toLowerCase(), pri = $("board-priority").value, showDone = $("board-done").checked;
+  const only = boardStatusFilter(location.hash);
   const rows = boardTasks.filter((t) => (!appFilter || t.app === appFilter) && (!pri || t.priority === pri) && (!q || (t.key + " " + t.title).toLowerCase().includes(q)));
   const known = COLUMNS.map((c) => c.status);
-  const cols = COLUMNS.filter((c) => showDone || c.status !== "Done").concat([...new Set(rows.map((t) => t.status).filter((s) => !known.includes(s)))].map((s) => ({ status: s })));
+  const cols = COLUMNS.filter((c) => showDone || c.status !== "Done").concat([...new Set(rows.map((t) => t.status).filter((s) => !known.includes(s)))].map((s) => ({ status: s }))).filter((c) => !only || c.status === only);
   const order = (a, b) => (a.priority || "P9").localeCompare(b.priority || "P9") || b.updatedAt.localeCompare(a.updatedAt);
   const run = boardLiveRun();
   $("kanban").innerHTML = cols.map((c) => {
@@ -104,4 +110,5 @@ $("board-priority").onchange = renderBoard;
 $("board-done").onchange = renderBoard;
 $("board-refresh").onclick = () => loadBoard(true);
 $("board-retry").onclick = () => loadBoard(true);
+window.addEventListener("hashchange", renderBoard);
 setInterval(renderBoard, 15000);
