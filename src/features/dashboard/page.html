@@ -30,7 +30,20 @@
 <main>
   <!-- ───────────── Overview ───────────── -->
   <section class="view" id="view-overview">
+    <div class="ov-greet">
+      <p class="ov-dateline" id="ov-dateline"></p>
+      <h1 class="ov-hello" id="ov-hello"></h1>
+    </div>
     <div class="ov-tiles" id="tiles"></div>
+    <div class="ov-first" id="ov-first" hidden>
+      <svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="8" fill="#edbd86" fill-opacity="0.9"></circle><circle cx="17.5" cy="11" r="7" fill="#020305"></circle></svg>
+      <p class="ov-first-h">No runs yet.</p>
+      <p class="ov-first-sub">Move a task to Ready in Notion, or press Run now.</p>
+      <div class="ov-first-actions">
+        <button type="button" class="ov-first-run" id="ov-first-run"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" fill="currentColor"/></svg>Run now</button>
+        <a href="#board">Open the board</a>
+      </div>
+    </div>
 
     <div class="ov-row">
       <section class="card ov-card ov-usage" aria-labelledby="usage-h">
