@@ -13,7 +13,7 @@ function tempApp(tasks?: string) {
   const dir = mkdtempSync(join(tmpdir(), "ns-md-"));
   dirs.push(dir);
   if (tasks !== undefined) writeFileSync(join(dir, "tasks.md"), tasks);
-  const app = { name: "Nota", repoPath: dir, githubRepo: "you/nota", baseBranch: "main", setupCommand: "", checks: [], createIssues: true, draftPullRequests: true };
+  const app = { name: "Nota", repoPath: dir, githubRepo: "you/nota", baseBranch: "main", setupCommand: "", checks: [], createIssues: true, draftPullRequests: true, autoMerge: false };
   return { dir, app, src: new MarkdownTaskSource([app]) };
 }
 

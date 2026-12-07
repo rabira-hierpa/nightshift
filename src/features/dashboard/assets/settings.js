@@ -28,6 +28,7 @@ const CHEVRON_UP = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden=
 const GRIP = '<svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true"><circle cx="2" cy="2" r="1" fill="currentColor"></circle><circle cx="6" cy="2" r="1" fill="currentColor"></circle><circle cx="2" cy="6" r="1" fill="currentColor"></circle><circle cx="6" cy="6" r="1" fill="currentColor"></circle><circle cx="2" cy="10" r="1" fill="currentColor"></circle><circle cx="6" cy="10" r="1" fill="currentColor"></circle></svg>';
 const CHEVRON_DOWN = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 const CHIP_X = '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
+const WARN_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l6.5 11.4H1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path><path d="M8 6.2v3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path><circle cx="8" cy="11.4" r="0.8" fill="currentColor"></circle></svg>';
 
 function fillModels() {
   for (const id of AGENTS) $("models-" + id).innerHTML = (modelLists[id] || []).map((m) => '<option value="' + esc(m.id) + '">' + esc(m.label) + "</option>").join("");
@@ -233,6 +234,8 @@ function renderAppsForm() {
         '<div class="st-app-toggles">' +
         '<label class="st-switch"><input type="checkbox" role="switch" data-app="' + i + '" data-k="createIssues"' + (a.createIssues !== false ? " checked" : "") + '><span class="st-knob" aria-hidden="true"></span>Create GitHub issues</label>' +
         '<label class="st-switch"><input type="checkbox" role="switch" data-app="' + i + '" data-k="draftPullRequests"' + (a.draftPullRequests !== false ? " checked" : "") + '><span class="st-knob" aria-hidden="true"></span>Draft pull requests</label>' +
+        '<label class="st-switch"><input type="checkbox" role="switch" data-app="' + i + '" data-k="autoMerge"' + (a.autoMerge === true ? " checked" : "") + '><span class="st-knob" aria-hidden="true"></span>Auto-merge</label>' +
+        '<p class="st-warn st-warn--critical">' + WARN_SVG + 'Lifts nightshift\'s never-merge rule for this app: once you mark a PR ready, GitHub squash-merges it when required checks and reviews pass.</p>' +
         '<button class="st-danger" type="button" data-remove="' + i + '">Remove ' + esc(a.name || "app") + "</button></div></div>"
       : "";
     return '<div class="st-app" data-i="' + i + '"><div class="st-app-head">' + appLogo(a.name, "lg") +
@@ -387,7 +390,7 @@ $("raw-apply").onclick = () => {
 };
 $("app-add").onclick = () => {
   draft.apps = draft.apps || [];
-  draft.apps.push({ name: "", repoPath: "", githubRepo: "", baseBranch: "main", setupCommand: "npm ci", checks: [], createIssues: true, draftPullRequests: true });
+  draft.apps.push({ name: "", repoPath: "", githubRepo: "", baseBranch: "main", setupCommand: "npm ci", checks: [], createIssues: true, draftPullRequests: true, autoMerge: false });
   stOpenApp = draft.apps.length - 1;
   renderForm();
   const cards = $("apps-form").querySelectorAll(".st-app");
