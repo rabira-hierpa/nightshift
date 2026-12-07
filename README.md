@@ -273,21 +273,6 @@ site/                    the product website (GitHub Pages)
 - `npm test` runs the unit tests, an end-to-end test with fake `claude`, `cursor-agent` and `gh` binaries against a real git repo, and the local agent loop against a scripted OpenAI-compatible server.
 - The Linux and Windows schedulers are covered by unit tests of the files they write; the macOS one is used daily. Reports from Linux and Windows are welcome.
 
-## Website
-
-The product site lives in `site/` (plain HTML/CSS, no build, no tracking scripts) and is published at https://nightshift.rzcodes.com by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. Preview locally by opening `site/index.html` or running `npx serve site`.
-
-One-time owner steps:
-
-1. At the DNS provider for `rzcodes.com`, add a CNAME so the subdomain points at GitHub Pages:
-
-   | Type | Name | Value |
-   |---|---|---|
-   | CNAME | nightshift | rabira-hierpa.github.io |
-
-2. In the GitHub repo: **Settings → Pages → Source: GitHub Actions**.
-3. On the same page, set **Custom domain** to `nightshift.rzcodes.com` and, once the certificate is issued, tick **Enforce HTTPS**.
-4. Run the workflow (push to `main`, or **Actions → Deploy site to GitHub Pages → Run workflow**).
 
 ## License
 
