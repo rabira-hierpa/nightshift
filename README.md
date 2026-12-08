@@ -10,7 +10,7 @@ It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion
 
 The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
-nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges.
+nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges unless you turn on Auto-merge for an app.
 
 ```
 Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (read-only)
@@ -112,8 +112,9 @@ Page icons and syncing **App** select options apply only to the Notion source; G
 - Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
 - **Order and dependencies:** to make tasks that edit the same files run one after another, link them with the optional **Depends on** relation (add it to the board as a relation to the board itself; its other side can be called **Blocks**). A Ready task waits until every task it depends on is **Done**, that is until you merge that PR, so each one starts from a base branch that already has the work before it and the PRs don't conflict. Start now refuses a task that is still waiting.
 - Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
-- **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window.
-- **After the PR:** each run, before new tasks, checks the open PR of every **In review** task for failing CI, merge conflicts with the base branch, and unresolved review comments or "changes requested" reviews. Only comments from people with write access to the repo count; bots and nightshift's own replies are ignored. The code agent fixes the PR in the task's worktree on the same branch. The CI log tail and the comment text go in its prompt as data, not instructions. Then the checks and the review agent run, nightshift pushes to the same branch (never force) and replies on the PR with what changed. Each comment is handled once. After `maxFollowUpRounds` rounds (default 3; `0` turns follow-ups off) the task goes to **Blocked** with the reason. It uses the same jobs, window, pauses and limits as new tasks. It never merges and never marks a draft ready. A merge conflict is resolved by merging the base branch in, never by rebasing.
+- **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window. When the task moves to **Done**, nightshift closes the linked GitHub issue with a "Closed by PR …" comment, because GitHub only auto-closes issues for PRs into the default branch and nightshift PRs target `baseBranch` (e.g. `dev`).
+- **Auto-merge (opt-in):** per-app `autoMerge` (default false; Settings → app → Auto-merge). PRs still open as drafts. Once you mark one ready and it has no failing or pending checks, no blocking review and no conflicts, nightshift runs `gh pr merge --auto --squash`, so GitHub merges it when the required checks and reviews pass. It never uses `--admin` and never bypasses branch protection or hooks. Logged on the task and on the PR. The repo must have GitHub's "Allow auto-merge" setting on, or the call fails and is only logged (not written to the task) until the next tick.
+- **After the PR:** each run, before new tasks, checks the open PR of every **In review** task for failing CI, merge conflicts with the base branch, and unresolved review comments or "changes requested" reviews. Only comments from people with write access to the repo count; bots and nightshift's own replies are ignored. The code agent fixes the PR in the task's worktree on the same branch. The CI log tail and the comment text go in its prompt as data, not instructions. Then the checks and the review agent run, nightshift pushes to the same branch (never force) and replies on the PR with what changed. Each comment is handled once. After `maxFollowUpRounds` rounds (default 3; `0` turns follow-ups off) the task goes to **Blocked** with the reason. It uses the same jobs, window, pauses and limits as new tasks. It never merges unless you turn on Auto-merge for that app and never marks a draft ready. A merge conflict is resolved by merging the base branch in, never by rebasing.
 - **Dashboard:** http://127.0.0.1:4777 has three tabs:
   - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
   - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
@@ -267,27 +268,12 @@ site/                    the product website (GitHub Pages)
 
 ## Notes
 
-- The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically.
+- The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically unless you turn on Auto-merge for that app.
 - Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `nightshift install` again from your terminal.
 - Logs: `~/.nightshift/nightshift.log` (also in the dashboard), plus the scheduler's own output in `~/.nightshift/` (`launchd.*.log`, `systemd.*.log`, `cron.out.log` or `task.out.log`).
 - `npm test` runs the unit tests, an end-to-end test with fake `claude`, `cursor-agent` and `gh` binaries against a real git repo, and the local agent loop against a scripted OpenAI-compatible server.
 - The Linux and Windows schedulers are covered by unit tests of the files they write; the macOS one is used daily. Reports from Linux and Windows are welcome.
 
-## Website
-
-The product site lives in `site/` (plain HTML/CSS, no build, no tracking scripts) and is published at https://nightshift.rzcodes.com by `.github/workflows/pages.yml` on every push to `main` that touches `site/`. Preview locally by opening `site/index.html` or running `npx serve site`.
-
-One-time owner steps:
-
-1. At the DNS provider for `rzcodes.com`, add a CNAME so the subdomain points at GitHub Pages:
-
-   | Type | Name | Value |
-   |---|---|---|
-   | CNAME | nightshift | rabira-hierpa.github.io |
-
-2. In the GitHub repo: **Settings → Pages → Source: GitHub Actions**.
-3. On the same page, set **Custom domain** to `nightshift.rzcodes.com` and, once the certificate is issued, tick **Enforce HTTPS**.
-4. Run the workflow (push to `main`, or **Actions → Deploy site to GitHub Pages → Run workflow**).
 
 ## License
 

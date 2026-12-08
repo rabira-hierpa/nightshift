@@ -12,7 +12,7 @@ import {
 } from "./github.js";
 import { TASK_STATUSES } from "./source.js";
 
-const app = { name: "Acme", repoPath: "/tmp/app", githubRepo: "acme/app", baseBranch: "main", setupCommand: "", checks: [], createIssues: true, draftPullRequests: true };
+const app = { name: "Acme", repoPath: "/tmp/app", githubRepo: "acme/app", baseBranch: "main", setupCommand: "", checks: [], createIssues: true, draftPullRequests: true, autoMerge: false };
 
 function fakeGh(handlers: (args: string[]) => string | undefined): { gh: GhRunner; calls: string[][] } {
   const calls: string[][] = [];
