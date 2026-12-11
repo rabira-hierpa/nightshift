@@ -3,10 +3,11 @@
  * examples, configures the chosen task source (Notion board, GitHub labels, or tasks.md).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { Client } from "@notionhq/client";
 import { flag, type Command } from "../../shared/command.js";
 import { defaultConfigPath, expandHome, loadDotEnv, packageRoot } from "../../shared/config.js";
+import { run } from "../../shared/proc.js";
 import { ensureStatusLabels } from "../board/github.js";
 import { TASKS_MD_TEMPLATE } from "../board/markdown.js";
 
@@ -47,7 +48,64 @@ export function taskProperties(appNames: string[]): NonNullable<Parameters<Clien
 interface RawConfig {
   source?: { type?: string; path?: string };
   notion?: { dataSourceId?: string; tokenEnv?: string };
-  apps?: { name: string; repoPath: string; githubRepo: string }[];
+  apps?: { name: string; repoPath: string; githubRepo: string; [k: string]: unknown }[];
+}
+
+/** `owner/repo` from a GitHub remote URL, or undefined for any other host or shape. */
+export function githubRepoFromRemote(url: string): string | undefined {
+  const m = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url.trim());
+  if (!m?.[1] || !m[2]) return undefined;
+  const repo = `${m[1]}/${m[2]}`;
+  return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : undefined;
+}
+
+/** True when apps is missing, empty, or still the example template placeholders. */
+export function hasOnlyTemplateApps(apps: RawConfig["apps"]): boolean {
+  if (!apps || apps.length === 0) return true;
+  return apps.every((app) => app.githubRepo.startsWith("your-github-user/"));
+}
+
+export interface DetectedApp {
+  name: string;
+  repoPath: string;
+  githubRepo: string;
+  baseBranch: string;
+  setupCommand: string;
+  checks: string[];
+  [k: string]: unknown;
+}
+
+/** Replace template apps with the detected repo. Does not mutate `raw`. */
+export function withDetectedApp(raw: RawConfig, app: DetectedApp): RawConfig {
+  return { ...raw, apps: [app] };
+}
+
+/** Current clone as one app, when cwd is inside a git repo with a GitHub origin. */
+export async function detectRepoApp(cwd: string): Promise<DetectedApp | undefined> {
+  try {
+    const topResult = await run("git", ["rev-parse", "--show-toplevel"], { cwd, timeoutMs: 15_000 });
+    if (topResult.code !== 0) return undefined;
+    const top = topResult.stdout.trim();
+
+    const remote = await run("git", ["remote", "get-url", "origin"], { cwd: top, timeoutMs: 15_000 });
+    if (remote.code !== 0) return undefined;
+    const githubRepo = githubRepoFromRemote(remote.stdout);
+    if (!githubRepo) return undefined;
+
+    const head = await run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { cwd: top, timeoutMs: 15_000 });
+    const baseBranch = head.code === 0 ? head.stdout.trim().replace(/^origin\//, "") : "main";
+
+    return {
+      name: basename(top),
+      repoPath: top,
+      githubRepo,
+      baseBranch,
+      setupCommand: existsSync(join(top, "package-lock.json")) ? "npm ci" : "",
+      checks: [],
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 async function setup(argv: string[]): Promise<void> {
@@ -66,12 +124,21 @@ async function setup(argv: string[]): Promise<void> {
     throw new Error(`--source must be one of ${SOURCE_TYPES.join(", ")} (got ${sourceFlag})`);
   }
 
-  const raw = JSON.parse(readFileSync(configPath, "utf8")) as RawConfig;
+  let raw = JSON.parse(readFileSync(configPath, "utf8")) as RawConfig;
   if (sourceFlag) {
     raw.source = { ...raw.source, type: sourceFlag };
     writeFileSync(configPath, `${JSON.stringify(raw, null, 2)}\n`);
   }
   const kind = (sourceFlag ?? raw.source?.type ?? "notion") as SetupSource;
+
+  if (hasOnlyTemplateApps(raw.apps)) {
+    const detected = await detectRepoApp(process.cwd());
+    if (detected) {
+      raw = withDetectedApp(raw, detected);
+      writeFileSync(configPath, JSON.stringify(raw, null, 2) + "\n");
+      console.log(`Set apps to this repo: ${detected.name} (${detected.githubRepo}, base ${detected.baseBranch}) at ${detected.repoPath}. Add checks in ${configPath}.`);
+    } else console.log(`Edit apps in ${configPath} (repo path, GitHub repo, checks), then run setup again. Tip: run setup from inside your repo's clone to fill this in.`);
+  }
 
   const envPath = resolve(root, ".env");
   if (!existsSync(envPath)) {
@@ -103,6 +170,7 @@ async function setup(argv: string[]): Promise<void> {
     }
   } else if (kind === "github") {
     for (const app of raw.apps ?? []) {
+      if (app.githubRepo.startsWith("your-github-user/")) continue;
       await ensureStatusLabels(app.githubRepo);
       console.log(`Created the nightshift:* labels in ${app.githubRepo}`);
     }
@@ -111,6 +179,10 @@ async function setup(argv: string[]): Promise<void> {
     const rel = raw.source?.path ?? "tasks.md";
     for (const app of raw.apps ?? []) {
       const repoPath = expandHome(app.repoPath);
+      if (!existsSync(repoPath)) {
+        console.log(`Skipped ${app.name}: ${repoPath} does not exist (edit apps in ${configPath}).`);
+        continue;
+      }
       const file = isAbsolute(rel) ? expandHome(rel) : join(repoPath, rel);
       if (!existsSync(file)) {
         mkdirSync(dirname(file), { recursive: true });

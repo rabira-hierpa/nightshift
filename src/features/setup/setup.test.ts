@@ -1,9 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { packageRoot } from "../../shared/config.js";
 import { parseTasks } from "../board/markdown.js";
-import { notionPageId, taskProperties, TASKS_MD_TEMPLATE } from "./setup.command.js";
+import { detectRepoApp, githubRepoFromRemote, hasOnlyTemplateApps, notionPageId, taskProperties, TASKS_MD_TEMPLATE, withDetectedApp } from "./setup.command.js";
 
 describe("setup", () => {
   it("reads page ids from links and dashed ids", () => {
@@ -49,5 +51,66 @@ describe("setup", () => {
     expect(pkg.scripts?.prepack).toContain("build");
     expect(pkg.engines?.node).toBeTruthy();
     expect(pkg.repository?.url).toContain("rabira-hierpa/nightshift");
+  });
+
+  it("githubRepoFromRemote reads owner/repo from GitHub remotes", () => {
+    expect(githubRepoFromRemote("https://github.com/o/r")).toBe("o/r");
+    expect(githubRepoFromRemote("https://github.com/o/r.git")).toBe("o/r");
+    expect(githubRepoFromRemote("https://github.com/o/r/")).toBe("o/r");
+    expect(githubRepoFromRemote("https://github.com/o/r.git/")).toBe("o/r");
+    expect(githubRepoFromRemote("git@github.com:o/r.git")).toBe("o/r");
+    expect(githubRepoFromRemote("ssh://git@github.com/o/r.git")).toBe("o/r");
+    expect(githubRepoFromRemote("https://github.com/o/my.repo")).toBe("o/my.repo");
+    expect(githubRepoFromRemote("https://gitlab.com/o/r.git")).toBeUndefined();
+    expect(githubRepoFromRemote("not a remote")).toBeUndefined();
+  });
+
+  it("hasOnlyTemplateApps is true for the example template, empty, or missing apps", () => {
+    const example = JSON.parse(readFileSync(join(packageRoot(), "templates", "nightshift.config.example.json"), "utf8")) as {
+      apps: { name: string; repoPath: string; githubRepo: string }[];
+    };
+    expect(hasOnlyTemplateApps(example.apps)).toBe(true);
+    expect(hasOnlyTemplateApps([])).toBe(true);
+    expect(hasOnlyTemplateApps(undefined)).toBe(true);
+    expect(hasOnlyTemplateApps([{ name: "Widget", repoPath: "/tmp/widget", githubRepo: "acme/widget" }])).toBe(false);
+    expect(
+      hasOnlyTemplateApps([
+        { name: "MyWebApp", repoPath: "~/code/my-web-app", githubRepo: "your-github-user/my-web-app" },
+        { name: "Widget", repoPath: "/tmp/widget", githubRepo: "acme/widget" },
+      ]),
+    ).toBe(false);
+  });
+
+  it("withDetectedApp replaces apps and leaves the input unchanged", () => {
+    const input = {
+      source: { type: "markdown" },
+      stateDir: "~/.nightshift",
+      apps: [{ name: "MyWebApp", repoPath: "~/code/my-web-app", githubRepo: "your-github-user/my-web-app" }],
+    };
+    const app = { name: "scratch", repoPath: "/tmp/scratch", githubRepo: "acme/scratch", baseBranch: "main", setupCommand: "", checks: [] as string[] };
+    const out = withDetectedApp(input, app);
+    expect(out.apps).toEqual([app]);
+    expect(out.source).toEqual({ type: "markdown" });
+    expect(out.stateDir).toBe("~/.nightshift");
+    expect(input.apps).toEqual([{ name: "MyWebApp", repoPath: "~/code/my-web-app", githubRepo: "your-github-user/my-web-app" }]);
+    expect(out).not.toBe(input);
+  });
+
+  it("detectRepoApp reads a GitHub origin and returns undefined outside git", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-setup-"));
+    execFileSync("git", ["init"], { cwd: dir });
+    execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/widget.git"], { cwd: dir });
+    const detected = await detectRepoApp(dir);
+    expect(detected).toMatchObject({
+      name: basename(dir),
+      githubRepo: "acme/widget",
+      baseBranch: "main",
+      setupCommand: "",
+      checks: [],
+    });
+    expect(detected?.repoPath).toBe(realpathSync(dir));
+
+    const plain = mkdtempSync(join(tmpdir(), "ns-setup-"));
+    expect(await detectRepoApp(plain)).toBeUndefined();
   });
 });
