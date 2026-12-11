@@ -6,6 +6,8 @@
 
 <p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
 
+<p align="center"><a href="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml"><img src="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI status"></a></p>
+
 It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion, GitHub Issues, or a local `tasks.md`. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
 The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
