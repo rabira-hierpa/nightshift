@@ -79,6 +79,7 @@ describe("setup", () => {
         { name: "Widget", repoPath: "/tmp/widget", githubRepo: "acme/widget" },
       ]),
     ).toBe(false);
+    expect(hasOnlyTemplateApps([{ name: "HandEdited", repoPath: "/tmp/hand" } as { name: string; repoPath: string; githubRepo: string }])).toBe(false);
   });
 
   it("withDetectedApp replaces apps and leaves the input unchanged", () => {

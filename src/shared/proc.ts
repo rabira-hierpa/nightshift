@@ -83,11 +83,21 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
 /**
  * Runs a setup or check command line ("npm ci && npm test").
  * POSIX: $SHELL -c (not -lc: a login shell re-reads ~/.zprofile, which can reorder PATH and pick
- * another node than the schedule was installed with). Windows: cmd.exe, whose && works the same.
+ * another node than the schedule was installed with). bash also reads ~/.bashrc when stdin is still
+ * an open socket, which Node uses for pipes; --norc keeps the caller's PATH. zsh -f skips startup files.
+ * Windows: cmd.exe, whose && works the same.
  */
 export function runShell(commandLine: string, opts: Omit<RunOptions, "onStdoutLine">): Promise<RunResult> {
   if (process.platform === "win32") return run(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", commandLine], opts);
-  return run(process.env.SHELL || "/bin/sh", ["-c", commandLine], opts);
+  const shell = process.env.SHELL || "/bin/sh";
+  const name = shell.slice(Math.max(shell.lastIndexOf("/"), shell.lastIndexOf("\\")) + 1).toLowerCase();
+  const args =
+    name === "bash" || name === "bash.exe"
+      ? ["--noprofile", "--norc", "-c", commandLine]
+      : name === "zsh"
+        ? ["-f", "-c", commandLine]
+        : ["-c", commandLine];
+  return run(shell, args, opts);
 }
 
 /** Finds a program on PATH (or the given PATH) like `which`, including Windows' PATHEXT. */

@@ -1,8 +1,10 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
-import { agentEnv, findOnPath } from "./proc.js";
+import { agentEnv, findOnPath, runShell } from "./proc.js";
 import { emptyState, recordFollowUp } from "./state.js";
 
 const cfg = parseConfig({
@@ -94,6 +96,43 @@ describe("config", () => {
       else process.env.NIGHTSHIFT_CONFIG = prev;
     }
   });
+
+  it("ignores an existing NIGHTSHIFT_CONFIG from another HOME", () => {
+    const prevConfig = process.env.NIGHTSHIFT_CONFIG;
+    const prevHome = process.env.HOME;
+    const home = mkdtempSync(join(tmpdir(), "ns-home-"));
+    const foreignDir = mkdtempSync(join(tmpdir(), "ns-foreign-"));
+    const foreign = join(foreignDir, "nightshift.config.json");
+    writeFileSync(foreign, "{}\n");
+    process.env.HOME = home;
+    process.env.NIGHTSHIFT_CONFIG = foreign;
+    try {
+      expect(defaultConfigPath()).not.toBe(foreign);
+    } finally {
+      if (prevConfig === undefined) delete process.env.NIGHTSHIFT_CONFIG;
+      else process.env.NIGHTSHIFT_CONFIG = prevConfig;
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+    }
+  });
+
+  it("honors NIGHTSHIFT_CONFIG when that file is under the current HOME", () => {
+    const prevConfig = process.env.NIGHTSHIFT_CONFIG;
+    const prevHome = process.env.HOME;
+    const home = mkdtempSync(join(tmpdir(), "ns-home-"));
+    const own = join(home, "nightshift.config.json");
+    writeFileSync(own, "{}\n");
+    process.env.HOME = home;
+    process.env.NIGHTSHIFT_CONFIG = own;
+    try {
+      expect(defaultConfigPath()).toBe(own);
+    } finally {
+      if (prevConfig === undefined) delete process.env.NIGHTSHIFT_CONFIG;
+      else process.env.NIGHTSHIFT_CONFIG = prevConfig;
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+    }
+  });
 });
 
 describe("helpers", () => {
@@ -116,10 +155,27 @@ describe("helpers", () => {
 
 describe("runShell", () => {
   it("keeps the caller's PATH (no login-profile reordering)", async () => {
-    const { runShell } = await import("./proc.js");
     const PATH = "/usr/bin:/bin";
     const res = await runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: process.env.HOME, PATH } });
     expect(res.stdout).toBe(PATH);
+  });
+
+  it("keeps PATH when bash would read .bashrc for a socket stdin", async () => {
+    if (process.platform === "win32") return;
+    const prev = process.env.SHELL;
+    const home = mkdtempSync(join(tmpdir(), "ns-bashrc-"));
+    writeFileSync(join(home, ".bashrc"), 'export PATH="/tmp/nightshift-bashrc-leak:$PATH"\n');
+    process.env.SHELL = "/bin/bash";
+    const PATH = "/usr/bin:/bin";
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 24 }, () => runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: home, PATH } })),
+      );
+      for (const res of results) expect(res.stdout).toBe(PATH);
+    } finally {
+      if (prev === undefined) delete process.env.SHELL;
+      else process.env.SHELL = prev;
+    }
   });
 });
 

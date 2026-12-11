@@ -62,7 +62,7 @@ export function githubRepoFromRemote(url: string): string | undefined {
 /** True when apps is missing, empty, or still the example template placeholders. */
 export function hasOnlyTemplateApps(apps: RawConfig["apps"]): boolean {
   if (!apps || apps.length === 0) return true;
-  return apps.every((app) => app.githubRepo.startsWith("your-github-user/"));
+  return apps.every((app) => app.githubRepo?.startsWith("your-github-user/") === true);
 }
 
 export interface DetectedApp {
@@ -125,9 +125,10 @@ async function setup(argv: string[]): Promise<void> {
   }
 
   let raw = JSON.parse(readFileSync(configPath, "utf8")) as RawConfig;
+  let dirty = false;
   if (sourceFlag) {
     raw.source = { ...raw.source, type: sourceFlag };
-    writeFileSync(configPath, `${JSON.stringify(raw, null, 2)}\n`);
+    dirty = true;
   }
   const kind = (sourceFlag ?? raw.source?.type ?? "notion") as SetupSource;
 
@@ -135,10 +136,11 @@ async function setup(argv: string[]): Promise<void> {
     const detected = await detectRepoApp(process.cwd());
     if (detected) {
       raw = withDetectedApp(raw, detected);
-      writeFileSync(configPath, JSON.stringify(raw, null, 2) + "\n");
+      dirty = true;
       console.log(`Set apps to this repo: ${detected.name} (${detected.githubRepo}, base ${detected.baseBranch}) at ${detected.repoPath}. Add checks in ${configPath}.`);
     } else console.log(`Edit apps in ${configPath} (repo path, GitHub repo, checks), then run setup again. Tip: run setup from inside your repo's clone to fill this in.`);
   }
+  if (dirty) writeFileSync(configPath, `${JSON.stringify(raw, null, 2)}\n`);
 
   const envPath = resolve(root, ".env");
   if (!existsSync(envPath)) {
@@ -170,7 +172,7 @@ async function setup(argv: string[]): Promise<void> {
     }
   } else if (kind === "github") {
     for (const app of raw.apps ?? []) {
-      if (app.githubRepo.startsWith("your-github-user/")) continue;
+      if (app.githubRepo?.startsWith("your-github-user/")) continue;
       await ensureStatusLabels(app.githubRepo);
       console.log(`Created the nightshift:* labels in ${app.githubRepo}`);
     }

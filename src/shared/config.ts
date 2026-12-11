@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { AGENT_IDS, DEFAULT_ROLES } from "./agents.js";
@@ -162,9 +162,25 @@ export function configDir(root = packageRoot(), home = homedir()): string {
   return isInstalledPackage(root) ? join(home, ".nightshift") : root;
 }
 
+function isInside(path: string, parent: string): boolean {
+  const child = resolve(path);
+  const root = resolve(parent);
+  const left = process.platform === "win32" ? child.toLowerCase() : child;
+  const right = process.platform === "win32" ? root.toLowerCase() : root;
+  const prefix = right.endsWith(sep) || right.endsWith("/") ? right : right + sep;
+  return left === right || left.startsWith(prefix) || left.startsWith(right + "/");
+}
+
+/** An existing config outside this HOME and cwd is another install's file, often inherited through NIGHTSHIFT_CONFIG. */
+function inheritedForeignConfig(path: string): boolean {
+  if (!existsSync(path)) return false;
+  return !isInside(path, homedir()) && !isInside(path, process.cwd());
+}
+
 /** NIGHTSHIFT_CONFIG, else ./nightshift.config.json, else the clone folder (git checkout) or ~/.nightshift (installed from npm). */
 export function defaultConfigPath(): string {
-  if (process.env.NIGHTSHIFT_CONFIG) return process.env.NIGHTSHIFT_CONFIG;
+  const override = process.env.NIGHTSHIFT_CONFIG;
+  if (override && !inheritedForeignConfig(override)) return override;
   const here = resolve(process.cwd(), "nightshift.config.json");
   if (existsSync(here)) return here;
   return join(configDir(), "nightshift.config.json");
