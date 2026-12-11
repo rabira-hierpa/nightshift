@@ -7,6 +7,24 @@ import { AGENT_IDS, DEFAULT_ROLES } from "./agents.js";
 
 export const expandHome = (p: string): string => (p === "~" ? homedir() : /^~[/\\]/.test(p) ? join(homedir(), p.slice(2)) : p);
 
+const ViewportSchema = z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) });
+
+const ScreenshotsSchema = z.object({
+  /** Starts the app's dev/preview server in the worktree, e.g. "npm run dev -- --port 4173". Must keep running. */
+  startCommand: z.string().min(1),
+  /** Pages to capture (absolute http(s) URLs served by startCommand). The first one is polled until it answers. */
+  urls: z.array(z.string().url()).min(1),
+  viewports: z.array(ViewportSchema).min(1).default([{ width: 1280, height: 800 }]),
+  /** Share of pixels (0–1) that must differ before the images are added. */
+  diffThreshold: z.number().min(0).max(1).default(0.001),
+  /** Treat every task for this app as a UI change, whatever files it touches. */
+  ui: z.boolean().default(false),
+  startTimeoutSeconds: z.number().positive().default(120),
+  /** Chrome/Chromium/Edge binary. Unset: found automatically. */
+  browserCommand: z.string().optional(),
+});
+export type ScreenshotsConfig = z.infer<typeof ScreenshotsSchema>;
+
 const AppSchema = z.object({
   /** Must match the "App" select option in Notion exactly. */
   name: z.string().min(1),
@@ -30,6 +48,8 @@ const AppSchema = z.object({
    * (relative to repoPath, or absolute). Unset: nightshift looks for a logo in the repo.
    */
   icon: z.string().optional(),
+  /** Opt-in: capture before/after screenshots of UI changes for the PR description. See the README. */
+  screenshots: ScreenshotsSchema.optional(),
 });
 export type AppConfig = z.infer<typeof AppSchema>;
 
