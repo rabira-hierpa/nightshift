@@ -142,3 +142,30 @@ export async function openPullRequest(app: AppConfig, ws: Workspace, title: stri
 export function issueNumber(url: string | undefined): string | undefined {
   return url ? /\/issues\/(\d+)/.exec(url)?.[1] : undefined;
 }
+
+export async function changedFiles(ws: Workspace): Promise<string[]> {
+  const out = await git(ws.dir, ["diff", "--name-only", `${ws.base}...HEAD`]);
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+export async function addDetachedWorktree(repoPath: string, dir: string, ref: string): Promise<void> {
+  if (existsSync(dir)) {
+    try {
+      await git(repoPath, ["worktree", "remove", "--force", dir]);
+    } catch {
+      // ignore: leftover dir may not be a registered worktree
+    }
+  }
+  await git(repoPath, ["worktree", "add", "--detach", dir, ref]);
+}
+
+export async function removeWorktreeDir(repoPath: string, dir: string): Promise<void> {
+  await git(repoPath, ["worktree", "remove", "--force", dir]);
+}
+
+export async function headSha(dir: string): Promise<string> {
+  return git(dir, ["rev-parse", "HEAD"]);
+}

@@ -168,7 +168,7 @@ export interface Credits {
   review: string;
 }
 
-export function prBody(task: Task, plan: Plan, review: Review | undefined, checkReport: string, issueNo: string | undefined, by: Credits): string {
+export function prBody(task: Task, plan: Plan, review: Review | undefined, checkReport: string, issueNo: string | undefined, by: Credits, screenshots = ""): string {
   return [
     issueNo ? `Closes #${issueNo}` : "",
     `**${task.key}: ${task.title}**`,
@@ -182,6 +182,7 @@ export function prBody(task: Task, plan: Plan, review: Review | undefined, check
     `### Review (${by.review})`,
     review ? renderReview(review) : "Not reviewed (see the task in Notion).",
     "",
+    ...(screenshots ? [screenshots, ""] : []),
     "---",
     `Planned by ${by.plan}, written by ${by.code}, reviewed by ${by.review}; run by nightshift. A human merges.`,
   ].join("\n");
