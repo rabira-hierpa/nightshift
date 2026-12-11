@@ -88,26 +88,28 @@ describe("config", () => {
 
   it("defaultConfigPath honors NIGHTSHIFT_CONFIG", () => {
     const prev = process.env.NIGHTSHIFT_CONFIG;
-    process.env.NIGHTSHIFT_CONFIG = "/tmp/custom-nightshift.config.json";
+    const custom = join(mkdtempSync(join(tmpdir(), "ns-custom-")), "custom-nightshift.config.json");
+    writeFileSync(custom, "{}\n");
+    process.env.NIGHTSHIFT_CONFIG = custom;
     try {
-      expect(defaultConfigPath()).toBe("/tmp/custom-nightshift.config.json");
+      expect(defaultConfigPath()).toBe(custom);
     } finally {
       if (prev === undefined) delete process.env.NIGHTSHIFT_CONFIG;
       else process.env.NIGHTSHIFT_CONFIG = prev;
     }
   });
 
-  it("ignores an existing NIGHTSHIFT_CONFIG from another HOME", () => {
+  it("honors a scheduled-job-style NIGHTSHIFT_CONFIG outside HOME and cwd", () => {
     const prevConfig = process.env.NIGHTSHIFT_CONFIG;
     const prevHome = process.env.HOME;
     const home = mkdtempSync(join(tmpdir(), "ns-home-"));
-    const foreignDir = mkdtempSync(join(tmpdir(), "ns-foreign-"));
-    const foreign = join(foreignDir, "nightshift.config.json");
-    writeFileSync(foreign, "{}\n");
+    const jobDir = mkdtempSync(join(tmpdir(), "ns-job-"));
+    const scheduled = join(jobDir, "nightshift.config.json");
+    writeFileSync(scheduled, "{}\n");
     process.env.HOME = home;
-    process.env.NIGHTSHIFT_CONFIG = foreign;
+    process.env.NIGHTSHIFT_CONFIG = scheduled;
     try {
-      expect(defaultConfigPath()).not.toBe(foreign);
+      expect(defaultConfigPath()).toBe(scheduled);
     } finally {
       if (prevConfig === undefined) delete process.env.NIGHTSHIFT_CONFIG;
       else process.env.NIGHTSHIFT_CONFIG = prevConfig;
