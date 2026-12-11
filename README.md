@@ -51,7 +51,7 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
    nightshift setup --notion-page "<link to that page>"
    ```
    This creates every field nightshift uses and saves the board's id in your config. For GitHub Issues or `tasks.md`: `nightshift setup --source github` or `--source markdown`.
-5. **Your apps:** edit `apps` in `~/.nightshift/nightshift.config.json` (or in the clone folder for source installs; or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
+5. **Your apps:** edit `apps` in `~/.nightshift/nightshift.config.json` (or in the clone folder for source installs; or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks. Running `nightshift setup` from inside a repo's clone fills `apps` with that repo when the config still has the example apps.
 6. **Schedule it.** Run this **from the terminal you use every day**: the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on).
    ```sh
    nightshift install
@@ -87,7 +87,7 @@ Config:
 
 ### Markdown (`tasks.md`)
 
-`nightshift setup --source markdown` writes a `tasks.md` in each app repo:
+`nightshift setup --source markdown` writes a `tasks.md` in each app repo that exists:
 
 ```md
 # Tasks
