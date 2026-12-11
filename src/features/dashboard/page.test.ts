@@ -218,9 +218,11 @@ describe("board tab", () => {
     for (const id of [
       "app-filters", "board-search", "board-priority", "board-done", "board-refresh",
       "board-reset-cols", "board-meta", "kanban", "board-error", "board-retry", "board-error-text",
+      "board-scroll",
     ]) {
       expect(boardHtml).toContain(`id="${id}"`);
     }
+    expect(boardHtml).toMatch(/<div class="bd-scroll" id="board-scroll" role="region" aria-label="[^"]+" tabindex="0">/);
     expect(boardHtml).toContain("Mirrors your Notion board. Drag a card to move it in Notion, or start one from here.");
     expect(boardHtml).toContain('id="board-notion"');
     expect(boardHtml).toContain("Open in Notion");
@@ -229,6 +231,31 @@ describe("board tab", () => {
     expect(boardHtml).toMatch(/id="board-done"[^>]*role="switch"|role="switch"[^>]*id="board-done"/);
     expect(boardHtml).toContain("Try again");
     expect(boardHtml).toMatch(/id="board-reset-cols"[^>]*title="[^"]*Notion's API can't/);
+  });
+
+  it("board columns keep a fixed width and scroll inside .bd-scroll", () => {
+    expect(dashboardCss).toMatch(/\.bd-scroll \{[^}]*min-width: 0;[^}]*overflow-x: auto/);
+    expect(dashboardCss).toMatch(/\.bd-col \{[^}]*flex: 0 0 280px/);
+    expect(dashboardCss).toMatch(/#view-board \{[^}]*min-width: 0/);
+    expect(dashboardCss).toMatch(/\nmain \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(dashboardCss).not.toContain(".bd-col.empty { flex");
+  });
+
+  it("boardEdgeSpeed scrolls near the edges only", () => {
+    const m = boardJs.match(/function boardEdgeSpeed[\s\S]*?\n}\n/);
+    expect(m).toBeTruthy();
+    const boardEdgeSpeed = new Function(m![0] + "; return boardEdgeSpeed;")() as (
+      x: number, left: number, right: number, edge: number, max: number,
+    ) => number;
+    expect(boardEdgeSpeed(500, 0, 1000, 56, 18)).toBe(0);
+    expect(boardEdgeSpeed(0, 0, 1000, 56, 18)).toBe(-18);
+    expect(boardEdgeSpeed(1000, 0, 1000, 56, 18)).toBe(18);
+    expect(boardEdgeSpeed(-50, 0, 1000, 56, 18)).toBe(-18);
+    const partial = boardEdgeSpeed(28, 0, 1000, 56, 18);
+    expect(partial).toBeLessThan(0);
+    expect(Math.abs(partial)).toBeLessThanOrEqual(18);
+    expect(Math.abs(partial)).toBeGreaterThanOrEqual(1);
+    expect(boardEdgeSpeed(10, 0, 100, 56, 18)).toBe(0);
   });
 
   it("board.js has empty state, last-copy banner, refresh, and card copy", () => {
