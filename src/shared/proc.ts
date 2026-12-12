@@ -87,17 +87,21 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
  * an open socket, which Node uses for pipes; --norc keeps the caller's PATH. zsh -f skips startup files.
  * Windows: cmd.exe, whose && works the same.
  */
+/** Arguments for `$SHELL` so setup/start commands keep the caller's PATH (zsh `-f`, bash `--noprofile --norc`). */
+export function shellArgs(commandLine: string): string[] {
+  const shell = process.env.SHELL || "/bin/sh";
+  const name = shell.slice(Math.max(shell.lastIndexOf("/"), shell.lastIndexOf("\\")) + 1).toLowerCase();
+  return name === "bash" || name === "bash.exe"
+    ? ["--noprofile", "--norc", "-c", commandLine]
+    : name === "zsh"
+      ? ["-f", "-c", commandLine]
+      : ["-c", commandLine];
+}
+
 export function runShell(commandLine: string, opts: Omit<RunOptions, "onStdoutLine">): Promise<RunResult> {
   if (process.platform === "win32") return run(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", commandLine], opts);
   const shell = process.env.SHELL || "/bin/sh";
-  const name = shell.slice(Math.max(shell.lastIndexOf("/"), shell.lastIndexOf("\\")) + 1).toLowerCase();
-  const args =
-    name === "bash" || name === "bash.exe"
-      ? ["--noprofile", "--norc", "-c", commandLine]
-      : name === "zsh"
-        ? ["-f", "-c", commandLine]
-        : ["-c", commandLine];
-  return run(shell, args, opts);
+  return run(shell, shellArgs(commandLine), opts);
 }
 
 /** Finds a program on PATH (or the given PATH) like `which`, including Windows' PATHEXT. */

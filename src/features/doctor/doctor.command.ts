@@ -6,6 +6,7 @@ import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
 import { findOnPath, run } from "../../shared/proc.js";
 import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
+import { findBrowser } from "../screenshots/capture.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
@@ -104,6 +105,10 @@ export async function doctor(live: boolean): Promise<void> {
       const origin = await probe("git", ["-C", app.repoPath, "remote", "get-url", "origin"]);
       add(`repo ${app.name}`, origin.ok, origin.ok ? `${app.repoPath} → ${origin.out}` : `${app.repoPath}: ${origin.out}`);
     }
+
+    const shotApps = cfg.apps.filter((a) => a.screenshots);
+    const browser = findBrowser(shotApps.find((a) => a.screenshots?.browserCommand)?.screenshots?.browserCommand);
+    add("browser (screenshots)", !!browser || shotApps.length === 0, browser ?? (shotApps.length ? "no Chrome/Chromium/Edge found; before/after screenshots will be skipped (set apps[].screenshots.browserCommand)" : "none found (only needed for apps[].screenshots)"), shotApps.length === 0);
 
     // The schedule runs with its own PATH, not this terminal's: check it finds the tools.
     try {

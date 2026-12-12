@@ -59,6 +59,22 @@ describe("config", () => {
     ).toThrow();
   });
 
+  it("fills screenshot defaults and rejects empty urls", () => {
+    const parsed = parseConfig({
+      notion: { dataSourceId: "ds" },
+      apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", screenshots: { startCommand: "npm run dev", urls: ["http://localhost:4173/"] } }],
+    });
+    expect(parsed.apps[0]!.screenshots!.viewports).toEqual([{ width: 1280, height: 800 }]);
+    expect(parsed.apps[0]!.screenshots!.diffThreshold).toBe(0.001);
+    expect(parsed.apps[0]!.screenshots!.ui).toBe(false);
+    expect(() =>
+      parseConfig({
+        notion: { dataSourceId: "ds" },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", screenshots: { startCommand: "npm run dev", urls: [] } }],
+      }),
+    ).toThrow();
+  });
+
   it("defaults autoMerge to false, keeps true when set, rejects non-boolean", () => {
     expect(cfg.apps[0]!.autoMerge).toBe(false);
     const on = parseConfig({

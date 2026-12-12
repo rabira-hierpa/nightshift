@@ -122,6 +122,21 @@ Page icons and syncing **App** select options apply only to the Notion source; G
   - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
   - **Settings:** agents and jobs, the local model server, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
 - **App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
+- **Before / after screenshots (opt-in):** when an app sets `screenshots` and the task diff touches `.html` / `.htm` / `.css` / `.scss` / `.sass` / `.less` / `.tsx` / `.jsx` / `.vue` / `.svelte` (or `screenshots.ui` is `true`), nightshift starts `startCommand` on the base commit (in a temporary worktree, after `setupCommand`) and on the task branch, then takes headless Chrome/Chromium/Edge screenshots of each URL at each viewport. Images are added only when the share of differing pixels exceeds `diffThreshold` (default `0.001`); otherwise the PR says `No visible change`. They are stored on an orphan `nightshift-assets` branch in the app's own GitHub repo and linked by commit-pinned `github.com` raw URLs, so the PR diff stays clean and nothing goes to a third-party host. A failure never blocks the PR; the reason is in the run log. `nightshift doctor` shows whether a browser was found. The after server may write build artifacts into the task worktree; keep those paths in the app's `.gitignore` so a later follow-up does not commit them.
+
+  ```json
+  "screenshots": { "startCommand": "npm run dev -- --port 4173", "urls": ["http://localhost:4173/", "http://localhost:4173/settings"], "viewports": [{ "width": 1280, "height": 800 }, { "width": 390, "height": 844 }], "diffThreshold": 0.001 }
+  ```
+
+  | Field | Default | |
+  |---|---|---|
+  | `startCommand` | required | Starts the app's dev/preview server in the worktree. Must keep running. |
+  | `urls` | required | Absolute http(s) URLs to capture. The first one is polled until it answers. |
+  | `viewports` | `[{ "width": 1280, "height": 800 }]` | Viewport sizes (width and height 200–4000). |
+  | `diffThreshold` | `0.001` | Share of pixels (0–1) that must differ before the images are added. |
+  | `ui` | `false` | Treat every task for this app as a UI change, whatever files it touches. |
+  | `startTimeoutSeconds` | `120` | How long to wait for the first URL to answer. |
+  | `browserCommand` | auto | Chrome/Chromium/Edge binary. Unset: found automatically. |
 
 ## Use it from your agent (skill)
 
@@ -258,6 +273,7 @@ src/
                          agent loop and its tools), detection, limit/paywall detection
     board/               task sources: Notion (`add`), GitHub Issues, tasks.md
     git/                 worktrees, branches, issues, PRs
+    screenshots/         before/after capture, PNG diff, assets branch
     status/              `status` and the shared snapshot
     skill/               skill zip packer (`npm run skill:zip`)
     dashboard/           `dashboard`: HTTP server, log stats, the page (overview, board, settings)
