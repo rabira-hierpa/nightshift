@@ -9,18 +9,19 @@ On a machine (or fresh user/HOME and fresh clone path) that has never seen this 
 - OS: macOS (darwin 25.3.0, arm64)
 - Node: v22.23.4
 - nightshift commit: `3af0cfdb4bcc65fcc5317e12b58f48fe2f9e878c` plus the follow-up fixes in this working tree
-- Agent used: Cursor coding agent (implementation and unit tests). No live Claude, Cursor, or nightshift agent run was started.
+- Implementation and unit tests: Cursor coding agent, without a live run.
+- Live run: 2026-12-16 at commit `5854ff5`, with Claude Code and `gh` signed in and Cursor deliberately left signed out.
 
 ## Steps
 
 Exact commands for a clean HOME and a fresh clone path, avoiding the dev clone's config:
 
 1. In the dev clone: `npm ci && npm run build && npm pack`. This produces `nightshift-0.1.0.tgz`, so the installed-package path (`node_modules` → `~/.nightshift`) is exercised exactly as with npx.
-2. `export HOME=$(mktemp -d)` (or a new OS user). Then `unset NIGHTSHIFT_CONFIG` so an inherited value from a development install cannot point setup, doctor, or run at that other config. Then `gh auth login` and `claude auth login` in that HOME.
+2. `export HOME=$(mktemp -d)` (or a new OS user). Then `unset NIGHTSHIFT_CONFIG` so an inherited value from a development install cannot point setup, doctor, or run at that other config. Then `gh auth login`, `gh auth setup-git` and `claude auth login` in that HOME.
 3. `git clone https://github.com/<you>/<scratch-repo> $HOME/code/scratch && cd $HOME/code/scratch`. Do not run this inside the nightshift clone, where `./nightshift.config.json` would be picked up.
-4. `npx --yes /path/to/nightshift-0.1.0.tgz setup --source markdown`. Expect the config at `$HOME/.nightshift/nightshift.config.json`, apps set to the scratch repo, and `tasks.md` written there.
+4. `npx --yes --package /path/to/nightshift-0.1.0.tgz nightshift setup --source markdown`. Expect the config at `$HOME/.nightshift/nightshift.config.json`, apps set to the scratch repo, and `tasks.md` written there.
 5. Edit `tasks.md` so one task has `Status: Ready` with a small, concrete acceptance criterion.
-6. `npx --yes /path/to/nightshift-0.1.0.tgz doctor`, then `npx --yes /path/to/nightshift-0.1.0.tgz run`.
+6. `npx --yes --package /path/to/nightshift-0.1.0.tgz nightshift doctor`, then `npx --yes --package /path/to/nightshift-0.1.0.tgz nightshift run`.
 7. `gh pr list --draft`, and confirm exactly one draft PR.
 
 ## Leakage found and fixed
@@ -47,15 +48,23 @@ Checked and found clean:
 
 ## Result
 
-The live clean-HOME install, `doctor`, agent `run`, and `gh pr list --draft` were not executed in this automated session. This environment was instructed not to run `nightshift`, `claude`, `cursor-agent`, or other agent CLIs, and a draft PR also needs a signed-in `gh` and agent plus a scratch GitHub repo.
+**Passed on the third run, 2026-12-16.** A fresh HOME, the packed tarball and one Ready task in `tasks.md` produced exactly one draft PR in a private scratch repo. The successful run took 39 seconds.
 
-Verified here:
+This was a fresh HOME on a development Mac, not a separate machine: Node, git, `gh`, `claude` and `cursor-agent` were already installed. `npx nightshift` from the npm registry is still untested because the package is not published. `nightshift install` (the schedule) was skipped, because its launchd job would have replaced the live one.
 
-- Unit tests cover GitHub remote parsing, template-app detection, replacing apps with the detected repo, and `detectRepoApp` on a temp git repo with a GitHub origin (and `undefined` outside git).
-- Unit tests cover honoring an explicit `NIGHTSHIFT_CONFIG`, including a scheduled-job-style path outside HOME and the current directory, and keeping PATH when bash would otherwise read a `.bashrc` that rewrites it.
-- Source review of config lookup, `stateDir`, and path handling, as listed above.
+What happened:
 
-Pending:
+1. `setup --source markdown` detected the repo and wrote the config, `.env` and `tasks.md`. `checks` was set to `["npm test"]` by hand, because setup left it empty.
+2. `doctor` flagged the missing Claude, Cursor and `gh` sign-ins.
+3. Run 1 was Blocked: `git fetch` had no GitHub credentials, although `gh` was signed in and doctor passed. Fixed with `gh auth setup-git`.
+4. Run 2 was Blocked by a network timeout during `git fetch`.
+5. Run 3: Claude planned, Cursor was paused as signed out, Claude took over the code, `npm test` passed, Claude reviewed, and the draft PR was opened.
 
-- Steps 2–7 of the clean-HOME check, including producing one draft PR.
-- No PR URL is recorded, because no draft PR was produced in this session.
+## Still to fix
+
+- `doctor` does not check that `git` can reach the repo, so run 1's failure came as a surprise.
+- A temporary network error marks a task Blocked instead of retrying it.
+- `setup` leaves `checks` empty even when `package.json` has a `test` script, so PRs go out untested.
+- `.env` is created with mode 0644. It can hold a Notion token and should be 0600 (covered by MVP 7).
+- With no git name or email set, commits use a made-up address such as `user@host.local`. `doctor` should warn.
+- `status` shows an agent as ready when it is installed but signed out.
