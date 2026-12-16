@@ -2,7 +2,7 @@
  * `nightshift setup`: first-time setup for a new install. Creates the config and .env from the
  * examples, configures the chosen task source (Notion board, GitHub labels, or tasks.md).
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { Client } from "@notionhq/client";
 import { flag, type Command } from "../../shared/command.js";
@@ -16,6 +16,14 @@ const SOURCE_TYPES = ["notion", "github", "markdown"] as const;
 type SetupSource = (typeof SOURCE_TYPES)[number];
 
 export { TASKS_MD_TEMPLATE };
+
+/** Creates .env from the template, readable only by you (0600) because it holds secrets. Returns false when it already exists. */
+export function createEnvFile(envPath: string, templatePath: string): boolean {
+  if (existsSync(envPath)) return false;
+  writeFileSync(envPath, readFileSync(templatePath), { mode: 0o600 });
+  chmodSync(envPath, 0o600); // the template's mode or the umask must not widen it
+  return true;
+}
 
 /** A Notion page link or id → the 32-hex page id. */
 export function notionPageId(input: string): string {
@@ -190,8 +198,7 @@ async function setup(argv: string[]): Promise<void> {
   if (dirty) writeFileSync(configPath, `${JSON.stringify(raw, null, 2)}\n`);
 
   const envPath = resolve(root, ".env");
-  if (!existsSync(envPath)) {
-    copyFileSync(template("env.example"), envPath);
+  if (createEnvFile(envPath, template("env.example"))) {
     if (kind === "notion") console.log(`Created ${envPath}: paste your Notion integration secret into NOTION_TOKEN.`);
     else console.log(`Created ${envPath}.`);
   }

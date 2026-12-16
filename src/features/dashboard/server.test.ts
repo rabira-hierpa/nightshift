@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -205,6 +206,23 @@ describe("POST /api/task/status", () => {
       { "x-nightshift": "1", origin: "https://evil.example" },
     );
     expect(r.status).toBe(403);
+  });
+
+  it("foreign Host header gives 403", async () => {
+    const rawGet = (path: string, host: string): Promise<number> =>
+      new Promise((resolve, reject) => {
+        const u = new URL(base);
+        request({ hostname: u.hostname, port: u.port, path, headers: { host } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        })
+          .on("error", reject)
+          .end();
+      });
+    const port = new URL(base).port;
+    expect(await rawGet("/", "evil.example")).toBe(403);
+    expect(await rawGet("/api/summary", `evil.example:${port}`)).toBe(403);
+    expect(await rawGet("/", `localhost:${port}`)).toBe(200);
   });
 
   it("Notion refusal becomes 400 with the message", async () => {
