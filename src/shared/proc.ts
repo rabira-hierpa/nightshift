@@ -140,3 +140,17 @@ export function agentEnv(tool: AgentId, base: NodeJS.ProcessEnv = process.env): 
 export function tail(text: string, maxChars = 4000): string {
   return text.length > maxChars ? `…${text.slice(-maxChars)}` : text;
 }
+
+/** Runs a short probe command; never throws. Used by doctor and status. */
+export async function probe(
+  cmd: string,
+  args: string[],
+  opts: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; out: string; timedOut: boolean }> {
+  try {
+    const r = await run(cmd, args, { cwd: opts.cwd ?? process.cwd(), env: opts.env, timeoutMs: opts.timeoutMs ?? 60_000 });
+    return { ok: r.code === 0 && !r.timedOut, out: `${r.stdout}${r.stderr}`.trim(), timedOut: r.timedOut };
+  } catch (e) {
+    return { ok: false, out: e instanceof Error ? e.message : String(e), timedOut: false };
+  }
+}

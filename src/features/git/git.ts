@@ -2,17 +2,24 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AppConfig } from "../../shared/config.js";
 import type { Task } from "../board/board.js";
+import { TransientNetworkError, runWithNetworkRetry } from "../../shared/network.js";
 import { run, tail } from "../../shared/proc.js";
 
 async function git(cwd: string, args: string[]): Promise<string> {
-  const res = await run("git", args, { cwd });
-  if (res.code !== 0) throw new Error(`git ${args.join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`);
+  const res = await runWithNetworkRetry("git", args, { cwd });
+  if (res.code !== 0) {
+    const msg = `git ${args.join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`;
+    throw res.transient ? new TransientNetworkError(msg) : new Error(msg);
+  }
   return res.stdout.trim();
 }
 
 async function gh(cwd: string, args: string[]): Promise<string> {
-  const res = await run("gh", args, { cwd });
-  if (res.code !== 0) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`);
+  const res = await runWithNetworkRetry("gh", args, { cwd });
+  if (res.code !== 0) {
+    const msg = `gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`;
+    throw res.transient ? new TransientNetworkError(msg) : new Error(msg);
+  }
   return res.stdout.trim();
 }
 

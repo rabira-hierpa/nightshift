@@ -1,7 +1,8 @@
 /** `nightshift status`: the window, the agents, pauses and the task board at a glance. */
 import { createContext } from "../../context.js";
-import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
+import { AGENT_LABELS, ROLES, type AgentId } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
+import { checkSignIn } from "../agents/signin.js";
 import { detectAgents, modelFor, resolveRoles } from "../agents/registry.js";
 import { overnightReport } from "./report.js";
 import { snapshot } from "./snapshot.js";
@@ -23,13 +24,15 @@ async function status(): Promise<void> {
   }
 
   const agents = await detectAgents(cfg);
+  const signIns = new Map(await Promise.all(agents.filter((a) => a.available).map(async (a) => [a.id, await checkSignIn(cfg, a.id)] as const)));
+  const signedOut = (id: AgentId) => signIns.get(id)?.signedIn === false;
   console.log("\nAgents:");
   for (const a of agents) {
     const p = s.pauses.find((x) => x.tool === a.id);
-    const state = !a.enabled ? "off" : !a.available ? "unavailable" : p ? `paused ${p.until === "manual" ? "until `nightshift resume`" : `until ${new Date(p.until).toLocaleString()}`}` : "ready";
-    console.log(`  ${a.label.padEnd(12)} ${state.padEnd(12)} ${p ? p.reason : a.detail}`);
+    const state = !a.enabled ? "off" : !a.available ? "unavailable" : signedOut(a.id) ? "signed out" : p ? `paused ${p.until === "manual" ? "until `nightshift resume`" : `until ${new Date(p.until).toLocaleString()}`}` : "ready";
+    console.log(`  ${a.label.padEnd(12)} ${state.padEnd(12)} ${p ? p.reason : signedOut(a.id) ? signIns.get(a.id)!.detail : a.detail}`);
   }
-  const usable = new Set(agents.filter((a) => a.available && !s.pauses.some((p) => p.tool === a.id)).map((a) => a.id));
+  const usable = new Set(agents.filter((a) => a.available && !signedOut(a.id) && !s.pauses.some((p) => p.tool === a.id)).map((a) => a.id));
   const { assignment, missing } = resolveRoles(cfg.roles, (id) => usable.has(id));
   console.log("\nJobs:");
   for (const role of ROLES) {

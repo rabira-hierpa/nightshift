@@ -59,3 +59,11 @@ Pending:
 
 - Steps 2–7 of the clean-HOME check, including producing one draft PR.
 - No PR URL is recorded, because no draft PR was produced in this session.
+
+## First-run fixes (MVP 2b)
+
+- `doctor` probes each app's origin with no prompt (`GIT_TERMINAL_PROMPT=0`); auth failures hint `gh auth setup-git`, network failures get a different message.
+- Temporary git/gh network errors retry with short backoff, then requeue the task to Ready (up to 3 times) before Blocked; the log says why.
+- `setup` fills empty `checks` from `package.json` scripts (typecheck, lint, test), skipping npm's default test placeholder; existing checks are never overwritten.
+- `doctor` warns when `git` has no `user.name` / `user.email` and shows the config commands; nightshift never sets them.
+- `status` shows an installed but signed-out agent as `signed out` (same sign-in check as doctor), not ready.

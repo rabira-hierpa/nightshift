@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
 import { agentEnv, findOnPath, runShell } from "./proc.js";
-import { emptyState, recordFollowUp } from "./state.js";
+import { clearNetworkRetries, emptyState, noteNetworkFailure, recordFollowUp } from "./state.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -194,6 +194,34 @@ describe("runShell", () => {
       if (prev === undefined) delete process.env.SHELL;
       else process.env.SHELL = prev;
     }
+  });
+});
+
+describe("noteNetworkFailure / clearNetworkRetries", () => {
+  it("requeues attempts 1..3 then clears at attempt 4", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    let s = emptyState(now);
+    for (let n = 1; n <= 3; n++) {
+      const r = noteNetworkFailure(s, "page-a", 3);
+      expect(r.requeue).toBe(true);
+      expect(r.attempt).toBe(n);
+      expect(r.state.networkRetries?.["page-a"]).toBe(n);
+      s = r.state;
+    }
+    const capped = noteNetworkFailure(s, "page-a", 3);
+    expect(capped.requeue).toBe(false);
+    expect(capped.attempt).toBe(4);
+    expect(capped.state.networkRetries?.["page-a"]).toBeUndefined();
+  });
+
+  it("clearNetworkRetries removes the key and returns the same object when absent", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const base = emptyState(now);
+    expect(clearNetworkRetries(base, "missing")).toBe(base);
+    const withRetry = { ...base, networkRetries: { "page-a": 2, "page-b": 1 } };
+    const cleared = clearNetworkRetries(withRetry, "page-a");
+    expect(cleared.networkRetries).toEqual({ "page-b": 1 });
+    expect(cleared).not.toBe(withRetry);
   });
 });
 
