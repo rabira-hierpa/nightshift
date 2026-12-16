@@ -48,6 +48,7 @@ describe("setup", () => {
 
   it("package.json is ready for npm", () => {
     const pkg = JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as {
+      version?: string;
       files?: string[];
       bin?: { nightshift?: string };
       private?: boolean;
@@ -55,12 +56,25 @@ describe("setup", () => {
       engines?: { node?: string };
       repository?: { url?: string };
     };
+    expect(pkg.version).not.toBe("0.1.0");
     expect(pkg.files).toEqual(["dist", "templates"]);
     expect(pkg.bin?.nightshift).toBe("dist/cli.js");
     expect(pkg.private).toBeUndefined();
     expect(pkg.scripts?.prepack).toContain("build");
     expect(pkg.engines?.node).toBeTruthy();
     expect(pkg.repository?.url).toContain("rabira-hierpa/nightshift");
+  });
+
+  it("release workflow exists with trusted publishing", () => {
+    const path = join(packageRoot(), ".github", "workflows", "release.yml");
+    expect(existsSync(path)).toBe(true);
+    const yaml = readFileSync(path, "utf8");
+    expect(yaml).toContain("id-token: write");
+    expect(yaml).toContain("--provenance");
+    expect(yaml).toContain("tags:");
+    expect(yaml).toContain("workflow_dispatch");
+    expect(yaml).not.toContain("NPM_TOKEN");
+    expect(yaml).not.toContain("NODE_AUTH_TOKEN:");
   });
 
   it("githubRepoFromRemote reads owner/repo from GitHub remotes", () => {

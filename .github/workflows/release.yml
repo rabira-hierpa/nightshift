@@ -1,0 +1,49 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm
+    permissions:
+      contents: write   # gh release create
+      id-token: write   # npm trusted publishing (OIDC) + provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Use an npm that supports trusted publishing
+        run: npm install -g npm@^11.5.1
+      - name: Read version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Tag matches package.json
+        if: github.event_name == 'push'
+        run: test "${GITHUB_REF_NAME}" = "v${{ steps.v.outputs.version }}" || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${{ steps.v.outputs.version }}"; exit 1; }
+      - name: Dispatch only from main
+        if: github.event_name == 'workflow_dispatch'
+        run: test "${GITHUB_REF_NAME}" = "main" || { echo "Run workflow_dispatch from main"; exit 1; }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: CLI reports the version
+        run: test "$(node dist/cli.js --version)" = "${{ steps.v.outputs.version }}"
+      - name: Publish to npm (trusted publishing, provenance)
+        run: npm publish --provenance --access public
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: gh release create "v$VERSION" --title "v$VERSION" --generate-notes --target "$GITHUB_SHA"

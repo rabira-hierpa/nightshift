@@ -1025,6 +1025,18 @@ button.danger { color: var(--critical); }
   #view-overview input,
   #view-overview .ov-switch { min-height: 44px; }
 }
+.ov-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ov-check-item { display: flex; gap: 10px; align-items: flex-start; }
+.ov-check-icon { flex: none; width: 1.2em; text-align: center; }
+.ov-check-ok .ov-check-icon { color: var(--ok); }
+.ov-check-fail .ov-check-icon { color: var(--bad); }
+.ov-check-info .ov-check-icon { color: var(--muted); }
+.ov-check-name { font-weight: 600; }
+.ov-check-detail { color: var(--muted); overflow-wrap: anywhere; }
+.ov-check-hint { margin: 2px 0 0; }
+.ov-check-hint code, .ov-check-detail code { font-family: var(--mono); }
+.ov-check-empty, .ov-check-green { margin: 0; }
+.ov-check-all summary { cursor: pointer; }
 /* Board */
 #view-board { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 #view-board > * + * { margin-top: 16px; }

@@ -184,6 +184,11 @@ export type SourceType = Config["source"]["type"];
 /** The nightshift package folder: two levels up from dist/shared (or src/shared). */
 export const packageRoot = (): string => fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
 
+/** The version in nightshift's own package.json (what `nightshift --version` prints). */
+export function packageVersion(root = packageRoot()): string {
+  return (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }).version;
+}
+
 /** True for npx cache, global, or local installs under node_modules; false for a git clone. */
 export const isInstalledPackage = (root: string): boolean => /[\\/]node_modules[\\/]/.test(root);
 

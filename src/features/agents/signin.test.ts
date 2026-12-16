@@ -69,9 +69,10 @@ describe("parseCodexLoginStatus", () => {
 });
 
 describe("checkSignIn", () => {
-  it("returns undefined for local and probes configured commands for claude/cursor", async () => {
+  it("returns undefined for local and probes configured commands for claude/cursor/codex", async () => {
     const probe = vi.fn(async (cmd: string) => {
       if (cmd === cfg.agents.claude.command) return { ok: true, out: JSON.stringify({ loggedIn: true, authMethod: "subscription" }), timedOut: false };
+      if (cmd === cfg.agents.codex.command) return { ok: true, out: "Logged in using ChatGPT", timedOut: false };
       return { ok: true, out: "Logged in\nok", timedOut: false };
     });
     expect(await checkSignIn(cfg, "local", probe)).toBeUndefined();
@@ -81,5 +82,9 @@ describe("checkSignIn", () => {
     const cursor = await checkSignIn(cfg, "cursor", probe);
     expect(cursor?.signedIn).toBe(true);
     expect(probe).toHaveBeenCalledWith(cfg.agents.cursor.command, ["status"]);
+    const codex = await checkSignIn(cfg, "codex", probe);
+    expect(codex?.signedIn).toBe(true);
+    expect(codex?.authMethod).toBe("chatgpt");
+    expect(probe).toHaveBeenCalledWith(cfg.agents.codex.command, ["login", "status"]);
   });
 });
