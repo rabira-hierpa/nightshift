@@ -48,7 +48,48 @@ export function taskProperties(appNames: string[]): NonNullable<Parameters<Clien
 interface RawConfig {
   source?: { type?: string; path?: string };
   notion?: { dataSourceId?: string; tokenEnv?: string };
-  apps?: { name: string; repoPath: string; githubRepo: string; [k: string]: unknown }[];
+  apps?: { name: string; repoPath: string; githubRepo: string; checks?: unknown; [k: string]: unknown }[];
+}
+
+/** Checks taken from package.json scripts when present (typecheck, lint, test). */
+export function checksFromPackageJson(pkg: { scripts?: Record<string, unknown> } | undefined): string[] {
+  const scripts = pkg?.scripts;
+  if (!scripts) return [];
+  const out: string[] = [];
+  for (const key of ["typecheck", "lint", "test"] as const) {
+    const val = scripts[key];
+    if (typeof val !== "string" || !val.trim()) continue;
+    if (key === "test" && /no test specified/i.test(val)) continue;
+    out.push(key === "test" ? "npm test" : `npm run ${key}`);
+  }
+  return out;
+}
+
+/** Reads checks from dir/package.json; returns [] on any error. */
+export function readPackageChecks(dir: string): string[] {
+  try {
+    const file = join(dir, "package.json");
+    if (!existsSync(file)) return [];
+    return checksFromPackageJson(JSON.parse(readFileSync(file, "utf8")) as { scripts?: Record<string, unknown> });
+  } catch {
+    return [];
+  }
+}
+
+/** Fills empty/missing checks from each app's package.json without overwriting existing ones. */
+export function fillMissingChecks(raw: RawConfig): { raw: RawConfig; filled: string[] } {
+  const filled: string[] = [];
+  const apps = (raw.apps ?? []).map((app) => {
+    const existing = app.checks;
+    if (Array.isArray(existing) && existing.length > 0) return app;
+    const repoPath = expandHome(app.repoPath);
+    if (!existsSync(repoPath)) return app;
+    const checks = readPackageChecks(repoPath);
+    if (!checks.length) return app;
+    filled.push(app.name);
+    return { ...app, checks };
+  });
+  return { raw: filled.length ? { ...raw, apps } : raw, filled };
 }
 
 /** `owner/repo` from a GitHub remote URL, or undefined for any other host or shape. */
@@ -101,7 +142,7 @@ export async function detectRepoApp(cwd: string): Promise<DetectedApp | undefine
       githubRepo,
       baseBranch,
       setupCommand: existsSync(join(top, "package-lock.json")) ? "npm ci" : "",
-      checks: [],
+      checks: readPackageChecks(top),
     };
   } catch {
     return undefined;
@@ -137,8 +178,14 @@ async function setup(argv: string[]): Promise<void> {
     if (detected) {
       raw = withDetectedApp(raw, detected);
       dirty = true;
-      console.log(`Set apps to this repo: ${detected.name} (${detected.githubRepo}, base ${detected.baseBranch}) at ${detected.repoPath}. Add checks in ${configPath}.`);
+      console.log(`Set apps to this repo: ${detected.name} (${detected.githubRepo}, base ${detected.baseBranch}) at ${detected.repoPath}. checks: ${detected.checks.join(", ") || "none found; add them in"} ${configPath}.`);
     } else console.log(`Edit apps in ${configPath} (repo path, GitHub repo, checks), then run setup again. Tip: run setup from inside your repo's clone to fill this in.`);
+  }
+  const f = fillMissingChecks(raw);
+  if (f.filled.length) {
+    raw = f.raw;
+    dirty = true;
+    console.log(`Filled checks from package.json for ${f.filled.join(", ")}.`);
   }
   if (dirty) writeFileSync(configPath, `${JSON.stringify(raw, null, 2)}\n`);
 

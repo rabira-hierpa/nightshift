@@ -3,7 +3,8 @@ import { createContext } from "../../context.js";
 import { flag, type Command } from "../../shared/command.js";
 import type { Config } from "../../shared/config.js";
 import { notify } from "../../shared/notify.js";
-import { recordFollowUp, type State, type StateStore } from "../../shared/state.js";
+import { TransientNetworkError } from "../../shared/network.js";
+import { clearNetworkRetries, noteNetworkFailure, recordFollowUp, type State, type StateStore } from "../../shared/state.js";
 import { LimitReachedError, pauseUntil, type ClaudeRateLimitInfo } from "../agents/limits.js";
 import type { Task } from "../board/board.js";
 import type { TaskSource } from "../board/source.js";
@@ -39,6 +40,9 @@ async function releaseExpiredPauses(before: State, after: State, board: TaskSour
 export function isEnvironmentError(message: string): boolean {
   return /\bENOENT\b|command not found|ECONNREFUSED/i.test(message);
 }
+
+/** Cap on network-failure requeues per task before marking Blocked. */
+export const MAX_NETWORK_REQUEUES = 3;
 
 function pauseAgent(cfg: Config, store: StateStore, hit: LimitReachedError["hit"], taskId?: string): string {
   const now = new Date();
@@ -202,6 +206,7 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
 
       try {
         const outcome = await runTask({ cfg, board, log, agents: d.agents, onClaudeRateLimit }, task, app);
+        store.update((s) => clearNetworkRetries(s, task.pageId));
         log(`${task.key}: ${outcome.summary} ${outcome.prUrl ?? ""}`);
         await notify(cfg.notify, `nightshift · ${task.key} ${outcome.ok ? "ready for review" : "needs you"}`, `${task.title}: ${outcome.summary}`);
       } catch (err) {
@@ -218,8 +223,24 @@ async function tick(dryRun: boolean, taskRef?: string): Promise<void> {
           log(`${task.key}: continuing without ${AGENT_LABELS[err.hit.tool]} · ${describeAgents(next.agents)}`);
           continue;
         }
+        if (err instanceof TransientNetworkError) {
+          let r!: ReturnType<typeof noteNetworkFailure>;
+          store.update((s) => (r = noteNetworkFailure(s, task.pageId, MAX_NETWORK_REQUEUES)).state);
+          if (r.requeue) {
+            log(`${task.key}: network error after retries (${r.attempt}/${MAX_NETWORK_REQUEUES}), back to Ready for a later run: ${err.message}`);
+            await board.update(task.pageId, { status: "Ready", blockedReason: null }).catch(() => undefined);
+            log("Stopping this run: the network looks down.");
+            return;
+          }
+          const reason = `Network error ${MAX_NETWORK_REQUEUES + 1} runs in a row, last: ${err.message}`.slice(0, 1800);
+          log(`${task.key}: ${reason}`);
+          await board.update(task.pageId, { status: "Blocked", blockedReason: reason, touchLastRun: true }).catch(() => undefined);
+          await notify(cfg.notify, `nightshift · ${task.key} blocked`, reason.slice(0, 200));
+          continue;
+        }
         const message = err instanceof Error ? err.message : String(err);
         log(`${task.key}: failed: ${message}`);
+        store.update((s) => clearNetworkRetries(s, task.pageId));
         await board.update(task.pageId, { status: "Blocked", blockedReason: message.slice(0, 1800), touchLastRun: true }).catch(() => undefined);
         await notify(cfg.notify, `nightshift · ${task.key} blocked`, message.slice(0, 200));
         if (isEnvironmentError(message)) {

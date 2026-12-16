@@ -60,11 +60,16 @@ What happened:
 4. Run 2 was Blocked by a network timeout during `git fetch`.
 5. Run 3: Claude planned, Cursor was paused as signed out, Claude took over the code, `npm test` passed, Claude reviewed, and the draft PR was opened.
 
+## First-run fixes (MVP 2b)
+
+The live run found these problems. They are fixed and covered by unit tests; the clean-HOME run has not been repeated since.
+
+- `doctor` probes each app's origin with no prompt (`GIT_TERMINAL_PROMPT=0`); auth failures hint `gh auth setup-git`, network failures get a different message.
+- Temporary git/gh network errors retry with short backoff, then requeue the task to Ready (up to 3 times) before Blocked; the log says why.
+- `setup` fills empty `checks` from `package.json` scripts (typecheck, lint, test), skipping npm's default test placeholder; existing checks are never overwritten.
+- `doctor` warns when `git` has no `user.name` / `user.email` and shows the config commands; nightshift never sets them.
+- `status` shows an installed but signed-out agent as `signed out` (same sign-in check as doctor), not ready.
+
 ## Still to fix
 
-- `doctor` does not check that `git` can reach the repo, so run 1's failure came as a surprise.
-- A temporary network error marks a task Blocked instead of retrying it.
-- `setup` leaves `checks` empty even when `package.json` has a `test` script, so PRs go out untested.
 - `.env` is created with mode 0644. It can hold a Notion token and should be 0600 (covered by MVP 7).
-- With no git name or email set, commits use a made-up address such as `user@host.local`. `doctor` should warn.
-- `status` shows an agent as ready when it is installed but signed out.

@@ -4,12 +4,14 @@ import { delimiter } from "node:path";
 import { createContext, type AppContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
-import { findOnPath, run } from "../../shared/proc.js";
+import { findOnPath, probe } from "../../shared/proc.js";
+import { checkSignIn } from "../agents/signin.js";
 import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
 import { findBrowser } from "../screenshots/capture.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
+import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess } from "./checks.js";
 
 interface Check {
   name: string;
@@ -17,15 +19,6 @@ interface Check {
   detail: string;
   /** Not a failure: shown with a dash, doesn't fail the exit code. */
   info?: boolean;
-}
-
-async function probe(cmd: string, args: string[], cwd = process.cwd()): Promise<{ ok: boolean; out: string }> {
-  try {
-    const r = await run(cmd, args, { cwd, timeoutMs: 60_000 });
-    return { ok: r.code === 0, out: `${r.stdout}${r.stderr}`.trim() };
-  } catch (e) {
-    return { ok: false, out: e instanceof Error ? e.message : String(e) };
-  }
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -82,21 +75,17 @@ export async function doctor(live: boolean): Promise<void> {
     );
 
     if (usable.has("claude")) {
-      const auth = await probe(cfg.agents.claude.command, ["auth", "status", "--json"]);
-      try {
-        const a = JSON.parse(auth.out) as { loggedIn?: boolean; authMethod?: string };
-        add("claude uses your subscription", a.loggedIn === true && a.authMethod !== "api_key", `loggedIn=${a.loggedIn} authMethod=${a.authMethod} (api_key would bill per token)`);
-      } catch {
-        add("claude uses your subscription", false, auth.out.slice(0, 200));
-      }
+      const s = (await checkSignIn(cfg, "claude"))!;
+      add("claude signed in", s.signedIn, s.detail);
+      if (s.signedIn) add("claude uses your subscription", s.authMethod !== "api_key", `authMethod=${s.authMethod} (api_key would bill per token)`);
     }
     if (usable.has("cursor")) {
       const c = cfg.agents.cursor;
       const help = (await probe(c.command, ["--help"])).out;
       const missingFlags = c.args.filter((a) => a.startsWith("-") && !help.includes(a));
       add("cursor CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.cursor.args` : c.args.join(" "));
-      const st = await probe(c.command, ["status"]);
-      add("cursor signed in", st.ok && !/not (logged|signed) in/i.test(st.out), st.out.split("\n").slice(0, 2).join(" "));
+      const s = (await checkSignIn(cfg, "cursor"))!;
+      add("cursor signed in", s.signedIn, s.detail);
     }
 
     const ghAuth = await probe("gh", ["auth", "status"]);
@@ -104,6 +93,22 @@ export async function doctor(live: boolean): Promise<void> {
     for (const app of cfg.apps) {
       const origin = await probe("git", ["-C", app.repoPath, "remote", "get-url", "origin"]);
       add(`repo ${app.name}`, origin.ok, origin.ok ? `${app.repoPath} → ${origin.out}` : `${app.repoPath}: ${origin.out}`);
+      if (origin.ok) {
+        const reach = await probe("git", ["-C", app.repoPath, "ls-remote", "origin", "HEAD"], {
+          env: { ...process.env, ...GIT_NO_PROMPT_ENV, GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes" },
+          timeoutMs: 20_000,
+        });
+        const ra = remoteAccess(reach);
+        add(`git reaches ${app.name} origin`, ra.ok, ra.ok ? "no prompt needed" : ra.detail);
+
+        const nameProbe = await probe("git", ["-C", app.repoPath, "config", "user.name"]);
+        const emailProbe = await probe("git", ["-C", app.repoPath, "config", "user.email"]);
+        const name = nameProbe.ok ? nameProbe.out : "";
+        const email = emailProbe.ok ? emailProbe.out : "";
+        const hint = identityHint(name, email);
+        if (hint) add(`git identity ${app.name}`, false, hint, true);
+        else add(`git identity ${app.name}`, true, `${name} <${email}>`);
+      }
     }
 
     const shotApps = cfg.apps.filter((a) => a.screenshots);

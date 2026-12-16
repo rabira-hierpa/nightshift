@@ -1,11 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { packageRoot } from "../../shared/config.js";
 import { parseTasks } from "../board/markdown.js";
-import { detectRepoApp, githubRepoFromRemote, hasOnlyTemplateApps, notionPageId, taskProperties, TASKS_MD_TEMPLATE, withDetectedApp } from "./setup.command.js";
+import {
+  checksFromPackageJson,
+  detectRepoApp,
+  fillMissingChecks,
+  githubRepoFromRemote,
+  hasOnlyTemplateApps,
+  notionPageId,
+  taskProperties,
+  TASKS_MD_TEMPLATE,
+  withDetectedApp,
+} from "./setup.command.js";
 
 describe("setup", () => {
   it("reads page ids from links and dashed ids", () => {
@@ -101,17 +111,59 @@ describe("setup", () => {
     const dir = mkdtempSync(join(tmpdir(), "ns-setup-"));
     execFileSync("git", ["init"], { cwd: dir });
     execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/widget.git"], { cwd: dir });
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ scripts: { typecheck: "tsc -p .", lint: "eslint .", test: "vitest run" } }),
+    );
     const detected = await detectRepoApp(dir);
     expect(detected).toMatchObject({
       name: basename(dir),
       githubRepo: "acme/widget",
       baseBranch: "main",
       setupCommand: "",
-      checks: [],
+      checks: ["npm run typecheck", "npm run lint", "npm test"],
     });
     expect(detected?.repoPath).toBe(realpathSync(dir));
 
     const plain = mkdtempSync(join(tmpdir(), "ns-setup-"));
     expect(await detectRepoApp(plain)).toBeUndefined();
+  });
+
+  it("checksFromPackageJson maps scripts and skips npm's default test placeholder", () => {
+    expect(
+      checksFromPackageJson({
+        scripts: { typecheck: "tsc -p .", lint: "eslint .", test: "vitest run" },
+      }),
+    ).toEqual(["npm run typecheck", "npm run lint", "npm test"]);
+    expect(
+      checksFromPackageJson({
+        scripts: { test: 'echo "Error: no test specified" && exit 1' },
+      }),
+    ).toEqual([]);
+    expect(checksFromPackageJson({ scripts: {} })).toEqual([]);
+    expect(checksFromPackageJson(undefined)).toEqual([]);
+  });
+
+  it("fillMissingChecks fills empty checks from package.json and leaves existing ones", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-setup-pkg-"));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ scripts: { lint: "eslint .", test: "vitest run" } }),
+    );
+    const raw = {
+      apps: [
+        { name: "Empty", repoPath: dir, githubRepo: "acme/empty", checks: [] as string[] },
+        { name: "Missing", repoPath: dir, githubRepo: "acme/missing" },
+        { name: "Kept", repoPath: dir, githubRepo: "acme/kept", checks: ["npm test"] },
+        { name: "Gone", repoPath: join(dir, "nope"), githubRepo: "acme/gone", checks: [] as string[] },
+      ],
+    };
+    const out = fillMissingChecks(raw);
+    expect(out.filled).toEqual(["Empty", "Missing"]);
+    expect(out.raw.apps![0]!.checks).toEqual(["npm run lint", "npm test"]);
+    expect(out.raw.apps![1]!.checks).toEqual(["npm run lint", "npm test"]);
+    expect(out.raw.apps![2]!.checks).toEqual(["npm test"]);
+    expect(out.raw.apps![3]!.checks).toEqual([]);
+    expect(raw.apps[0]!.checks).toEqual([]);
   });
 });

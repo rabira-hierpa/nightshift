@@ -51,6 +51,24 @@ export interface State {
   lastTick?: string;
   /** Per-task PR follow-up tracking, keyed by the task's Notion pageId. */
   followUps?: Record<string, FollowUpState>;
+  /** Network-failure requeues per task pageId; capped so a task can't loop forever. */
+  networkRetries?: Record<string, number>;
+}
+
+/** Records a network failure for pageId. Requeues while attempt <= max; otherwise clears and stops. */
+export function noteNetworkFailure(state: State, pageId: string, max: number): { state: State; requeue: boolean; attempt: number } {
+  const attempt = (state.networkRetries?.[pageId] ?? 0) + 1;
+  if (attempt <= max) {
+    return { state: { ...state, networkRetries: { ...state.networkRetries, [pageId]: attempt } }, requeue: true, attempt };
+  }
+  return { state: clearNetworkRetries(state, pageId), requeue: false, attempt };
+}
+
+/** Removes the network-retry counter for pageId. Returns the same object when the key is absent. */
+export function clearNetworkRetries(state: State, pageId: string): State {
+  if (!state.networkRetries || !(pageId in state.networkRetries)) return state;
+  const { [pageId]: _, ...rest } = state.networkRetries;
+  return { ...state, networkRetries: Object.keys(rest).length ? rest : undefined };
 }
 
 export const emptyState = (now: Date): State => ({ paused: {}, month: monthKey(now), tasksThisMonth: 0 });
