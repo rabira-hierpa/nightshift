@@ -54,7 +54,7 @@ export async function doctor(live: boolean): Promise<void> {
       const id = assignment[role];
       add(`${role} job`, !!id, id ? `${AGENT_LABELS[id]} · ${modelFor(cfg, id, role) ?? "default model"}` : `no usable agent among ${cfg.roles[role].join(", ")}`);
     }
-    if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, or a local model server (see README)");
+    if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, Codex CLI, or a local model server (see README)");
 
     const snap = snapshot(cfg, ctx.store);
     add(
@@ -86,6 +86,15 @@ export async function doctor(live: boolean): Promise<void> {
       add("cursor CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.cursor.args` : c.args.join(" "));
       const s = (await checkSignIn(cfg, "cursor"))!;
       add("cursor signed in", s.signedIn, s.detail);
+    }
+    if (usable.has("codex")) {
+      const c = cfg.agents.codex;
+      const help = (await probe(c.command, ["exec", "--help"])).out;
+      const missingFlags = [...c.args.filter((a) => a.startsWith("-") && !help.includes(a)), ...(!help.includes("--sandbox") ? ["--sandbox"] : [])];
+      add("codex CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.codex.args` : c.args.join(" "));
+      const s = (await checkSignIn(cfg, "codex"))!;
+      add("codex signed in", s.signedIn, s.detail);
+      if (s.signedIn) add("codex uses your subscription", s.authMethod !== "api_key", `${s.detail} (an API key would bill per token; run \`codex login\` with ChatGPT)`);
     }
 
     const ghAuth = await probe("gh", ["auth", "status"]);
@@ -121,7 +130,7 @@ export async function doctor(live: boolean): Promise<void> {
       const st = await scheduler.status(SCHEDULE_LABEL);
       add(`schedule (${scheduler.name})`, st.installed, st.detail);
       if (st.installed && st.jobPath !== undefined) {
-        const tools = ["git", "gh", ...(["claude", "cursor"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
+        const tools = ["git", "gh", ...(["claude", "cursor", "codex"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
         const notFound = tools.filter((t) => !findOnPath(t, st.jobPath));
         add("schedule finds the tools", notFound.length === 0, notFound.length ? `not on the job's PATH: ${notFound.join(", ")}; run \`nightshift install\` again` : tools.join(", "));
         // Repo hooks and checks may need more (bun, pnpm, flutter...): the job should see what this terminal sees.
@@ -164,6 +173,7 @@ export async function doctor(live: boolean): Promise<void> {
 Billing switches only you can set (nightshift can't read them):
   • Claude: claude.ai → Settings → Usage → turn "Usage credits" OFF.
   • Cursor: dashboard → Spending → turn on-demand usage OFF.
+  • Codex: chatgpt.com → Codex usage settings → don't buy or keep extra credits.
   • Local models: free on your own machine. A hosted OpenAI-compatible API is refused unless agents.local.allowRemote is true, because it can bill per token.
 With these off, a limit makes the tools refuse instead of charge, and nightshift pauses and tells you.`);
   if (checks.some((c) => !c.ok && !c.info)) process.exitCode = 1;

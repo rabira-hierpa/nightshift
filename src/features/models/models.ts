@@ -62,7 +62,7 @@ export async function modelChoices(cfg: Config): Promise<Record<AgentId, ModelCh
     cfg.agents.cursor.enabled ? cursorModels(cfg).catch(() => []) : Promise.resolve([]),
     cfg.agents.local.enabled ? listLocalModels(cfg.agents.local, 3000).then((ms) => ms.map((id) => ({ id, label: id })), () => []) : Promise.resolve([]),
   ]);
-  return { claude: CLAUDE_MODELS, cursor, local };
+  return { claude: CLAUDE_MODELS, cursor, codex: [], local };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../../shared/config.js";
-import { checkSignIn, parseClaudeAuth, parseCursorStatus } from "./signin.js";
+import { checkSignIn, parseClaudeAuth, parseCodexLoginStatus, parseCursorStatus } from "./signin.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -44,6 +44,27 @@ describe("parseCursorStatus", () => {
   it("treats non-zero exit as signed out", () => {
     const s = parseCursorStatus(false, "error", "agent");
     expect(s.signedIn).toBe(false);
+  });
+});
+
+describe("parseCodexLoginStatus", () => {
+  it("parses ChatGPT login", () => {
+    const s = parseCodexLoginStatus(true, "Logged in using ChatGPT", "codex");
+    expect(s.signedIn).toBe(true);
+    expect(s.authMethod).toBe("chatgpt");
+  });
+
+  it("flags API-key login without echoing the key", () => {
+    const s = parseCodexLoginStatus(true, "Logged in using an API key - sk-abc***", "codex");
+    expect(s.signedIn).toBe(true);
+    expect(s.authMethod).toBe("api_key");
+    expect(s.detail).not.toContain("sk-abc");
+  });
+
+  it("treats Not logged in as signed out", () => {
+    const s = parseCodexLoginStatus(false, "Not logged in", "codex");
+    expect(s.signedIn).toBe(false);
+    expect(s.detail).toContain("codex login");
   });
 });
 

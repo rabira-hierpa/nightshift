@@ -1,7 +1,7 @@
 "use strict";
 
 // ───── Settings ─────
-let draft, saved, modelLists = { claude: [], cursor: [], local: [] }, agentStatus = [];
+let draft, saved, modelLists = { claude: [], cursor: [], codex: [], local: [] }, agentStatus = [];
 let stOpenApp = 0, stObs = null, stNavIgnoreUntil = 0, stDrag = null;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const setIn = (obj, path, value) => {
@@ -12,16 +12,18 @@ const setIn = (obj, path, value) => {
 };
 const num = (v) => v === "" ? undefined : Number(v);
 
-const AGENTS = ["claude", "cursor", "local"], ROLES = ["plan", "code", "review"];
-const DEFAULT_ROLES = { plan: ["claude", "cursor", "local"], code: ["cursor", "claude", "local"], review: ["claude", "cursor", "local"] };
+const AGENTS = ["claude", "cursor", "codex", "local"], ROLES = ["plan", "code", "review"];
+const DEFAULT_ROLES = { plan: ["claude", "cursor", "codex", "local"], code: ["cursor", "claude", "codex", "local"], review: ["claude", "cursor", "codex", "local"] };
 const AGENT_SUB = {
   claude: "Uses your Claude subscription.",
   cursor: "Uses your Cursor plan.",
+  codex: "Uses your ChatGPT plan.",
   local: "Runs on this computer. No usage limit.",
 };
 const AGENT_ICON = {
   claude: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="#c9cad0" stroke-width="1.2"></rect><path d="M4.5 6.5l2 1.5-2 1.5M8 10h3.5" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
   cursor: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5l8.5 5.3-3.8.9-1.7 3.6z" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linejoin="round"></path></svg>',
+  codex: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 5.5l2.5 2.5-2.5 2.5" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M8.5 10.5H12.5" fill="none" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round"></path></svg>',
   local: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="none" stroke="#c9cad0" stroke-width="1.2"></rect><path d="M6.5 2v2M9.5 2v2M6.5 12v2M9.5 12v2M2 6.5h2M2 9.5h2M12 6.5h2M12 9.5h2" stroke="#c9cad0" stroke-width="1.2" stroke-linecap="round"></path></svg>',
 };
 const CHEVRON_UP = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2L3.5 5l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
@@ -311,6 +313,7 @@ function renderForm() {
   $("s-follow").value = c.maxFollowUpRounds ?? 3;
   $("t-claude").value = c.agents?.claude?.timeoutMinutes ?? 30;
   $("t-cursor").value = c.agents?.cursor?.timeoutMinutes ?? 45;
+  $("t-codex").value = c.agents?.codex?.timeoutMinutes ?? 45;
   $("t-local").value = c.agents?.local?.timeoutMinutes ?? 60;
   $("n-desktop").checked = c.notify?.desktop !== false;
   $("n-ntfy").value = c.notify?.ntfyTopic ?? "";
@@ -362,7 +365,7 @@ const BIND = [
   ["s-stop", "window.stopAtUtilization", (v) => v === "" ? undefined : Math.min(100, Math.max(1, Number(v))) / 100],
   ["s-max", "window.maxTasksPerWindow", num], ["s-hours", "window.hours", num], ["s-fix", "maxFixRounds", num],
   ["s-follow", "maxFollowUpRounds", (v) => v === "" ? undefined : Math.min(10, Math.max(0, Math.round(Number(v))))],
-  ["t-claude", "agents.claude.timeoutMinutes", num], ["t-cursor", "agents.cursor.timeoutMinutes", num], ["t-local", "agents.local.timeoutMinutes", num],
+  ["t-claude", "agents.claude.timeoutMinutes", num], ["t-cursor", "agents.cursor.timeoutMinutes", num], ["t-codex", "agents.codex.timeoutMinutes", num], ["t-local", "agents.local.timeoutMinutes", num],
   ["n-ntfy", "notify.ntfyTopic", (v) => v.trim() || undefined],
 ];
 for (const [id, path, conv] of BIND) {
@@ -483,7 +486,7 @@ $("st-nav").addEventListener("click", (e) => {
 async function loadSettings() {
   try {
     const [cfg, models] = await Promise.all([fetch(api("/api/config")).then((x) => x.json()), fetch(api("/api/models")).then((x) => x.json())]);
-    modelLists = { claude: [], cursor: [], local: [], ...(models.choices || {}) };
+    modelLists = { claude: [], cursor: [], codex: [], local: [], ...(models.choices || {}) };
     fillModels();
     loadAgents(false);
     saved = cfg.raw; draft = clone(saved);

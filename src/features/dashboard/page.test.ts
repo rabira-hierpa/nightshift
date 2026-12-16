@@ -395,7 +395,7 @@ describe("settings tab", () => {
 
   it("has required field ids, s-follow 0–10, and switch roles", () => {
     for (const id of [
-      "s-follow", "l-time", "t-claude", "t-cursor", "t-local", "l-remote",
+      "s-follow", "l-time", "t-claude", "t-cursor", "t-codex", "t-local", "l-remote",
       "raw", "raw-gutter", "raw-status", "save", "revert", "save-state",
       "local-test", "app-add", "icons-sync",
     ]) {

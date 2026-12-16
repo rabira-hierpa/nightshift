@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../../shared/config.js";
 import { PLAN_SCHEMA } from "../pipeline/prompts.js";
 import { claudeArgs, inspectClaudeLine } from "./claude.js";
+import { codexArgs, inspectCodexLine } from "./codex.js";
 import { cursorArgs, inspectCursorLine } from "./cursor.js";
+import { conform, extractJson } from "./json.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -53,5 +55,54 @@ describe("cursor stream", () => {
     expect(inspectCursorLine(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "done" })).result?.result).toBe("done");
     expect(inspectCursorLine(JSON.stringify({ type: "result", is_error: true, result: "Upgrade your plan" })).errorText).toBe("Upgrade your plan");
     expect(inspectCursorLine("Error: usage_limit_exceeded").errorText).toBe("Error: usage_limit_exceeded");
+  });
+});
+
+describe("codex args", () => {
+  it("sets sandbox and keeps the prompt last", () => {
+    const ro = codexArgs(cfg.agents.codex, { prompt: "do the plan", readOnly: true });
+    expect(ro).toEqual(expect.arrayContaining(["--sandbox", "read-only"]));
+    expect(ro.at(-1)).toBe("do the plan");
+    expect(codexArgs(cfg.agents.codex, { prompt: "write code" })).toEqual(expect.arrayContaining(["--sandbox", "workspace-write"]));
+  });
+
+  it("drops unsafe flags and keeps exactly one --sandbox", () => {
+    const unsafe = {
+      ...cfg.agents.codex,
+      args: ["exec", "--json", "--dangerously-bypass-approvals-and-sandbox", "--full-auto", "--sandbox", "danger-full-access"],
+    };
+    const args = codexArgs(unsafe, { prompt: "x", model: "gpt-5" });
+    expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
+    expect(args).not.toContain("--full-auto");
+    expect(args).not.toContain("danger-full-access");
+    expect(args.filter((a) => a === "--sandbox")).toHaveLength(1);
+    expect(args).toEqual(expect.arrayContaining(["--model", "gpt-5"]));
+  });
+});
+
+describe("codex stream", () => {
+  it("treats only error output as error text", () => {
+    const msg = inspectCodexLine(
+      JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "I added a usage limit check" } }),
+    );
+    expect(msg.message).toBe("I added a usage limit check");
+    expect(msg.errorText).toBeUndefined();
+    expect(inspectCodexLine(JSON.stringify({ type: "turn.failed", error: { message: "You've hit your usage limit" } })).errorText).toBe(
+      "You've hit your usage limit",
+    );
+    expect(inspectCodexLine(JSON.stringify({ type: "error", message: "boom" })).errorText).toBe("boom");
+    expect(inspectCodexLine("plain failure line").errorText).toBe("plain failure line");
+  });
+
+  it("extracts a JSON answer from an agent_message", () => {
+    const schema = {
+      type: "object",
+      properties: { title: { type: "string" }, tags: { type: "array", items: { type: "string" } } },
+      required: ["title", "tags"],
+      additionalProperties: false,
+    };
+    const text = 'Here is the answer:\n```json\n{"title":"ok"}\n```';
+    const seen = inspectCodexLine(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text } }));
+    expect(conform(extractJson(seen.message!), schema)).toEqual({ title: "ok", tags: [] });
   });
 });

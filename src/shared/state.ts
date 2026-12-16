@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import type { AgentId } from "./agents.js";
 
-/** An agent that can be paused: Claude Code, Cursor or the local model server. */
+/** An agent that can be paused: Claude Code, Cursor, Codex or the local model server. */
 export type Tool = AgentId;
 
 export interface WindowState {

@@ -22,7 +22,7 @@ export async function resetUsageWindow(store: StateStore, board: TaskSource, opt
   for (const r of released) {
     if (r.taskId) await board.update(r.taskId, { status: "Ready", blockedReason: null }).catch(() => undefined);
   }
-  const kept = (["claude", "cursor"] as const).filter((t) => state.paused[t]);
+  const kept = (["claude", "cursor", "codex"] as const).filter((t) => state.paused[t]);
   store.log(`Window reset by hand${released.length ? `; cleared pause: ${released.map((r) => r.tool).join(", ")}` : ""}.`);
   const runStarted = opts.startRun && !store.runningPid() && startRunInBackground(store);
   return { released: released.map((r) => r.tool), kept, runStarted };

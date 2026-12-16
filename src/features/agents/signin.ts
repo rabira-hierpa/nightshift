@@ -32,12 +32,32 @@ export function parseCursorStatus(ok: boolean, out: string, command: string): Si
   };
 }
 
+export function parseCodexLoginStatus(ok: boolean, out: string, command: string): SignIn {
+  const signedIn = ok && /logged in/i.test(out) && !/not logged in/i.test(out);
+  const authMethod = /api key/i.test(out) ? "api_key" : /chatgpt/i.test(out) ? "chatgpt" : undefined;
+  let detail: string;
+  if (signedIn) {
+    let line = out.split("\n").find((l) => l.trim().length > 0) ?? "";
+    const sk = line.indexOf("sk-");
+    if (sk >= 0) line = line.slice(0, sk).trimEnd();
+    detail = line;
+  } else {
+    detail = `signed out: run \`${command} login\``;
+  }
+  return { signedIn, authMethod, detail };
+}
+
 export async function checkSignIn(cfg: Config, id: AgentId, run: Probe = probe): Promise<SignIn | undefined> {
   if (id === "local") return undefined;
   if (id === "claude") {
     const command = cfg.agents.claude.command;
     const r = await run(command, ["auth", "status", "--json"]);
     return parseClaudeAuth(r.out, command);
+  }
+  if (id === "codex") {
+    const command = cfg.agents.codex.command;
+    const r = await run(command, ["login", "status"]);
+    return parseCodexLoginStatus(r.ok, r.out, command);
   }
   const command = cfg.agents.cursor.command;
   const r = await run(command, ["status"]);
