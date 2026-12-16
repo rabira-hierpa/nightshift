@@ -219,6 +219,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift setup [--source notion\|github\|markdown] [--notion-page <link>]` | Creates the config and .env, and sets up the task source. |
 | `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
 | `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |
+| `nightshift --version` | Prints the installed package version (`-v` and `version` work too). |
 
 Use them as `node dist/cli.js <command>` or `npm link` once for a global `nightshift`.
 
@@ -286,6 +287,8 @@ site/                    the product website (GitHub Pages)
 
 ## Notes
 
+- nightshift on npm is this project. It is unrelated to the `nightshift-cli` package.
+- Releases are published from GitHub Actions with npm provenance; see [docs/releasing.md](docs/releasing.md).
 - The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically unless you turn on Auto-merge for that app.
 - Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `nightshift install` again from your terminal.
 - Logs: `~/.nightshift/nightshift.log` (also in the dashboard), plus the scheduler's own output in `~/.nightshift/` (`launchd.*.log`, `systemd.*.log`, `cron.out.log` or `task.out.log`).
