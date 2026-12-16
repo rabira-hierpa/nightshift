@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, parseConfig } from "./config.js";
+import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, packageRoot, packageVersion, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
 import { agentEnv, findOnPath, runShell } from "./proc.js";
 import { clearNetworkRetries, emptyState, noteNetworkFailure, recordFollowUp } from "./state.js";
@@ -88,6 +88,18 @@ describe("config", () => {
         apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", autoMerge: "yes" }],
       }),
     ).toThrow();
+  });
+
+  it("packageVersion reads nightshift's package.json", () => {
+    const expected = (JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as { version: string }).version;
+    expect(packageVersion()).toBe(expected);
+    expect(packageVersion()).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it("packageVersion(dir)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-pkg-ver-"));
+    writeFileSync(join(dir, "package.json"), '{"version":"9.8.7"}\n');
+    expect(packageVersion(dir)).toBe("9.8.7");
   });
 
   it("isInstalledPackage detects node_modules installs", () => {
