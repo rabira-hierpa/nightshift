@@ -116,6 +116,16 @@ const ConfigSchema = z
           timeoutMinutes: z.number().positive().default(45),
         })
         .prefault({}),
+      codex: z
+        .object({
+          enabled: z.boolean().default(true),
+          command: z.string().default("codex"),
+          /** Arguments placed before the prompt. nightshift adds --sandbox itself (read-only for plan/review, workspace-write for code). Verify with `codex exec --help` (nightshift doctor does). */
+          args: z.array(z.string()).default(["exec", "--json"]),
+          models: RoleModels,
+          timeoutMinutes: z.number().positive().default(45),
+        })
+        .prefault({}),
       local: z
         .object({
           /** Off until you turn it on: nightshift then talks to an OpenAI-compatible server. */

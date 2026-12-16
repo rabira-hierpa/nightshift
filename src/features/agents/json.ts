@@ -1,6 +1,6 @@
 /**
  * Getting a structured answer (a plan, a review) out of agents that can't enforce a JSON Schema
- * the way Claude Code's --json-schema does: Cursor, and local models that reply in text.
+ * the way Claude Code's --json-schema does: Cursor, Codex, and local models that reply in text.
  */
 
 type Schema = { type?: string; required?: readonly string[]; properties?: Record<string, Schema>; items?: Schema; enum?: readonly unknown[] };

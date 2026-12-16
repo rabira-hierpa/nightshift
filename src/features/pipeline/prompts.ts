@@ -114,7 +114,7 @@ ${renderPlan(plan)}
 - Add the tests the plan names.
 - Run these and make them pass before you finish: ${checks.length ? checks.join(" && ") : "(none configured)"}.
 - Do not commit, push, or create branches; the pipeline does that.
-- Do not run nightshift, claude, cursor-agent or any other AI agent CLI.
+- Do not run nightshift, claude, cursor-agent, codex or any other AI agent CLI.
 - When done, reply with a short summary of what you changed.`;
 }
 
@@ -244,7 +244,7 @@ ${renderFeedback(work)}
 - Follow the repository's CLAUDE.md / AGENTS.md conventions.
 - Make these pass: ${checks.length ? checks.join(", ") : "(none configured)"}.
 - Do not commit, push, or create branches; the pipeline does that.
-- Do not run nightshift, claude, cursor-agent or any other AI agent CLI.
+- Do not run nightshift, claude, cursor-agent, codex or any other AI agent CLI.
 - Reply with a short summary of what you changed for each item, and anything you didn't change and why.`;
 }
 

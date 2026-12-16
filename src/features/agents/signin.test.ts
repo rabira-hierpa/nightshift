@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../../shared/config.js";
-import { checkSignIn, parseClaudeAuth, parseCursorStatus } from "./signin.js";
+import { checkSignIn, parseClaudeAuth, parseCodexLoginStatus, parseCursorStatus } from "./signin.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -47,10 +47,32 @@ describe("parseCursorStatus", () => {
   });
 });
 
+describe("parseCodexLoginStatus", () => {
+  it("parses ChatGPT login", () => {
+    const s = parseCodexLoginStatus(true, "Logged in using ChatGPT", "codex");
+    expect(s.signedIn).toBe(true);
+    expect(s.authMethod).toBe("chatgpt");
+  });
+
+  it("flags API-key login without echoing the key", () => {
+    const s = parseCodexLoginStatus(true, "Logged in using an API key - sk-abc***", "codex");
+    expect(s.signedIn).toBe(true);
+    expect(s.authMethod).toBe("api_key");
+    expect(s.detail).not.toContain("sk-abc");
+  });
+
+  it("treats Not logged in as signed out", () => {
+    const s = parseCodexLoginStatus(false, "Not logged in", "codex");
+    expect(s.signedIn).toBe(false);
+    expect(s.detail).toContain("codex login");
+  });
+});
+
 describe("checkSignIn", () => {
-  it("returns undefined for local and probes configured commands for claude/cursor", async () => {
+  it("returns undefined for local and probes configured commands for claude/cursor/codex", async () => {
     const probe = vi.fn(async (cmd: string) => {
       if (cmd === cfg.agents.claude.command) return { ok: true, out: JSON.stringify({ loggedIn: true, authMethod: "subscription" }), timedOut: false };
+      if (cmd === cfg.agents.codex.command) return { ok: true, out: "Logged in using ChatGPT", timedOut: false };
       return { ok: true, out: "Logged in\nok", timedOut: false };
     });
     expect(await checkSignIn(cfg, "local", probe)).toBeUndefined();
@@ -60,5 +82,9 @@ describe("checkSignIn", () => {
     const cursor = await checkSignIn(cfg, "cursor", probe);
     expect(cursor?.signedIn).toBe(true);
     expect(probe).toHaveBeenCalledWith(cfg.agents.cursor.command, ["status"]);
+    const codex = await checkSignIn(cfg, "codex", probe);
+    expect(codex?.signedIn).toBe(true);
+    expect(codex?.authMethod).toBe("chatgpt");
+    expect(probe).toHaveBeenCalledWith(cfg.agents.codex.command, ["login", "status"]);
   });
 });

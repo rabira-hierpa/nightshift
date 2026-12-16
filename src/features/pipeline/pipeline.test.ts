@@ -108,6 +108,7 @@ const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
   stateDir,
   maxFixRounds: 1,
+  agents: { codex: { enabled: false } },
   apps: [{ name: "App", repoPath: repo, githubRepo: "acme/app", setupCommand: "", checks: ["test -f feature.txt"], createIssues: true }],
 });
 const app = cfg.apps[0]!;
@@ -153,6 +154,7 @@ describe("runTask", () => {
       notion: { dataSourceId: "ds" },
       stateDir,
       maxFixRounds: 1,
+      agents: { codex: { enabled: false } },
       apps: [
         {
           name: "App",

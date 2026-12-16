@@ -38,6 +38,21 @@ describe("classifyErrorText", () => {
     expect(classifyErrorText("cursor", "429 Too Many Requests")?.kind).toBe("window");
   });
 
+  it("reads Codex's usage limits", () => {
+    expect(
+      classifyErrorText(
+        "codex",
+        "You've hit your usage limit. Upgrade to Pro (https://openai.com/chatgpt/pricing), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 4:28 PM.",
+      )?.kind,
+    ).toBe("window");
+    expect(classifyErrorText("codex", "You've hit your weekly usage limit")?.kind).toBe("weekly");
+    expect(classifyErrorText("codex", '{"error":{"code":"insufficient_quota"}}')?.kind).toBe("paywall");
+    expect(classifyErrorText("codex", "Codex is not included in your plan")?.kind).toBe("paywall");
+    expect(classifyErrorText("codex", "429 Too Many Requests")?.kind).toBe("window");
+    expect(classifyErrorText("codex", "Not logged in")?.kind).toBe("auth");
+    expect(classifyErrorText("codex", "TypeError: x is undefined")).toBeUndefined();
+  });
+
   it("ignores ordinary failures", () => {
     expect(classifyErrorText("cursor", "TypeError: cannot read properties of undefined")).toBeUndefined();
     expect(classifyErrorText("claude", "ENOENT: no such file")).toBeUndefined();

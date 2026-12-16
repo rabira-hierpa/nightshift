@@ -78,9 +78,9 @@ const STARTABLE = ["Backlog", "Ready", "Blocked"];
 
 let summary, boardTasks = [], boardMeta = {};
 
-const AGENT_LABELS = { claude: "Claude Code", cursor: "Cursor", local: "Local model" };
+const AGENT_LABELS = { claude: "Claude Code", cursor: "Cursor", codex: "Codex", local: "Local model" };
 const ROLE_LABELS = { plan: "Plan", code: "Code", review: "Review" };
-const TOOL_SHORT = { claude: "Claude", cursor: "Cursor", local: "Local model" };
+const TOOL_SHORT = { claude: "Claude", cursor: "Cursor", codex: "Codex", local: "Local model" };
 const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 function renderHeader(snap, stats, jobs) {

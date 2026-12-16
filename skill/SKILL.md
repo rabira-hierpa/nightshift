@@ -14,7 +14,7 @@ Call the CLI as `nightshift <cmd>` if it is on PATH, otherwise `node <nightshift
 5. Fill `apps` in `nightshift.config.json` with the user's repo path, GitHub repo, base branch and checks.
 6. Schedule with `./scripts/install.sh` (macOS/Linux) or `scripts\install.ps1` (Windows).
 7. Run `nightshift doctor`. For each ✘ line, fix what its detail names, then run doctor again until nothing fails. Lines with – are optional agents.
-8. Remind the user to turn off paid overflow (README "Set it up" step 1).
+8. Remind the user to turn off paid overflow (README [Billing switches](#billing-switches) / Quickstart step 1).
 
 ## Queue this conversation
 
@@ -34,4 +34,4 @@ Call the CLI as `nightshift <cmd>` if it is on PATH, otherwise `node <nightshift
 
 1. Run `nightshift status` to see the paused agent and its reason.
 2. For a paywall or plan-used-up pause, ask the user to confirm the plan has room again (and paid overflow is still off).
-3. Run `nightshift resume <claude|cursor|local|all>`. Its task goes back to Ready.
+3. Run `nightshift resume <claude|cursor|codex|local|all>`. Its task goes back to Ready.

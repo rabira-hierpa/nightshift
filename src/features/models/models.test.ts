@@ -33,14 +33,14 @@ describe("models", () => {
     const path = tempConfig({ agents: { claude: { models: { plan: "opus" } } } });
     const cfg = saveRoleValues({ plan: "default", review: "sonnet", code: "local:qwen3:8b" }, path);
     expect(cfg.agents.claude.models).toEqual({ review: "sonnet" });
-    expect(cfg.roles.code).toEqual(["local", "cursor", "claude"]);
+    expect(cfg.roles.code).toEqual(["local", "cursor", "claude", "codex"]);
     expect(cfg.agents.local.models.code).toBe("qwen3:8b");
-    expect(JSON.parse(readFileSync(path, "utf8")).roles).toEqual({ code: ["local", "cursor", "claude"] });
+    expect(JSON.parse(readFileSync(path, "utf8")).roles).toEqual({ code: ["local", "cursor", "claude", "codex"] });
   });
 
   it("migrates old model settings and saves the dashboard form", () => {
     const path = tempConfig({ claude: { planModel: "opus" }, cursor: { model: "auto" } });
-    const cfg = saveAgentSettings({ roles: { plan: ["cursor"], code: ["cursor", "cursor", "claude"], review: ["claude"] }, models: { claude: { review: "haiku" }, cursor: {}, local: {} }, localDefault: "qwen3:8b" }, path);
+    const cfg = saveAgentSettings({ roles: { plan: ["cursor"], code: ["cursor", "cursor", "claude"], review: ["claude"] }, models: { claude: { review: "haiku" }, cursor: {}, codex: {}, local: {} }, localDefault: "qwen3:8b" }, path);
     expect(cfg.roles).toEqual({ plan: ["cursor"], code: ["cursor", "claude"], review: ["claude"] });
     expect(cfg.agents.claude.models).toEqual({ plan: "opus", review: "haiku" });
     expect(cfg.agents.cursor.models).toEqual({ code: "auto" });

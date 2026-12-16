@@ -131,7 +131,7 @@ export function agentEnv(tool: AgentId, base: NodeJS.ProcessEnv = process.env): 
   const drop =
     tool === "claude"
       ? ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "ANTHROPIC_BASE_URL"]
-      : ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY"];
+      : ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_API_KEY", "XAI_API_KEY"];
   for (const key of drop) delete env[key];
   env.NIGHTSHIFT = "1";
   return env;

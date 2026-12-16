@@ -10,7 +10,7 @@
 
 It runs on your own computer: macOS (supported), Linux and Windows (beta). You write tasks in a local `tasks.md`, GitHub Issues, or Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
-The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
+The agents are the ones you already have: **Claude Code**, **Cursor**, **Codex**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
 nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges unless you turn on Auto-merge for an app.
 
@@ -30,6 +30,7 @@ Task "Ready" (tasks.md / Issues / Notion) ─▶ GitHub issue ─▶ worktree + 
 - **At least one agent:**
   - a **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key;
   - a **Cursor** subscription with its CLI (`cursor-agent`);
+  - a **ChatGPT** plan with the Codex CLI (`codex`), signed in with ChatGPT, not an API key;
   - a **local model** served over an OpenAI-compatible API (see [Local models](#local-models)).
 - A **task source**: a `tasks.md` file in your repo (simplest), GitHub Issues, or optionally Notion — and the GitHub repos you want worked on, cloned locally.
 
@@ -38,7 +39,7 @@ Task "Ready" (tasks.md / Issues / Notion) ─▶ GitHub issue ─▶ worktree + 
 About 5 minutes from zero to your first draft PR, with no Notion account needed.
 
 1. **Turn off paid overflow.** Do this first — see [Billing switches](#billing-switches).
-2. **Sign in:** `claude auth login` and/or `cursor-agent login`, then `gh auth login` and `gh auth setup-git`. Without `gh auth setup-git`, `git fetch` fails even when `gh` itself is signed in.
+2. **Sign in:** `claude auth login`, `cursor-agent login` and/or `codex login`, then `gh auth login` and `gh auth setup-git`. Without `gh auth setup-git`, `git fetch` fails even when `gh` itself is signed in.
 3. **Set up from inside your repo:**
    ```sh
    cd ~/code/your-repo        # a clone with a GitHub origin
@@ -86,7 +87,9 @@ From source: `git clone <this repo> nightshift && cd nightshift`, `npm ci && npm
 
 - [ ] Claude: claude.ai → Settings → Usage → **Usage credits: off**.
 - [ ] Cursor: dashboard → Spending → **on-demand usage: off**.
+- [ ] Codex: don't buy Codex credits (chatgpt.com → Codex → Usage); an exhausted limit pauses Codex until it resets.
 - [ ] Claude Code is signed in with your subscription, not an API key (`nightshift doctor` fails otherwise). Remove `ANTHROPIC_API_KEY` from your shell profile.
+- [ ] Codex is signed in with ChatGPT, not an API key (`nightshift doctor` fails otherwise).
 - [ ] Local model: leave `agents.local.allowRemote` false so hosted pay-per-token endpoints are refused.
 - [ ] Optional: `window.stopAtUtilization` to keep headroom for yourself.
 
@@ -176,7 +179,7 @@ This creates every field nightshift uses and saves the board's id in your config
 | Task **Blocked** with a git fetch auth error | `gh auth setup-git`. `doctor` probes the origin. |
 | Network timeout during fetch | Temporary errors are retried and the task is requeued to Ready, up to 3 times. |
 | `command not found` in a scheduled run | Re-run `nightshift install` from your daily terminal. |
-| `doctor` shows an agent as signed out | `claude auth login` / `cursor-agent login`; `status` shows `signed out`. |
+| `doctor` shows an agent as signed out | `claude auth login` / `cursor-agent login` / `codex login`; `status` shows `signed out`. |
 | `doctor` warns about missing git `user.name` / `user.email` | `git config --global user.name …` (and `user.email`); nightshift never sets them. |
 | `nightshift add` errors on the markdown / github source | Write the task in `tasks.md` or Issues instead. |
 | Checks are empty or wrong | Edit `apps[].checks`. |
@@ -211,11 +214,11 @@ nightshift has three jobs: **plan** and **review** (read-only) and **code**. Eac
 
 | Job | Default order |
 |---|---|
-| plan | Claude Code → Cursor → local model |
-| code | Cursor → Claude Code → local model |
-| review | Claude Code → Cursor → local model |
+| plan | Claude Code → Cursor → Codex → local model |
+| code | Cursor → Claude Code → Codex → local model |
+| review | Claude Code → Cursor → Codex → local model |
 
-So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
+So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. Codex runs `codex exec` with `--sandbox read-only` for plan and review and `--sandbox workspace-write` for code, and never with `--dangerously-bypass-approvals-and-sandbox`; its usage limits pause it like Claude's and Cursor's. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
 
 ```sh
 nightshift models                                       # who does each job, with which model
@@ -269,7 +272,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
 | `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
-| `nightshift resume [claude\|cursor\|local\|all]` | Clears a pause after you've checked your plan. |
+| `nightshift resume [claude\|cursor\|codex\|local\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
 | `nightshift setup [--source notion\|github\|markdown] [--notion-page <link>]` | Creates the config and .env, and sets up the task source. |
 | `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
@@ -325,7 +328,7 @@ src/
     schedule/            `install`/`uninstall`: launchd, systemd, cron, Task Scheduler
     pipeline/            one task end to end: plan → code → checks → review → PR; prompts
     followup/            after the PR: CI failures, conflicts, review comments → fix, push, reply
-    agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
+    agents/              agent drivers (Claude Code, Cursor CLI, Codex CLI, local OpenAI-compatible
                          agent loop and its tools), detection, limit/paywall detection
     board/               task sources: Notion (`add`), GitHub Issues, tasks.md
     git/                 worktrees, branches, issues, PRs

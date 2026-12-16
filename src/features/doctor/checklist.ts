@@ -44,11 +44,15 @@ export function fixHint(c: Check): string | undefined {
   if (name === "tasks (markdown)") return "Run `nightshift setup --source markdown`.";
   if (name.startsWith("tasks (")) return "Share the Tasks database with your Notion integration.";
   if (name.endsWith(" job") || name === "agents") {
-    return "Install or turn on Claude Code, Cursor CLI or a local model (Settings → Agents & jobs).";
+    return "Install or turn on Claude Code, Cursor CLI, Codex or a local model (Settings → Agents & jobs).";
   }
   if (name === "claude signed in") return "Run `claude` once and sign in with your subscription.";
   if (name === "claude uses your subscription") {
     return "Unset ANTHROPIC_API_KEY and sign in with `claude`, so runs use your subscription instead of per-token billing.";
+  }
+  if (name === "codex signed in") return "Run `codex login` with your ChatGPT account.";
+  if (name === "codex uses your subscription") {
+    return "Sign in with `codex login` using ChatGPT, not an API key, so runs use your plan instead of per-token billing.";
   }
   if (name === "gh signed in") return "Run `gh auth login`.";
   if (name.startsWith("repo ")) {

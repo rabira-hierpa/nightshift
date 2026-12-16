@@ -6,7 +6,7 @@ import { loadConfig } from "../../shared/config.js";
 import { modelFor } from "../agents/registry.js";
 import { modelChoices, saveRoleValues } from "./models.js";
 
-const DEFAULT_MODEL = { claude: "Claude Code's default", cursor: "your Cursor default, usually auto", local: "the server's first model" } as const;
+const DEFAULT_MODEL = { claude: "Claude Code's default", cursor: "your Cursor default, usually auto", codex: "your Codex default", local: "the server's first model" } as const;
 
 async function models(argv: string[]): Promise<void> {
   const change = { plan: flag(argv, "plan"), code: flag(argv, "code"), review: flag(argv, "review") };

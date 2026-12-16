@@ -17,7 +17,11 @@ describe("config", () => {
     expect(cfg.window.hours).toBe(5);
     expect(cfg.window.weeklyMaxUtilization).toBe(0.8);
     expect(cfg.agents.cursor.args).toContain("-p");
+    expect(cfg.agents.codex.enabled).toBe(true);
+    expect(cfg.agents.codex.command).toBe("codex");
+    expect(cfg.agents.codex.args).toContain("exec");
     expect(cfg.agents.local.enabled).toBe(false);
+    expect(cfg.roles.plan).toEqual(["claude", "cursor", "codex", "local"]);
     expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
     expect(cfg.maxFollowUpRounds).toBe(3);
