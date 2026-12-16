@@ -98,6 +98,7 @@ describe("overview tab", () => {
   it("has the Overview ids, switch roles, and filter label", () => {
     for (const id of [
       "ov-dateline", "ov-hello", "ov-first", "ov-first-run",
+      "ov-check", "check-h", "check-meta", "check-refresh", "checks",
       "tiles", "window", "ov-agents", "reset", "reset-msg", "outcome-legend", "days",
       "reasons", "phases", "apps", "runs", "recent-runs", "log", "log-filter",
       "log-quiet", "log-follow", "log-count",
@@ -112,6 +113,62 @@ describe("overview tab", () => {
     expect(overviewHtml).toMatch(/id="log-quiet"[^>]*role="switch"|role="switch"[^>]*id="log-quiet"/);
     expect(overviewHtml).toMatch(/id="log-follow"[^>]*role="switch"|role="switch"[^>]*id="log-follow"/);
     expect(overviewHtml).toContain('<label for="log-filter"');
+    expect(overviewHtml).toContain('aria-labelledby="check-h"');
+    expect(overviewHtml).toMatch(/id="check-meta"[^>]*role="status"[^>]*aria-live="polite"/);
+    expect(overviewHtml).toMatch(/id="check-refresh"[^>]*type="button"|type="button"[^>]*id="check-refresh"/);
+  });
+
+  it("ovChecklist renders empty, green, and todo states", () => {
+    const escImpl = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const constMatch = overviewJs.match(/^const OV_CHECK = .+$/m);
+    const textMatch = overviewJs.match(/function ovCheckText[\s\S]*?\n}\n/);
+    const itemMatch = overviewJs.match(/function ovCheckItem[\s\S]*?\n}\n/);
+    const listMatch = overviewJs.match(/function ovChecklist[\s\S]*?\n}\n/);
+    expect(constMatch).toBeTruthy();
+    expect(textMatch).toBeTruthy();
+    expect(itemMatch).toBeTruthy();
+    expect(listMatch).toBeTruthy();
+    const src = constMatch![0] + "\n" + textMatch![0] + itemMatch![0] + listMatch![0];
+    const ovChecklist = new Function("esc", src + "; return ovChecklist;")(escImpl) as (res: unknown) => {
+      meta: string; html: string; state: string;
+    };
+
+    expect(ovChecklist(null)).toMatchObject({ state: "empty", meta: "No checks yet" });
+    expect(ovChecklist(null).html).toContain("nightshift doctor");
+    expect(ovChecklist({ items: [] }).html).toContain("Re-check");
+    const err = ovChecklist({ error: "boom" });
+    expect(err.meta).toBe("Couldn't run the checks");
+    expect(err.html).toContain("boom");
+
+    const green = ovChecklist({
+      allGreen: true,
+      counts: { ok: 2, fail: 0, info: 0 },
+      items: [
+        { name: "config", state: "ok", detail: "ok" },
+        { name: "last run", state: "ok", detail: "3h ago" },
+      ],
+    });
+    expect(green.state).toBe("green");
+    expect(green.meta).toMatch(/^All set/);
+    expect(green.html).toContain("<details");
+    expect(green.html).toContain("<summary");
+
+    const todo = ovChecklist({
+      allGreen: false,
+      counts: { ok: 1, fail: 1, info: 0 },
+      items: [
+        { name: "schedule (launchd)", state: "fail", detail: "saw <img>", hint: "Run `nightshift install` to schedule the nightly runs." },
+        { name: "last run", state: "ok", detail: "just now" },
+      ],
+    });
+    expect(todo.meta).toBe("1 of 2 needs fixing");
+    expect(todo.html.match(/<li /g)?.length).toBe(2);
+    expect(todo.html).toContain('<span class="ov-sr">Needs fixing: </span>');
+    expect(todo.html).toContain('aria-hidden="true"');
+    expect(todo.html.match(/Fix:/g)?.length).toBe(1);
+    expect(todo.html).toContain("<code>nightshift install</code>");
+    expect(todo.html).toContain("&lt;img&gt;");
+    expect(todo.html).not.toContain("<img>");
   });
 
   it("ovGreeting words the greeting by hour and counts", () => {

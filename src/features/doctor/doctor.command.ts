@@ -12,18 +12,11 @@ import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
 import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess } from "./checks.js";
-
-interface Check {
-  name: string;
-  ok: boolean;
-  detail: string;
-  /** Not a failure: shown with a dash, doesn't fail the exit code. */
-  info?: boolean;
-}
+import type { Check } from "./checklist.js";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export async function doctor(live: boolean): Promise<void> {
+export async function collectChecks(live: boolean): Promise<Check[]> {
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail: string, info = false): void => void checks.push({ name, ok, detail, info });
 
@@ -159,6 +152,11 @@ export async function doctor(live: boolean): Promise<void> {
     }
   }
 
+  return checks;
+}
+
+export async function doctor(live: boolean): Promise<void> {
+  const checks = await collectChecks(live);
   for (const c of checks) console.log(`${c.ok ? "✔" : c.info ? "–" : "✘"} ${c.name}: ${c.detail}`);
   console.log(`
 Billing switches only you can set (nightshift can't read them):

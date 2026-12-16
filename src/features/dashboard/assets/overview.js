@@ -318,6 +318,67 @@ $("reset").onclick = async () => {
 };
 $("ov-first-run").onclick = () => startRun(undefined, undefined, $("ov-first-run"));
 
+// ───── Setup checklist ─────
+function ovCheckText(s) {
+  return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+const OV_CHECK = { ok: { icon: "✔", sr: "Passed" }, fail: { icon: "✘", sr: "Needs fixing" }, info: { icon: "–", sr: "Info" } };
+function ovCheckItem(it) {
+  const { icon, sr } = OV_CHECK[it.state] || OV_CHECK.info;
+  return '<li class="ov-check-item ov-check-' + it.state + '"><span class="ov-check-icon" aria-hidden="true">' + icon + '</span><div><span class="ov-sr">' + sr + ': </span><span class="ov-check-name">' + esc(it.name) + '</span> <span class="ov-check-detail">' + ovCheckText(it.detail) + '</span>' + (it.hint ? '<p class="ov-check-hint">Fix: ' + ovCheckText(it.hint) + '</p>' : '') + '</div></li>';
+}
+function ovChecklist(res) {
+  if (!res || res.error || !res.items || !res.items.length) {
+    return {
+      state: "empty",
+      meta: res && res.error ? "Couldn't run the checks" : "No checks yet",
+      html: '<p class="ov-check-empty">' + (res && res.error ? esc(res.error) + ". " : "") + 'Press Re-check, or run <code>nightshift doctor</code> in a terminal.</p>',
+    };
+  }
+  if (res.allGreen || res.counts.fail === 0) {
+    const n = res.items.length;
+    const lastRunDetail = (res.items.find((i) => i.name === "last run") || {}).detail || "—";
+    return {
+      state: "green",
+      meta: "All set · " + n + " checks",
+      html: '<p class="ov-check-green"><span aria-hidden="true">✔</span> Everything is set up. Last run: ' + esc(lastRunDetail) + '.</p><details class="ov-check-all"><summary>Show all ' + n + ' checks</summary><ul class="ov-checks">' + res.items.map(ovCheckItem).join("") + '</ul></details>',
+    };
+  }
+  const fail = res.counts.fail;
+  const n = res.items.length;
+  return {
+    state: "todo",
+    meta: fail === 1 ? "1 of " + n + " needs fixing" : fail + " of " + n + " need fixing",
+    html: '<ul class="ov-checks" aria-label="Setup checks">' + res.items.map(ovCheckItem).join("") + '</ul>',
+  };
+}
+let ovCheckBusy = false;
+async function ovLoadChecklist(refresh) {
+  if (ovCheckBusy) return;
+  ovCheckBusy = true;
+  $("ov-check").setAttribute("aria-busy", "true");
+  $("check-refresh").setAttribute("aria-disabled", "true");
+  $("check-meta").textContent = "Checking your setup…";
+  try {
+    let r;
+    try {
+      r = await fetch(api("/api/checklist" + (refresh ? "?refresh=1" : ""))).then((x) => x.json());
+    } catch (e) {
+      r = { error: e.message };
+    }
+    const v = ovChecklist(r);
+    $("check-meta").textContent = v.meta;
+    $("checks").innerHTML = v.html;
+    $("ov-check").dataset.state = v.state;
+  } finally {
+    $("ov-check").removeAttribute("aria-busy");
+    $("check-refresh").removeAttribute("aria-disabled");
+    ovCheckBusy = false;
+  }
+}
+$("check-refresh").onclick = () => ovLoadChecklist(true);
+ovLoadChecklist(false);
+
 function renderOverview() {
   const { snapshot, stats } = summary;
   const firstDay = stats.runs.length === 0;
