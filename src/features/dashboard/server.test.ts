@@ -239,3 +239,55 @@ describe("POST /api/task/status", () => {
   });
 });
 
+describe("/api/checklist", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ns-checklist-"));
+  const fakeBoard = {
+    listTasks: vi.fn(async () => []),
+  } as unknown as TaskSource;
+  const checks = vi.fn(async () => [
+    { name: "schedule (launchd)", ok: false, detail: "not installed" },
+  ]);
+  let server: Awaited<ReturnType<typeof startDashboard>>;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await startDashboard(
+      {
+        configPath: join(tmp, "c.json"),
+        cfg: { apps: [], roles: {} } as unknown as Config,
+        store: new StateStore(tmp),
+        board: fakeBoard,
+      },
+      { host: "127.0.0.1", port: 0, checks },
+    );
+    const { port } = server.address() as AddressInfo;
+    base = `http://127.0.0.1:${port}`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  it("GET returns checklist with last run and schedule hint", async () => {
+    checks.mockClear();
+    const r = await fetch(`${base}/api/checklist`);
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body.allGreen).toBe(false);
+    expect(body.items.find((i: { name: string }) => i.name === "last run")).toMatchObject({
+      detail: "no runs yet",
+    });
+    const schedule = body.items.find((i: { name: string }) => i.name.startsWith("schedule"));
+    expect(schedule.hint).toContain("nightshift install");
+    expect(checks).toHaveBeenCalledOnce();
+  });
+
+  it("caches within TTL; ?refresh=1 and POST behave", async () => {
+    checks.mockClear();
+    await fetch(`${base}/api/checklist`);
+    expect(checks).not.toHaveBeenCalled();
+    await fetch(`${base}/api/checklist?refresh=1`);
+    expect(checks).toHaveBeenCalledOnce();
+    const post = await fetch(`${base}/api/checklist`, { method: "POST" });
+    expect(post.status).toBe(405);
+  });
+});
+
