@@ -246,7 +246,7 @@
   });
 
   /* Try another setup: swap who does each job */
-  const presets = [["Claude Code", "Cursor", "Claude Code"], ["Claude Code", "Claude Code", "Claude Code"], ["Local model", "Cursor", "Claude Code"], ["Cursor", "Local model", "Cursor"]];
+  const presets = [["Claude Code", "Cursor", "Claude Code"], ["Claude Code", "Claude Code", "Claude Code"], ["Local model", "Cursor", "Claude Code"], ["Cursor", "Local model", "Cursor"], ["Codex", "Codex", "Codex"]];
   let preset = 0;
   const cycle = $("#cycle-agents");
   if (cycle) cycle.addEventListener("click", () => {

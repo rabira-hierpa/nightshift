@@ -43,7 +43,7 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
 3. **Set up from inside your repo:**
    ```sh
    cd ~/code/your-repo        # a clone with a GitHub origin
-   npx nightshift setup --source markdown
+   git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build && node dist/cli.js setup --source markdown
    ```
    This creates `~/.nightshift/nightshift.config.json` and `.env`, adds this repo as the app, fills `checks` from `package.json` scripts (typecheck / lint / test) when they are empty, and writes `tasks.md`. Alternative — GitHub Issues: `npx nightshift setup --source github` creates the `nightshift:*` labels; label an issue `nightshift:ready`.
 4. **Write one task.** In `tasks.md`:
@@ -57,11 +57,11 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
    Or label a GitHub issue `nightshift:ready`.
 5. **Check and run once:**
    ```sh
-   npx nightshift doctor
-   npx nightshift run
+   node dist/cli.js doctor
+   node dist/cli.js run
    ```
    Then `gh pr list --draft` shows the PR. `doctor` flags missing sign-ins and a missing git `user.name` / `user.email`.
-6. **Schedule it (optional).** Install once with `npm install -g nightshift`, then run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
+6. **Schedule it (optional).** Install once with `npm link` (run in the clone), then run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
    ```sh
    nightshift install
    ```
@@ -345,7 +345,6 @@ site/                    the product website (GitHub Pages)
 
 ## Notes
 
-- nightshift on npm is this project. It is unrelated to the `nightshift-cli` package.
 - Releases are published from GitHub Actions with npm provenance; see [docs/releasing.md](docs/releasing.md).
 - The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically unless you turn on Auto-merge for that app.
 - Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `nightshift install` again from your terminal.
