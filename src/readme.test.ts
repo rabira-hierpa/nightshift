@@ -45,4 +45,24 @@ describe("README quickstart", () => {
     expect(site).toContain("#quickstart");
     expect(site).not.toContain("#set-it-up");
   });
+
+  it("lists every shipped agent", () => {
+    const site = readFileSync(join(process.cwd(), "site/index.html"), "utf8");
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+      description: string;
+    };
+    for (const text of [readme, site, pkg.description]) {
+      expect(text).toContain("Claude Code");
+      expect(text).toContain("Cursor");
+      expect(text).toContain("Codex");
+      expect(text).toMatch(/local model/i);
+    }
+  });
+
+  it("homepage points at the site", () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+      homepage: string;
+    };
+    expect(pkg.homepage).toBe("https://nightshift.rzcodes.com");
+  });
 });
