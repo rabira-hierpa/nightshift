@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- CHANGELOG, SECURITY, CONTRIBUTING, and the issue and PR templates (NS-54).
+- Codex CLI as an agent (NS-28).
+- Safety-promise regression tests (NS-53).
+- Dashboard first-run checklist (NS-52).
+
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- npm release with a provenance workflow (NS-50).
+- Quickstart rewrite with tasks.md and GitHub Issues first (NS-51).
+- First-run fixes from the live install test (NS-58).
+- Clean-machine install check (NS-49).
+- CI on pull requests for ubuntu and macOS.
+- Before/after screenshots in PR descriptions for UI changes (NS-57).
+- Horizontal scrolling on the dashboard Board (NS-56).
+- Optional auto-merge, plus closing GitHub issues when their PR merges (NS-46).
+- One-line install / npm (NS-29).
+- The 9-part dashboard redesign (NS-37..45).
+- Task sources beyond Notion: GitHub Issues and tasks.md (NS-27).
+- Claude Code, Cursor or local models.
+- MIT license.
+
+### Changed
+
+- Cross-platform and model-agnostic agent support.
+
+[Unreleased]: https://github.com/rabira-hierpa/nightshift/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/rabira-hierpa/nightshift/releases/tag/v0.2.0
