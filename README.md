@@ -40,12 +40,16 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
 
 1. **Turn off paid overflow.** Do this first — see [Billing switches](#billing-switches).
 2. **Sign in:** `claude auth login`, `cursor-agent login` and/or `codex login`, then `gh auth login` and `gh auth setup-git`. Without `gh auth setup-git`, `git fetch` fails even when `gh` itself is signed in.
-3. **Set up from inside your repo:**
+3. **Set up from inside your repo.** Clone and build nightshift once (anywhere), then link the CLI:
+   ```sh
+   git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build && npm link
+   ```
+   Then from your app repo (not the nightshift clone):
    ```sh
    cd ~/code/your-repo        # a clone with a GitHub origin
-   git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build && node dist/cli.js setup --source markdown
+   nightshift setup --source markdown
    ```
-   This creates `~/.nightshift/nightshift.config.json` and `.env`, adds this repo as the app, fills `checks` from `package.json` scripts (typecheck / lint / test) when they are empty, and writes `tasks.md`. Alternative — GitHub Issues: `npx nightshift setup --source github` creates the `nightshift:*` labels; label an issue `nightshift:ready`.
+   This creates `~/.nightshift/nightshift.config.json` and `.env`, adds this repo as the app, fills `checks` from `package.json` scripts (typecheck / lint / test) when they are empty, and writes `tasks.md`. Alternative — GitHub Issues: `nightshift setup --source github` creates the `nightshift:*` labels; label an issue `nightshift:ready`.
 4. **Write one task.** In `tasks.md`:
    ```md
    ## MD-1: Add dark mode
@@ -55,13 +59,13 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
    - Toggle switches themes without a reload
    ```
    Or label a GitHub issue `nightshift:ready`.
-5. **Check and run once:**
+5. **Check and run once** (still in your app repo):
    ```sh
-   node dist/cli.js doctor
-   node dist/cli.js run
+   nightshift doctor
+   nightshift run
    ```
    Then `gh pr list --draft` shows the PR. `doctor` flags missing sign-ins and a missing git `user.name` / `user.email`.
-6. **Schedule it (optional).** Install once with `npm link` (run in the clone), then run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
+6. **Schedule it (optional).** With the global `nightshift` from step 3 (`npm link`), run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
    ```sh
    nightshift install
    ```
