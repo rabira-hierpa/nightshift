@@ -11,7 +11,7 @@ import { findBrowser } from "../screenshots/capture.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
-import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess } from "./checks.js";
+import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess, subscriptionCheck } from "./checks.js";
 import type { Check } from "./checklist.js";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -70,7 +70,10 @@ export async function collectChecks(live: boolean): Promise<Check[]> {
     if (usable.has("claude")) {
       const s = (await checkSignIn(cfg, "claude"))!;
       add("claude signed in", s.signedIn, s.detail);
-      if (s.signedIn) add("claude uses your subscription", s.authMethod !== "api_key", `authMethod=${s.authMethod} (api_key would bill per token)`);
+      if (s.signedIn) {
+        const sub = subscriptionCheck(s.authMethod);
+        add("claude uses your subscription", sub.ok, sub.detail);
+      }
     }
     if (usable.has("cursor")) {
       const c = cfg.agents.cursor;

@@ -108,6 +108,19 @@ function readRange(file: string, start: number, end: number): string {
 
 const isLoopback = (host: string): boolean => host === "127.0.0.1" || host === "localhost" || host === "::1";
 
+/** With no token the dashboard is loopback-only, so the Host header must name this machine. This stops DNS-rebinding pages from reading it. */
+export function allowedHost(hostHeader: string | undefined, token: string | undefined): boolean {
+  if (token) return true; // non-loopback binds need the token, which already guards every route
+  if (!hostHeader) return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${hostHeader}`).hostname;
+  } catch {
+    return false;
+  }
+  return isLoopback(hostname.replace(/^\[|\]$/g, ""));
+}
+
 function authorized(req: IncomingMessage, url: URL, token: string | undefined): boolean {
   if (!token) return true;
   const given = url.searchParams.get("token") ?? req.headers.authorization?.replace(/^Bearer /, "") ?? "";
@@ -277,6 +290,11 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   };
 
   const server = createServer(async (req, res) => {
+    if (!allowedHost(req.headers.host, opts.token)) {
+      res.writeHead(403, { "content-type": "text/plain" });
+      res.end("Refused: unexpected Host header. Open the dashboard at http://127.0.0.1:<port>.");
+      return;
+    }
     const url = new URL(req.url ?? "/", "http://localhost");
     // The logo and dashboard assets are public (they're in the repo), so the browser can fetch them without the token.
     if (url.pathname === "/favicon.svg") {

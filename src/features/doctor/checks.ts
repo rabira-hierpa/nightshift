@@ -38,3 +38,8 @@ export function identityHint(name: string, email: string): string | undefined {
   const missing = [!n && "user.name", !e && "user.email"].filter(Boolean).join("/");
   return `git has no ${missing} here; commits will fail or use a guessed identity. Set them: git config --global user.name "Your Name" && git config --global user.email you@example.com (drop --global to set them for this repo only). nightshift never sets them for you.`;
 }
+
+/** Doctor's "claude uses your subscription" check. An API-key login bills per token, which nightshift must never cause. */
+export function subscriptionCheck(authMethod: string | undefined): { ok: boolean; detail: string } {
+  return { ok: authMethod !== "api_key", detail: `authMethod=${authMethod} (api_key would bill per token)` };
+}
