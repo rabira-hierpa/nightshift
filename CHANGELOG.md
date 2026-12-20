@@ -7,17 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - CHANGELOG, SECURITY, CONTRIBUTING, and the issue and PR templates (NS-54).
-- Codex CLI as an agent (NS-28).
+- Codex CLI as an agent, experimental (NS-28).
 - Safety-promise regression tests (NS-53).
 - Dashboard first-run checklist (NS-52).
-
-## [0.2.0] - 2026-12-16
-
-### Added
-
 - npm release with a provenance workflow (NS-50).
 - Quickstart rewrite with tasks.md and GitHub Issues first (NS-51).
 - First-run fixes from the live install test (NS-58).

@@ -10,7 +10,7 @@
 
 It runs on your own computer: macOS (supported), Linux and Windows (beta). You write tasks in a local `tasks.md`, GitHub Issues, or Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
-The agents are the ones you already have: **Claude Code**, **Cursor**, **Codex**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
+The agents are the ones you already have: **Claude Code**, **Cursor**, **Codex** (experimental), or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
 nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges unless you turn on Auto-merge for an app.
 
@@ -30,7 +30,7 @@ Task "Ready" (tasks.md / Issues / Notion) ─▶ GitHub issue ─▶ worktree + 
 - **At least one agent:**
   - a **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key;
   - a **Cursor** subscription with its CLI (`cursor-agent`);
-  - a **ChatGPT** plan with the Codex CLI (`codex`), signed in with ChatGPT, not an API key;
+  - a **ChatGPT** plan with the Codex CLI (`codex`, experimental), signed in with ChatGPT, not an API key;
   - a **local model** served over an OpenAI-compatible API (see [Local models](#local-models)).
 - A **task source**: a `tasks.md` file in your repo (simplest), GitHub Issues, or optionally Notion — and the GitHub repos you want worked on, cloned locally.
 
@@ -222,7 +222,7 @@ nightshift has three jobs: **plan** and **review** (read-only) and **code**. Eac
 | code | Cursor → Claude Code → Codex → local model |
 | review | Claude Code → Cursor → Codex → local model |
 
-So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. Codex runs `codex exec` with `--sandbox read-only` for plan and review and `--sandbox workspace-write` for code, and never with `--dangerously-bypass-approvals-and-sandbox`; its usage limits pause it like Claude's and Cursor's. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
+So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. Codex support is **experimental**: it is covered by unit tests but hasn't yet been proven on real overnight runs. Codex runs `codex exec` with `--sandbox read-only` for plan and review and `--sandbox workspace-write` for code, and never with `--dangerously-bypass-approvals-and-sandbox`; its usage limits pause it like Claude's and Cursor's. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
 
 ```sh
 nightshift models                                       # who does each job, with which model
