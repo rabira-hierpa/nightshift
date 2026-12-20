@@ -4,7 +4,7 @@ Owner steps only. Do not run these from an agent PR.
 
 ## 1. Before the first release
 
-1. Check the name is free: `npm view nightshift` should return a 404. nightshift has nothing to do with the `nightshift-cli` package.
+1. The package is `@rzcodes/nightshift`: npm refuses the unscoped `nightshift` as too similar to `night-shift`. The command it installs is still `nightshift`. It has nothing to do with the `night-shift` or `nightshift-cli` packages. `npm view @rzcodes/nightshift` should return a 404 before the first publish.
 2. Sign in with `npm login` and enable 2FA on the npm account.
 
 ## 2. First publish (one time, by hand)
@@ -27,7 +27,7 @@ Alternatively, create the GitHub release first and push the tag after linking th
 
 ## 3. Link the trusted publisher
 
-1. On npmjs.com → package **nightshift** → **Settings** → **Trusted Publisher** → **GitHub Actions**:
+1. On npmjs.com → package **@rzcodes/nightshift** → **Settings** → **Trusted Publisher** → **GitHub Actions**:
    - Organization or user: `rabira-hierpa`
    - Repository: `nightshift`
    - Workflow filename: `release.yml`
@@ -51,9 +51,9 @@ The workflow checks that the tag matches `package.json`, runs `npm ci`, typechec
 
 ## 5. Verify
 
-- `npm view nightshift version`
+- `npm view @rzcodes/nightshift version`
 - Provenance badge on npmjs.com
-- `npx nightshift@latest --version`
+- `npx @rzcodes/nightshift@latest --version`
 
 ## 6. If something fails
 

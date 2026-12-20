@@ -7,12 +7,12 @@ Call the CLI as `nightshift <cmd>` if it is on PATH, otherwise `node <nightshift
 
 ## Set up
 
-1. If there is no checkout: `git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build`.
+1. If `nightshift` is not on PATH and there is no checkout: `npm install -g @rzcodes/nightshift` (config then lives in `~/.nightshift`).
 2. Run `nightshift setup`.
 3. Ask the user for the Notion integration secret, then write `NOTION_TOKEN=` to `.env` yourself (never echo it back).
 4. Ask for the Notion page link, then run `nightshift setup --notion-page "<link>"`.
 5. Fill `apps` in `nightshift.config.json` with the user's repo path, GitHub repo, base branch and checks.
-6. Schedule with `./scripts/install.sh` (macOS/Linux) or `scripts\install.ps1` (Windows).
+6. Schedule with `nightshift install`. From a source checkout, use `./scripts/install.sh` (macOS/Linux) or `scripts\install.ps1` (Windows).
 7. Run `nightshift doctor`. For each ✘ line, fix what its detail names, then run doctor again until nothing fails. Lines with – are optional agents.
 8. Remind the user to turn off paid overflow (README [Billing switches](#billing-switches) / Quickstart step 1).
 

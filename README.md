@@ -40,12 +40,9 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
 
 1. **Turn off paid overflow.** Do this first — see [Billing switches](#billing-switches).
 2. **Sign in:** `claude auth login`, `cursor-agent login` and/or `codex login`, then `gh auth login` and `gh auth setup-git`. Without `gh auth setup-git`, `git fetch` fails even when `gh` itself is signed in.
-3. **Set up from inside your repo.** Clone and build nightshift once (anywhere), then link the CLI:
+3. **Set up from inside your repo.** Install the CLI once, then run setup in the repo you want worked on:
    ```sh
-   git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build && npm link
-   ```
-   Then from your app repo (not the nightshift clone):
-   ```sh
+   npm install -g @rzcodes/nightshift
    cd ~/code/your-repo        # a clone with a GitHub origin
    nightshift setup --source markdown
    ```
@@ -65,7 +62,7 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
    nightshift run
    ```
    Then `gh pr list --draft` shows the PR. `doctor` flags missing sign-ins and a missing git `user.name` / `user.email`.
-6. **Schedule it (optional).** With the global `nightshift` from step 3 (`npm link`), run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
+6. **Schedule it (optional).** With the global `nightshift` from step 3, run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
    ```sh
    nightshift install
    ```
@@ -283,7 +280,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |
 | `nightshift --version` | Prints the installed package version (`-v` and `version` work too). |
 
-Use them as `node dist/cli.js <command>` or `npm link` once for a global `nightshift`.
+They work anywhere after `npm install -g @rzcodes/nightshift`. From a source checkout, use `node dist/cli.js <command>`, or run `npm link` once for a global `nightshift`.
 
 ## The window and the budget
 
