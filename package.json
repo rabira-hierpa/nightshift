@@ -1,5 +1,5 @@
 {
-  "name": "nightshift",
+  "name": "@rzcodes/nightshift",
   "version": "0.2.0",
   "description": "Tasks from Notion, GitHub Issues or a tasks.md, worked overnight by coding agents (Claude Code, Cursor, Codex (experimental), or a local model) within your subscriptions; draft PRs in the morning.",
   "scripts": {
@@ -37,6 +37,9 @@
     "dist",
     "templates"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rabira-hierpa/nightshift.git"

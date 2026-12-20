@@ -2,7 +2,7 @@
 
 ## Goal
 
-On a machine (or fresh user/HOME and fresh clone path) that has never seen this repo, `npx nightshift setup --source markdown` plus one task in `tasks.md` produces one draft PR. Any config leakage from the dev clone is fixed. Steps and result are recorded here.
+On a machine (or fresh user/HOME and fresh clone path) that has never seen this repo, `npx @rzcodes/nightshift setup --source markdown` plus one task in `tasks.md` produces one draft PR. Any config leakage from the dev clone is fixed. Steps and result are recorded here.
 
 ## Environment
 
@@ -50,7 +50,7 @@ Checked and found clean:
 
 **Passed on the third run, 2026-12-16.** A fresh HOME, the packed tarball and one Ready task in `tasks.md` produced exactly one draft PR in a private scratch repo. The successful run took 39 seconds.
 
-This was a fresh HOME on a development Mac, not a separate machine: Node, git, `gh`, `claude` and `cursor-agent` were already installed. `npx nightshift` from the npm registry is still untested because the package is not published. `nightshift install` (the schedule) was skipped, because its launchd job would have replaced the live one.
+This was a fresh HOME on a development Mac, not a separate machine: Node, git, `gh`, `claude` and `cursor-agent` were already installed. `npx @rzcodes/nightshift` from the npm registry is still untested because the package is not published. `nightshift install` (the schedule) was skipped, because its launchd job would have replaced the live one.
 
 What happened:
 
