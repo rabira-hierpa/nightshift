@@ -4,32 +4,19 @@ import { delimiter } from "node:path";
 import { createContext, type AppContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
-import { findOnPath, run } from "../../shared/proc.js";
+import { findOnPath, probe } from "../../shared/proc.js";
+import { checkSignIn } from "../agents/signin.js";
 import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
+import { findBrowser } from "../screenshots/capture.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
-
-interface Check {
-  name: string;
-  ok: boolean;
-  detail: string;
-  /** Not a failure: shown with a dash, doesn't fail the exit code. */
-  info?: boolean;
-}
-
-async function probe(cmd: string, args: string[], cwd = process.cwd()): Promise<{ ok: boolean; out: string }> {
-  try {
-    const r = await run(cmd, args, { cwd, timeoutMs: 60_000 });
-    return { ok: r.code === 0, out: `${r.stdout}${r.stderr}`.trim() };
-  } catch (e) {
-    return { ok: false, out: e instanceof Error ? e.message : String(e) };
-  }
-}
+import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess, subscriptionCheck } from "./checks.js";
+import type { Check } from "./checklist.js";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export async function doctor(live: boolean): Promise<void> {
+export async function collectChecks(live: boolean): Promise<Check[]> {
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail: string, info = false): void => void checks.push({ name, ok, detail, info });
 
@@ -60,7 +47,7 @@ export async function doctor(live: boolean): Promise<void> {
       const id = assignment[role];
       add(`${role} job`, !!id, id ? `${AGENT_LABELS[id]} · ${modelFor(cfg, id, role) ?? "default model"}` : `no usable agent among ${cfg.roles[role].join(", ")}`);
     }
-    if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, or a local model server (see README)");
+    if (missing.length) add("agents", false, "install or enable one of Claude Code, Cursor CLI, Codex CLI, or a local model server (see README)");
 
     const snap = snapshot(cfg, ctx.store);
     add(
@@ -81,12 +68,11 @@ export async function doctor(live: boolean): Promise<void> {
     );
 
     if (usable.has("claude")) {
-      const auth = await probe(cfg.agents.claude.command, ["auth", "status", "--json"]);
-      try {
-        const a = JSON.parse(auth.out) as { loggedIn?: boolean; authMethod?: string };
-        add("claude uses your subscription", a.loggedIn === true && a.authMethod !== "api_key", `loggedIn=${a.loggedIn} authMethod=${a.authMethod} (api_key would bill per token)`);
-      } catch {
-        add("claude uses your subscription", false, auth.out.slice(0, 200));
+      const s = (await checkSignIn(cfg, "claude"))!;
+      add("claude signed in", s.signedIn, s.detail);
+      if (s.signedIn) {
+        const sub = subscriptionCheck(s.authMethod);
+        add("claude uses your subscription", sub.ok, sub.detail);
       }
     }
     if (usable.has("cursor")) {
@@ -94,8 +80,17 @@ export async function doctor(live: boolean): Promise<void> {
       const help = (await probe(c.command, ["--help"])).out;
       const missingFlags = c.args.filter((a) => a.startsWith("-") && !help.includes(a));
       add("cursor CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.cursor.args` : c.args.join(" "));
-      const st = await probe(c.command, ["status"]);
-      add("cursor signed in", st.ok && !/not (logged|signed) in/i.test(st.out), st.out.split("\n").slice(0, 2).join(" "));
+      const s = (await checkSignIn(cfg, "cursor"))!;
+      add("cursor signed in", s.signedIn, s.detail);
+    }
+    if (usable.has("codex")) {
+      const c = cfg.agents.codex;
+      const help = (await probe(c.command, ["exec", "--help"])).out;
+      const missingFlags = [...c.args.filter((a) => a.startsWith("-") && !help.includes(a)), ...(!help.includes("--sandbox") ? ["--sandbox"] : [])];
+      add("codex CLI flags", missingFlags.length === 0, missingFlags.length ? `not in --help: ${missingFlags.join(" ")}; adjust agents.codex.args` : c.args.join(" "));
+      const s = (await checkSignIn(cfg, "codex"))!;
+      add("codex signed in", s.signedIn, s.detail);
+      if (s.signedIn) add("codex uses your subscription", s.authMethod !== "api_key", `${s.detail} (an API key would bill per token; run \`codex login\` with ChatGPT)`);
     }
 
     const ghAuth = await probe("gh", ["auth", "status"]);
@@ -103,7 +98,27 @@ export async function doctor(live: boolean): Promise<void> {
     for (const app of cfg.apps) {
       const origin = await probe("git", ["-C", app.repoPath, "remote", "get-url", "origin"]);
       add(`repo ${app.name}`, origin.ok, origin.ok ? `${app.repoPath} → ${origin.out}` : `${app.repoPath}: ${origin.out}`);
+      if (origin.ok) {
+        const reach = await probe("git", ["-C", app.repoPath, "ls-remote", "origin", "HEAD"], {
+          env: { ...process.env, ...GIT_NO_PROMPT_ENV, GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes" },
+          timeoutMs: 20_000,
+        });
+        const ra = remoteAccess(reach);
+        add(`git reaches ${app.name} origin`, ra.ok, ra.ok ? "no prompt needed" : ra.detail);
+
+        const nameProbe = await probe("git", ["-C", app.repoPath, "config", "user.name"]);
+        const emailProbe = await probe("git", ["-C", app.repoPath, "config", "user.email"]);
+        const name = nameProbe.ok ? nameProbe.out : "";
+        const email = emailProbe.ok ? emailProbe.out : "";
+        const hint = identityHint(name, email);
+        if (hint) add(`git identity ${app.name}`, false, hint, true);
+        else add(`git identity ${app.name}`, true, `${name} <${email}>`);
+      }
     }
+
+    const shotApps = cfg.apps.filter((a) => a.screenshots);
+    const browser = findBrowser(shotApps.find((a) => a.screenshots?.browserCommand)?.screenshots?.browserCommand);
+    add("browser (screenshots)", !!browser || shotApps.length === 0, browser ?? (shotApps.length ? "no Chrome/Chromium/Edge found; before/after screenshots will be skipped (set apps[].screenshots.browserCommand)" : "none found (only needed for apps[].screenshots)"), shotApps.length === 0);
 
     // The schedule runs with its own PATH, not this terminal's: check it finds the tools.
     try {
@@ -111,7 +126,7 @@ export async function doctor(live: boolean): Promise<void> {
       const st = await scheduler.status(SCHEDULE_LABEL);
       add(`schedule (${scheduler.name})`, st.installed, st.detail);
       if (st.installed && st.jobPath !== undefined) {
-        const tools = ["git", "gh", ...(["claude", "cursor"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
+        const tools = ["git", "gh", ...(["claude", "cursor", "codex"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
         const notFound = tools.filter((t) => !findOnPath(t, st.jobPath));
         add("schedule finds the tools", notFound.length === 0, notFound.length ? `not on the job's PATH: ${notFound.join(", ")}; run \`nightshift install\` again` : tools.join(", "));
         // Repo hooks and checks may need more (bun, pnpm, flutter...): the job should see what this terminal sees.
@@ -149,11 +164,17 @@ export async function doctor(live: boolean): Promise<void> {
     }
   }
 
+  return checks;
+}
+
+export async function doctor(live: boolean): Promise<void> {
+  const checks = await collectChecks(live);
   for (const c of checks) console.log(`${c.ok ? "✔" : c.info ? "–" : "✘"} ${c.name}: ${c.detail}`);
   console.log(`
 Billing switches only you can set (nightshift can't read them):
   • Claude: claude.ai → Settings → Usage → turn "Usage credits" OFF.
   • Cursor: dashboard → Spending → turn on-demand usage OFF.
+  • Codex: chatgpt.com → Codex usage settings → don't buy or keep extra credits.
   • Local models: free on your own machine. A hosted OpenAI-compatible API is refused unless agents.local.allowRemote is true, because it can bill per token.
 With these off, a limit makes the tools refuse instead of charge, and nightshift pauses and tells you.`);
   if (checks.some((c) => !c.ok && !c.info)) process.exitCode = 1;

@@ -8,6 +8,7 @@ import type { ClaudeRateLimitInfo } from "../agents/limits.js";
 import type { Task } from "../board/board.js";
 import type { TaskSource } from "../board/source.js";
 import { runShell, tail } from "../../shared/proc.js";
+import { captureBeforeAfter, renderScreenshotSection, screenshotLogLine } from "../screenshots/screenshots.js";
 import * as P from "./prompts.js";
 
 export interface PipelineContext {
@@ -161,17 +162,21 @@ export async function runTask(ctx: PipelineContext, task: Task, app: AppConfig):
 
   // 6. Push and open the PR. Never merged here: a human merges.
   await git.push(ws);
+  const shots = await captureBeforeAfter(app, ws, task, cfg.stateDir, (m) => log(`${task.key}: ${m}`));
+  const shotLine = screenshotLogLine(shots);
+  log(`${task.key}: ${shotLine}`);
   const prTitle = `${task.key}: ${task.title}`;
-  const prUrl = await git.openPullRequest(app, ws, prTitle, P.prBody(task, plan, review, checks.report, git.issueNumber(task.githubIssue), { plan: planner.label, code: coder.label, review: reviewer.label }), app.draftPullRequests || !ok);
+  const prUrl = await git.openPullRequest(app, ws, prTitle, P.prBody(task, plan, review, checks.report, git.issueNumber(task.githubIssue), { plan: planner.label, code: coder.label, review: reviewer.label }, renderScreenshotSection(shots)), app.draftPullRequests || !ok);
   const stat = await git.diffStat(ws);
   const summary = ok
     ? `Ready for review. ${stat.split("\n").pop() ?? ""}`
     : `Needs you: ${checks.ok ? "the reviewer still requests changes" : "checks still fail"} after ${cfg.maxFixRounds} fix round(s). Draft PR opened.`;
+  const runLogBase = `${new Date().toISOString()} ${summary}\n${checks.report}`;
   await board.update(task.pageId, {
     status: ok ? "In review" : "Blocked",
     pr: prUrl,
     blockedReason: ok ? null : summary,
-    runLog: `${new Date().toISOString()} ${summary}\n${checks.report}`,
+    runLog: shots.kind !== "skipped" || app.screenshots ? `${runLogBase}\n${shotLine}` : runLogBase,
     touchLastRun: true,
   });
   await board.appendSection(task.pageId, "Result", `${summary}\n\nPR: ${prUrl}\n\n${checks.report}`);

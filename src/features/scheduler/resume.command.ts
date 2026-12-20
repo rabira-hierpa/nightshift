@@ -19,7 +19,7 @@ async function resume(which: string | undefined): Promise<void> {
 
 export const resumeCommand: Command = {
   name: "resume",
-  args: "[claude|cursor|local|all]",
+  args: "[claude|cursor|codex|local|all]",
   summary: "Clear a pause after you've checked your plan",
   run: (argv) => resume(argv[0]),
 };

@@ -6,14 +6,16 @@
 
 <p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
 
-It runs on your own computer: macOS, Linux or Windows. You write tasks in Notion, GitHub Issues, or a local `tasks.md`. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
+<p align="center"><a href="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml"><img src="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI status"></a></p>
 
-The agents are the ones you already have: **Claude Code**, **Cursor**, or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
+It runs on your own computer: macOS (supported), Linux and Windows (beta). You write tasks in a local `tasks.md`, GitHub Issues, or Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
+
+The agents are the ones you already have: **Claude Code**, **Cursor**, **Codex** (experimental), or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
 nightshift never goes past your plans. When an agent hits a limit or a paywall, nightshift pauses it and carries on with another agent if there is one. Otherwise it marks the task **Blocked** with the reason and notifies you. It never buys credits and never merges unless you turn on Auto-merge for an app.
 
 ```
-Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (read-only)
+Task "Ready" (tasks.md / Issues / Notion) ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (read-only)
       ▲                                                     │
       │                                         code agent ◀─┐
       │                                                     │    │ fix rounds
@@ -24,50 +26,78 @@ Notion "Ready" ─▶ GitHub issue ─▶ worktree + branch ─▶ plan agent (r
 
 ## What you need
 
-- macOS, Linux or Windows with **Node 22+**, `git` and `gh`.
+- **macOS** (supported), **Linux** or **Windows** (beta, see [Platform support](#platform-support)), with **Node 22+**, `git` and `gh`.
 - **At least one agent:**
   - a **Claude** subscription with Claude Code (`claude`), signed in with your account, not an API key;
   - a **Cursor** subscription with its CLI (`cursor-agent`);
+  - a **ChatGPT** plan with the Codex CLI (`codex`, experimental), signed in with ChatGPT, not an API key;
   - a **local model** served over an OpenAI-compatible API (see [Local models](#local-models)).
-- A **task source** — Notion, GitHub Issues, or a `tasks.md` file — and the GitHub repos you want worked on, cloned locally.
+- A **task source**: a `tasks.md` file in your repo (simplest), GitHub Issues, or optionally Notion — and the GitHub repos you want worked on, cloned locally.
 
-## Set it up
+## Quickstart
 
-1. **Turn off paid overflow on the plans you use.** This is what makes "never buy credits" a hard guarantee:
-   - Claude: claude.ai → Settings → Usage → **Usage credits: off**.
-   - Cursor: dashboard → Spending → **on-demand usage: off**.
-2. **Sign in to the CLIs you have:** `claude auth login`, `cursor-agent login`, and `gh auth login`.
-3. **Install:**
+About 5 minutes from zero to your first draft PR, with no Notion account needed.
+
+1. **Turn off paid overflow.** Do this first — see [Billing switches](#billing-switches).
+2. **Sign in:** `claude auth login`, `cursor-agent login` and/or `codex login`, then `gh auth login` and `gh auth setup-git`. Without `gh auth setup-git`, `git fetch` fails even when `gh` itself is signed in.
+3. **Set up from inside your repo.** Clone and build nightshift once (anywhere), then link the CLI:
    ```sh
-   npx nightshift setup            # creates ~/.nightshift/nightshift.config.json and .env
+   git clone https://github.com/rabira-hierpa/nightshift && cd nightshift && npm ci && npm run build && npm link
    ```
-   To schedule it, install once with `npm install -g nightshift`, then use `nightshift setup --notion-page …`, `nightshift install` and `nightshift doctor`.
-
-   From source: `git clone <this repo> nightshift && cd nightshift`, `npm ci && npm run build`, then `node dist/cli.js setup` (config stays in the clone folder).
-4. **Task source:** pick one (default Notion). See [Task sources](#task-sources). For Notion: create an internal integration at notion.so/profile/integrations with *Read, Update and Insert content* and *Read and Insert comments*. Put its secret in `.env` as `NOTION_TOKEN=…`. Make a page for nightshift, share it with the integration (••• → Connections), then create the Tasks board on it:
+   Then from your app repo (not the nightshift clone):
    ```sh
-   nightshift setup --notion-page "<link to that page>"
+   cd ~/code/your-repo        # a clone with a GitHub origin
+   nightshift setup --source markdown
    ```
-   This creates every field nightshift uses and saves the board's id in your config. For GitHub Issues or `tasks.md`: `nightshift setup --source github` or `--source markdown`.
-5. **Your apps:** edit `apps` in `~/.nightshift/nightshift.config.json` (or in the clone folder for source installs; or the dashboard's Settings tab): name (for Notion it must match an **App** option on the board), local repo path, GitHub repo, base branch, setup command and checks.
-6. **Schedule it.** Run this **from the terminal you use every day**: the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on).
+   This creates `~/.nightshift/nightshift.config.json` and `.env`, adds this repo as the app, fills `checks` from `package.json` scripts (typecheck / lint / test) when they are empty, and writes `tasks.md`. Alternative — GitHub Issues: `nightshift setup --source github` creates the `nightshift:*` labels; label an issue `nightshift:ready`.
+4. **Write one task.** In `tasks.md`:
+   ```md
+   ## MD-1: Add dark mode
+   Status: Ready
+
+   ### Acceptance criteria
+   - Toggle switches themes without a reload
+   ```
+   Or label a GitHub issue `nightshift:ready`.
+5. **Check and run once** (still in your app repo):
+   ```sh
+   nightshift doctor
+   nightshift run
+   ```
+   Then `gh pr list --draft` shows the PR. `doctor` flags missing sign-ins and a missing git `user.name` / `user.email`.
+6. **Schedule it (optional).** With the global `nightshift` from step 3 (`npm link`), run this **from the terminal you use every day** — the schedule copies that terminal's PATH, so the agents, git hooks and checks find the same tools you do (bun, pnpm, nvm's node and so on):
    ```sh
    nightshift install
    ```
-   From source, `./scripts/install.sh` (macOS / Linux) or `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` (Windows) builds nightshift and runs `nightshift install`, which uses the OS's own scheduler:
+   It uses the OS's own scheduler:
 
    | OS | Runs every 15 min with | Dashboard |
    |---|---|---|
-   | macOS | launchd (`~/Library/LaunchAgents`) | launchd, always on |
-   | Linux | a systemd user timer, or cron without systemd | systemd service, or cron `@reboot` |
-   | Windows | Task Scheduler (`nightshift\…` tasks, no console window) | started at logon |
+   | macOS (supported) | launchd (`~/Library/LaunchAgents`) | launchd, always on |
+   | Linux (beta) | a systemd user timer, or cron without systemd | systemd service, or cron `@reboot` |
+   | Windows (beta) | Task Scheduler (`nightshift\…` tasks, no console window) | started at logon |
 
    Then check everything:
    ```sh
-   nightshift doctor          # ✔ = good, – = optional agent not installed
    nightshift doctor --live   # also sends one tiny prompt to each available agent
    ```
    Installed a new tool or changed your PATH? Run `nightshift install` again. `doctor` tells you when the schedule's PATH differs from your terminal's. On Linux, `loginctl enable-linger $USER` keeps the systemd timer running while you're logged out.
+
+To add more repos, edit `apps` in the config or on the dashboard's Settings tab.
+
+From source: `git clone <this repo> nightshift && cd nightshift`, `npm ci && npm run build`, then `node dist/cli.js setup` (config stays in the clone folder). Or `./scripts/install.sh` (macOS / Linux) / `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` (Windows) to build and schedule.
+
+## Billing switches
+
+- [ ] Claude: claude.ai → Settings → Usage → **Usage credits: off**.
+- [ ] Cursor: dashboard → Spending → **on-demand usage: off**.
+- [ ] Codex: don't buy Codex credits (chatgpt.com → Codex → Usage); an exhausted limit pauses Codex until it resets.
+- [ ] Claude Code is signed in with your subscription, not an API key (`nightshift doctor` fails otherwise). Remove `ANTHROPIC_API_KEY` from your shell profile.
+- [ ] Codex is signed in with ChatGPT, not an API key (`nightshift doctor` fails otherwise).
+- [ ] Local model: leave `agents.local.allowRemote` false so hosted pay-per-token endpoints are refused.
+- [ ] Optional: `window.stopAtUtilization` to keep headroom for yourself.
+
+nightshift also strips API-key variables from agent environments and kills a run that reports overage (see [The window and the budget](#the-window-and-the-budget)).
 
 ## Task sources
 
@@ -77,15 +107,11 @@ Config:
 "source": { "type": "notion" | "github" | "markdown", "path": "tasks.md" }
 ```
 
-`path` is used only for markdown (relative to each app's `repoPath`, or absolute). Unset `source` means Notion, so older configs keep working.
-
-### GitHub Issues
-
-`nightshift setup --source github` creates the `nightshift:*` status labels in each app's repo. Label an issue `nightshift:ready` to queue it. nightshift moves the label through planning / coding / verifying / in-review / blocked / done, and posts the plan, review, result and PR link as comments. Optional labels: `P1` / `P2` / `P3` (or `priority:P1`) and `size:S` / `size:M` / `size:L`. Put an `## Acceptance criteria` section in the issue body for the definition of done. Very large repos are listed with `--limit 300`; older labelled issues may not appear on the dashboard.
+`path` is used only for markdown (relative to each app's `repoPath`, or absolute). Unset `source` means Notion for backward compatibility; the [Quickstart](#quickstart) passes `--source markdown` explicitly.
 
 ### Markdown (`tasks.md`)
 
-`nightshift setup --source markdown` writes a `tasks.md` in each app repo:
+`nightshift setup --source markdown` writes a `tasks.md` in each app repo that exists:
 
 ```md
 # Tasks
@@ -103,23 +129,76 @@ Free text brief…
 
 Set `Status: Ready` to queue a task. Prefer a `KEY-n:` heading prefix so renaming the title doesn't orphan plan files or branches. nightshift edits `tasks.md` in your main clone (not committed, not in the PR); worktrees branch from `origin/<base>`, so the PR is unaffected.
 
-### Notion-only features
+### GitHub Issues
 
-Page icons and syncing **App** select options apply only to the Notion source; GitHub and markdown skip them.
+`nightshift setup --source github` creates the `nightshift:*` status labels in each app's repo. Label an issue `nightshift:ready` to queue it. nightshift moves the label through planning / coding / verifying / in-review / blocked / done, and posts the plan, review, result and PR link as comments. Optional labels: `P1` / `P2` / `P3` (or `priority:P1`) and `size:S` / `size:M` / `size:L`. Put an `## Acceptance criteria` section in the issue body for the definition of done. Very large repos are listed with `--limit 300`; older labelled issues may not appear on the dashboard.
+
+## Notion (optional)
+
+Create an internal integration at [notion.so/profile/integrations](https://www.notion.so/profile/integrations) with *Read, Update and Insert content* and *Read and Insert comments*. Put its secret in `.env` as `NOTION_TOKEN=…`. Make a page for nightshift, share it with the integration (••• → Connections), then create the Tasks board on it:
+
+```sh
+nightshift setup --notion-page "<link to that page>"
+```
+
+This creates every field nightshift uses and saves the board's id in your config. The **App** option on the board must match the app name in your config.
+
+**Notion-only features:** page icons and syncing **App** select options apply only to the Notion source; GitHub and markdown skip them. `nightshift add` and `nightshift icons` are Notion-only too — with markdown or GitHub Issues, write the task in `tasks.md` or label an issue instead.
+
+**Order and dependencies:** to make tasks that edit the same files run one after another, link them with the optional **Depends on** relation (add it to the board as a relation to the board itself; its other side can be called **Blocks**). A Ready task waits until every task it depends on is **Done**, that is until you merge that PR, so each one starts from a base branch that already has the work before it and the PRs don't conflict. Start now refuses a task that is still waiting.
+
+**App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
 
 ## Daily use
 
-- Write a task on the Notion **Tasks** board: title, App, Priority, Size and **Acceptance criteria** (the definition of done). Set Status to **Ready**.
-- **Order and dependencies:** to make tasks that edit the same files run one after another, link them with the optional **Depends on** relation (add it to the board as a relation to the board itself; its other side can be called **Blocks**). A Ready task waits until every task it depends on is **Done**, that is until you merge that PR, so each one starts from a base branch that already has the work before it and the PRs don't conflict. Start now refuses a task that is still waiting.
-- Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task page, and the PR link goes in **PR**.
+- Queue a task: `Status: Ready` in tasks.md, the `nightshift:ready` label on an issue, or Status **Ready** on the Notion board. Give it **Acceptance criteria** (the definition of done).
+- Within 15 minutes nightshift picks up the highest-priority Ready task. The plan, the review and the result are added to the task as comments / page content, and the PR link goes in **PR**.
 - **Merging:** when you merge a task's PR, nightshift moves the task to **Done** on its next run and removes the task's worktree. This works for **In review** tasks and for **Blocked** tasks whose draft PR you finished yourself. If you close an **In review** PR without merging, the task goes to **Blocked**. To check now instead of waiting for the next run, use `nightshift sync`. It uses `gh`, so it needs no agent and no window. When the task moves to **Done**, nightshift closes the linked GitHub issue with a "Closed by PR …" comment, because GitHub only auto-closes issues for PRs into the default branch and nightshift PRs target `baseBranch` (e.g. `dev`).
 - **Auto-merge (opt-in):** per-app `autoMerge` (default false; Settings → app → Auto-merge). PRs still open as drafts. Once you mark one ready and it has no failing or pending checks, no blocking review and no conflicts, nightshift runs `gh pr merge --auto --squash`, so GitHub merges it when the required checks and reviews pass. It never uses `--admin` and never bypasses branch protection or hooks. Logged on the task and on the PR. The repo must have GitHub's "Allow auto-merge" setting on, or the call fails and is only logged (not written to the task) until the next tick.
 - **After the PR:** each run, before new tasks, checks the open PR of every **In review** task for failing CI, merge conflicts with the base branch, and unresolved review comments or "changes requested" reviews. Only comments from people with write access to the repo count; bots and nightshift's own replies are ignored. The code agent fixes the PR in the task's worktree on the same branch. The CI log tail and the comment text go in its prompt as data, not instructions. Then the checks and the review agent run, nightshift pushes to the same branch (never force) and replies on the PR with what changed. Each comment is handled once. After `maxFollowUpRounds` rounds (default 3; `0` turns follow-ups off) the task goes to **Blocked** with the reason. It uses the same jobs, window, pauses and limits as new tasks. It never merges unless you turn on Auto-merge for that app and never marks a draft ready. A merge conflict is resolved by merging the base branch in, never by rebasing.
 - **Dashboard:** http://127.0.0.1:4777 has three tabs:
   - **Overview:** delivery stats (PRs per week, success and first-pass rate, cycle time, queue, review wait, blocked), the usage window with a Reset button, outcomes per day, why runs fail, time per step, a per-app table, recent runs and the live log.
-  - **Board:** the Notion tasks as columns by status, filtered by app, priority or search.
+  - **Board:** tasks as columns by status, filtered by app, priority or search.
   - **Settings:** agents and jobs, the local model server, apps, scheduling and notifications, saved to `nightshift.config.json` (validated first). Secrets stay in `.env`.
-- **App icons:** every task page in Notion gets its app's logo as its icon, so the board shows at a glance which app a task is for. nightshift finds the logo in the repo (`logo.png`, `icon.png`, `apple-touch-icon.png`, `favicon.png` and so on). Set `apps[].icon` to an emoji, an https image URL or an image path to choose another.
+- **Before / after screenshots (opt-in):** when an app sets `screenshots` and the task diff touches `.html` / `.htm` / `.css` / `.scss` / `.sass` / `.less` / `.tsx` / `.jsx` / `.vue` / `.svelte` (or `screenshots.ui` is `true`), nightshift starts `startCommand` on the base commit (in a temporary worktree, after `setupCommand`) and on the task branch, then takes headless Chrome/Chromium/Edge screenshots of each URL at each viewport. Images are added only when the share of differing pixels exceeds `diffThreshold` (default `0.001`); otherwise the PR says `No visible change`. They are stored on an orphan `nightshift-assets` branch in the app's own GitHub repo and linked by commit-pinned `github.com` raw URLs, so the PR diff stays clean and nothing goes to a third-party host. A failure never blocks the PR; the reason is in the run log. `nightshift doctor` shows whether a browser was found. The after server may write build artifacts into the task worktree; keep those paths in the app's `.gitignore` so a later follow-up does not commit them.
+
+  ```json
+  "screenshots": { "startCommand": "npm run dev -- --port 4173", "urls": ["http://localhost:4173/", "http://localhost:4173/settings"], "viewports": [{ "width": 1280, "height": 800 }, { "width": 390, "height": 844 }], "diffThreshold": 0.001 }
+  ```
+
+  | Field | Default | |
+  |---|---|---|
+  | `startCommand` | required | Starts the app's dev/preview server in the worktree. Must keep running. |
+  | `urls` | required | Absolute http(s) URLs to capture. The first one is polled until it answers. |
+  | `viewports` | `[{ "width": 1280, "height": 800 }]` | Viewport sizes (width and height 200–4000). |
+  | `diffThreshold` | `0.001` | Share of pixels (0–1) that must differ before the images are added. |
+  | `ui` | `false` | Treat every task for this app as a UI change, whatever files it touches. |
+  | `startTimeoutSeconds` | `120` | How long to wait for the first URL to answer. |
+  | `browserCommand` | auto | Chrome/Chromium/Edge binary. Unset: found automatically. |
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Task **Blocked** with a git fetch auth error | `gh auth setup-git`. `doctor` probes the origin. |
+| Network timeout during fetch | Temporary errors are retried and the task is requeued to Ready, up to 3 times. |
+| `command not found` in a scheduled run | Re-run `nightshift install` from your daily terminal. |
+| `doctor` shows an agent as signed out | `claude auth login` / `cursor-agent login` / `codex login`; `status` shows `signed out`. |
+| `doctor` warns about missing git `user.name` / `user.email` | `git config --global user.name …` (and `user.email`); nightshift never sets them. |
+| `nightshift add` errors on the markdown / github source | Write the task in `tasks.md` or Issues instead. |
+| Checks are empty or wrong | Edit `apps[].checks`. |
+| Wrong config being used | `NIGHTSHIFT_CONFIG` overrides the location; unset it. |
+| Where the logs are | `~/.nightshift/nightshift.log` and the dashboard. |
+
+## Platform support
+
+| OS | Status | |
+|---|---|---|
+| macOS | **Supported** | Used daily; launchd. |
+| Linux | **Beta** | systemd user timer or cron; covered by unit tests. |
+| Windows | **Beta** | Task Scheduler; covered by unit tests. |
+
+Reports welcome — open a [GitHub issue](https://github.com/rabira-hierpa/nightshift/issues).
 
 ## Use it from your agent (skill)
 
@@ -139,11 +218,11 @@ nightshift has three jobs: **plan** and **review** (read-only) and **code**. Eac
 
 | Job | Default order |
 |---|---|
-| plan | Claude Code → Cursor → local model |
-| code | Cursor → Claude Code → local model |
-| review | Claude Code → Cursor → local model |
+| plan | Claude Code → Cursor → Codex → local model |
+| code | Cursor → Claude Code → Codex → local model |
+| review | Claude Code → Cursor → Codex → local model |
 
-So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
+So with only Claude Code, Claude does all three. With only a local model, it does all three. With Claude and Cursor, Cursor takes over planning and review when Claude reaches its 5-hour limit, and Claude takes over coding when Cursor is paused. Codex support is **experimental**: it is covered by unit tests but hasn't yet been proven on real overnight runs. Codex runs `codex exec` with `--sandbox read-only` for plan and review and `--sandbox workspace-write` for code, and never with `--dangerously-bypass-approvals-and-sandbox`; its usage limits pause it like Claude's and Cursor's. A task stuck on a limit mid-way goes straight back in line for the next agent. The work done so far (the plan, the code on the branch) is kept.
 
 ```sh
 nightshift models                                       # who does each job, with which model
@@ -197,11 +276,12 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift models [--plan] [--code] [--review] [--list]` | Shows or sets which agent and model does each job. |
 | `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
-| `nightshift resume [claude\|cursor\|local\|all]` | Clears a pause after you've checked your plan. |
+| `nightshift resume [claude\|cursor\|codex\|local\|all]` | Clears a pause after you've checked your plan. |
 | `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
 | `nightshift setup [--source notion\|github\|markdown] [--notion-page <link>]` | Creates the config and .env, and sets up the task source. |
 | `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
 | `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |
+| `nightshift --version` | Prints the installed package version (`-v` and `version` work too). |
 
 Use them as `node dist/cli.js <command>` or `npm link` once for a global `nightshift`.
 
@@ -252,10 +332,11 @@ src/
     schedule/            `install`/`uninstall`: launchd, systemd, cron, Task Scheduler
     pipeline/            one task end to end: plan → code → checks → review → PR; prompts
     followup/            after the PR: CI failures, conflicts, review comments → fix, push, reply
-    agents/              agent drivers (Claude Code, Cursor CLI, local OpenAI-compatible
+    agents/              agent drivers (Claude Code, Cursor CLI, Codex CLI, local OpenAI-compatible
                          agent loop and its tools), detection, limit/paywall detection
     board/               task sources: Notion (`add`), GitHub Issues, tasks.md
     git/                 worktrees, branches, issues, PRs
+    screenshots/         before/after capture, PNG diff, assets branch
     status/              `status` and the shared snapshot
     skill/               skill zip packer (`npm run skill:zip`)
     dashboard/           `dashboard`: HTTP server, log stats, the page (overview, board, settings)
@@ -268,11 +349,12 @@ site/                    the product website (GitHub Pages)
 
 ## Notes
 
+- Releases are published from GitHub Actions with npm provenance; see [docs/releasing.md](docs/releasing.md).
 - The agents run unattended with file and shell access, limited to the task's worktree. Your own checkout is never touched, and nothing is merged automatically unless you turn on Auto-merge for that app.
 - Repo git hooks run on push, as they would for you. If one needs a tool the schedule can't find, the task stops with `command not found`. Run `nightshift install` again from your terminal.
 - Logs: `~/.nightshift/nightshift.log` (also in the dashboard), plus the scheduler's own output in `~/.nightshift/` (`launchd.*.log`, `systemd.*.log`, `cron.out.log` or `task.out.log`).
 - `npm test` runs the unit tests, an end-to-end test with fake `claude`, `cursor-agent` and `gh` binaries against a real git repo, and the local agent loop against a scripted OpenAI-compatible server.
-- The Linux and Windows schedulers are covered by unit tests of the files they write; the macOS one is used daily. Reports from Linux and Windows are welcome.
+- Platform status for Linux and Windows: see [Platform support](#platform-support).
 
 
 ## License

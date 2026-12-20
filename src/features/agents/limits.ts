@@ -1,5 +1,5 @@
 /**
- * Detects usage limits and paywalls in what Claude Code and Cursor print.
+ * Detects usage limits and paywalls in what Claude Code, Cursor and Codex print.
  * Pure functions: no I/O, so they are unit-tested against sample output.
  */
 
@@ -95,12 +95,22 @@ const CURSOR_TEXT_RULES: TextRule[] = [
   { pattern: /too many requests|rate limit(ed)?\b|\b429\b/i, kind: "window", reason: "Cursor is rate limiting requests." },
 ];
 
+/** Order matters: usage-limit (with "purchase more credits" in the same message) must win over the credits/paywall rule. */
+const CODEX_TEXT_RULES: TextRule[] = [
+  { pattern: /you'?ve hit your (weekly|7-day)/i, kind: "weekly", reason: "Codex's weekly limit is used up." },
+  { pattern: /you'?ve hit your usage limit|usage_limit_reached|usage limit (reached|exceeded)/i, kind: "window", reason: "Codex's usage limit is used up; it resets by itself." },
+  { pattern: /not included in your plan|usage_not_included|insufficient_quota|exceeded your current quota|purchase (more )?credits|payment required|\b402\b/i, kind: "paywall", reason: "Codex asks for credits or a different plan." },
+  { pattern: /too many requests|rate limit(ed)?\b|\b429\b/i, kind: "window", reason: "Codex is rate limiting requests." },
+];
+
 /**
  * Scans error text. Call it only on error output (stderr, error events, failed results),
  * never on the agent's normal prose, which may mention limits while writing code.
  */
 export function classifyErrorText(tool: Tool, text: string): LimitHit | undefined {
-  const rules = [...(tool === "claude" ? CLAUDE_TEXT_RULES : tool === "cursor" ? CURSOR_TEXT_RULES : []), ...AUTH_RULES];
+  const agentRules =
+    tool === "claude" ? CLAUDE_TEXT_RULES : tool === "cursor" ? CURSOR_TEXT_RULES : tool === "codex" ? CODEX_TEXT_RULES : [];
+  const rules = [...agentRules, ...AUTH_RULES];
   for (const rule of rules) {
     if (rule.pattern.test(text)) return { tool, kind: rule.kind, reason: `${rule.reason} Message: ${firstLine(text)}` };
   }

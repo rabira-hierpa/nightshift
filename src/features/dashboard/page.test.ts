@@ -98,6 +98,7 @@ describe("overview tab", () => {
   it("has the Overview ids, switch roles, and filter label", () => {
     for (const id of [
       "ov-dateline", "ov-hello", "ov-first", "ov-first-run",
+      "ov-check", "check-h", "check-meta", "check-refresh", "checks",
       "tiles", "window", "ov-agents", "reset", "reset-msg", "outcome-legend", "days",
       "reasons", "phases", "apps", "runs", "recent-runs", "log", "log-filter",
       "log-quiet", "log-follow", "log-count",
@@ -112,6 +113,62 @@ describe("overview tab", () => {
     expect(overviewHtml).toMatch(/id="log-quiet"[^>]*role="switch"|role="switch"[^>]*id="log-quiet"/);
     expect(overviewHtml).toMatch(/id="log-follow"[^>]*role="switch"|role="switch"[^>]*id="log-follow"/);
     expect(overviewHtml).toContain('<label for="log-filter"');
+    expect(overviewHtml).toContain('aria-labelledby="check-h"');
+    expect(overviewHtml).toMatch(/id="check-meta"[^>]*role="status"[^>]*aria-live="polite"/);
+    expect(overviewHtml).toMatch(/id="check-refresh"[^>]*type="button"|type="button"[^>]*id="check-refresh"/);
+  });
+
+  it("ovChecklist renders empty, green, and todo states", () => {
+    const escImpl = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const constMatch = overviewJs.match(/^const OV_CHECK = .+$/m);
+    const textMatch = overviewJs.match(/function ovCheckText[\s\S]*?\n}\n/);
+    const itemMatch = overviewJs.match(/function ovCheckItem[\s\S]*?\n}\n/);
+    const listMatch = overviewJs.match(/function ovChecklist[\s\S]*?\n}\n/);
+    expect(constMatch).toBeTruthy();
+    expect(textMatch).toBeTruthy();
+    expect(itemMatch).toBeTruthy();
+    expect(listMatch).toBeTruthy();
+    const src = constMatch![0] + "\n" + textMatch![0] + itemMatch![0] + listMatch![0];
+    const ovChecklist = new Function("esc", src + "; return ovChecklist;")(escImpl) as (res: unknown) => {
+      meta: string; html: string; state: string;
+    };
+
+    expect(ovChecklist(null)).toMatchObject({ state: "empty", meta: "No checks yet" });
+    expect(ovChecklist(null).html).toContain("nightshift doctor");
+    expect(ovChecklist({ items: [] }).html).toContain("Re-check");
+    const err = ovChecklist({ error: "boom" });
+    expect(err.meta).toBe("Couldn't run the checks");
+    expect(err.html).toContain("boom");
+
+    const green = ovChecklist({
+      allGreen: true,
+      counts: { ok: 2, fail: 0, info: 0 },
+      items: [
+        { name: "config", state: "ok", detail: "ok" },
+        { name: "last run", state: "ok", detail: "3h ago" },
+      ],
+    });
+    expect(green.state).toBe("green");
+    expect(green.meta).toMatch(/^All set/);
+    expect(green.html).toContain("<details");
+    expect(green.html).toContain("<summary");
+
+    const todo = ovChecklist({
+      allGreen: false,
+      counts: { ok: 1, fail: 1, info: 0 },
+      items: [
+        { name: "schedule (launchd)", state: "fail", detail: "saw <img>", hint: "Run `nightshift install` to schedule the nightly runs." },
+        { name: "last run", state: "ok", detail: "just now" },
+      ],
+    });
+    expect(todo.meta).toBe("1 of 2 needs fixing");
+    expect(todo.html.match(/<li /g)?.length).toBe(2);
+    expect(todo.html).toContain('<span class="ov-sr">Needs fixing: </span>');
+    expect(todo.html).toContain('aria-hidden="true"');
+    expect(todo.html.match(/Fix:/g)?.length).toBe(1);
+    expect(todo.html).toContain("<code>nightshift install</code>");
+    expect(todo.html).toContain("&lt;img&gt;");
+    expect(todo.html).not.toContain("<img>");
   });
 
   it("ovGreeting words the greeting by hour and counts", () => {
@@ -218,9 +275,11 @@ describe("board tab", () => {
     for (const id of [
       "app-filters", "board-search", "board-priority", "board-done", "board-refresh",
       "board-reset-cols", "board-meta", "kanban", "board-error", "board-retry", "board-error-text",
+      "board-scroll",
     ]) {
       expect(boardHtml).toContain(`id="${id}"`);
     }
+    expect(boardHtml).toMatch(/<div class="bd-scroll" id="board-scroll" role="region" aria-label="[^"]+" tabindex="0">/);
     expect(boardHtml).toContain("Mirrors your Notion board. Drag a card to move it in Notion, or start one from here.");
     expect(boardHtml).toContain('id="board-notion"');
     expect(boardHtml).toContain("Open in Notion");
@@ -229,6 +288,31 @@ describe("board tab", () => {
     expect(boardHtml).toMatch(/id="board-done"[^>]*role="switch"|role="switch"[^>]*id="board-done"/);
     expect(boardHtml).toContain("Try again");
     expect(boardHtml).toMatch(/id="board-reset-cols"[^>]*title="[^"]*Notion's API can't/);
+  });
+
+  it("board columns keep a fixed width and scroll inside .bd-scroll", () => {
+    expect(dashboardCss).toMatch(/\.bd-scroll \{[^}]*min-width: 0;[^}]*overflow-x: auto/);
+    expect(dashboardCss).toMatch(/\.bd-col \{[^}]*flex: 0 0 280px/);
+    expect(dashboardCss).toMatch(/#view-board \{[^}]*min-width: 0/);
+    expect(dashboardCss).toMatch(/\nmain \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(dashboardCss).not.toContain(".bd-col.empty { flex");
+  });
+
+  it("boardEdgeSpeed scrolls near the edges only", () => {
+    const m = boardJs.match(/function boardEdgeSpeed[\s\S]*?\n}\n/);
+    expect(m).toBeTruthy();
+    const boardEdgeSpeed = new Function(m![0] + "; return boardEdgeSpeed;")() as (
+      x: number, left: number, right: number, edge: number, max: number,
+    ) => number;
+    expect(boardEdgeSpeed(500, 0, 1000, 56, 18)).toBe(0);
+    expect(boardEdgeSpeed(0, 0, 1000, 56, 18)).toBe(-18);
+    expect(boardEdgeSpeed(1000, 0, 1000, 56, 18)).toBe(18);
+    expect(boardEdgeSpeed(-50, 0, 1000, 56, 18)).toBe(-18);
+    const partial = boardEdgeSpeed(28, 0, 1000, 56, 18);
+    expect(partial).toBeLessThan(0);
+    expect(Math.abs(partial)).toBeLessThanOrEqual(18);
+    expect(Math.abs(partial)).toBeGreaterThanOrEqual(1);
+    expect(boardEdgeSpeed(10, 0, 100, 56, 18)).toBe(0);
   });
 
   it("board.js has empty state, last-copy banner, refresh, and card copy", () => {
@@ -368,7 +452,7 @@ describe("settings tab", () => {
 
   it("has required field ids, s-follow 0–10, and switch roles", () => {
     for (const id of [
-      "s-follow", "l-time", "t-claude", "t-cursor", "t-local", "l-remote",
+      "s-follow", "l-time", "t-claude", "t-cursor", "t-codex", "t-local", "l-remote",
       "raw", "raw-gutter", "raw-status", "save", "revert", "save-state",
       "local-test", "app-add", "icons-sync",
     ]) {

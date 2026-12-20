@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -207,6 +208,23 @@ describe("POST /api/task/status", () => {
     expect(r.status).toBe(403);
   });
 
+  it("foreign Host header gives 403", async () => {
+    const rawGet = (path: string, host: string): Promise<number> =>
+      new Promise((resolve, reject) => {
+        const u = new URL(base);
+        request({ hostname: u.hostname, port: u.port, path, headers: { host } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        })
+          .on("error", reject)
+          .end();
+      });
+    const port = new URL(base).port;
+    expect(await rawGet("/", "evil.example")).toBe(403);
+    expect(await rawGet("/api/summary", `evil.example:${port}`)).toBe(403);
+    expect(await rawGet("/", `localhost:${port}`)).toBe(200);
+  });
+
   it("Notion refusal becomes 400 with the message", async () => {
     vi.mocked(fakeBoard.update).mockRejectedValueOnce(new Error("notion said no"));
     tasks[0]!.status = "Backlog";
@@ -236,6 +254,58 @@ describe("POST /api/task/status", () => {
     expect(body.notionUrl).toBe("https://www.notion.so/abc");
     const waiting = body.tasks.find((t: { key: string }) => t.key === "NS-2");
     expect(waiting.deps).toEqual([{ key: "NS-1", done: false }]);
+  });
+});
+
+describe("/api/checklist", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ns-checklist-"));
+  const fakeBoard = {
+    listTasks: vi.fn(async () => []),
+  } as unknown as TaskSource;
+  const checks = vi.fn(async () => [
+    { name: "schedule (launchd)", ok: false, detail: "not installed" },
+  ]);
+  let server: Awaited<ReturnType<typeof startDashboard>>;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await startDashboard(
+      {
+        configPath: join(tmp, "c.json"),
+        cfg: { apps: [], roles: {} } as unknown as Config,
+        store: new StateStore(tmp),
+        board: fakeBoard,
+      },
+      { host: "127.0.0.1", port: 0, checks },
+    );
+    const { port } = server.address() as AddressInfo;
+    base = `http://127.0.0.1:${port}`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  it("GET returns checklist with last run and schedule hint", async () => {
+    checks.mockClear();
+    const r = await fetch(`${base}/api/checklist`);
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body.allGreen).toBe(false);
+    expect(body.items.find((i: { name: string }) => i.name === "last run")).toMatchObject({
+      detail: "no runs yet",
+    });
+    const schedule = body.items.find((i: { name: string }) => i.name.startsWith("schedule"));
+    expect(schedule.hint).toContain("nightshift install");
+    expect(checks).toHaveBeenCalledOnce();
+  });
+
+  it("caches within TTL; ?refresh=1 and POST behave", async () => {
+    checks.mockClear();
+    await fetch(`${base}/api/checklist`);
+    expect(checks).not.toHaveBeenCalled();
+    await fetch(`${base}/api/checklist?refresh=1`);
+    expect(checks).toHaveBeenCalledOnce();
+    const post = await fetch(`${base}/api/checklist`, { method: "POST" });
+    expect(post.status).toBe(405);
   });
 });
 

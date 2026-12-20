@@ -35,6 +35,16 @@
       <h1 class="ov-hello" id="ov-hello"></h1>
     </div>
     <div class="ov-tiles" id="tiles"></div>
+    <section class="card ov-card ov-check" id="ov-check" aria-labelledby="check-h" aria-busy="true">
+      <div class="ov-head">
+        <div class="ov-title">
+          <h2 id="check-h">Setup checklist</h2>
+          <span class="ov-meta" id="check-meta" role="status" aria-live="polite">Checking your setup…</span>
+        </div>
+        <button id="check-refresh" class="ov-btn" type="button" title="Run the same checks as nightshift doctor again">Re-check</button>
+      </div>
+      <div id="checks"></div>
+    </section>
     <div class="ov-first" id="ov-first" hidden>
       <svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="8" fill="#edbd86" fill-opacity="0.9"></circle><circle cx="17.5" cy="11" r="7" fill="#020305"></circle></svg>
       <p class="ov-first-h">No runs yet.</p>
@@ -148,7 +158,7 @@
         <span class="bd-meta" id="board-meta"></span>
       </div>
     </div>
-    <div class="bd-scroll"><div class="bd-cols" id="kanban"></div></div>
+    <div class="bd-scroll" id="board-scroll" role="region" aria-label="Board columns" tabindex="0"><div class="bd-cols" id="kanban"></div></div>
   </section>
 
   <!-- ───────────── Settings ───────────── -->
@@ -179,6 +189,7 @@
         <p class="st-help">Each job goes to the first agent in its order that is installed, turned on and not paused. nightshift never buys credits. Drag to reorder, or use the arrow.</p>
         <datalist id="models-claude"></datalist>
         <datalist id="models-cursor"></datalist>
+        <datalist id="models-codex"></datalist>
         <datalist id="models-local"></datalist>
       </section>
 
@@ -277,6 +288,10 @@
             <div class="st-field">
               <label for="t-cursor">Cursor</label>
               <input id="t-cursor" type="number" min="1" step="1">
+            </div>
+            <div class="st-field">
+              <label for="t-codex">Codex</label>
+              <input id="t-codex" type="number" min="1" step="1">
             </div>
             <div class="st-field">
               <label for="t-local">Local model</label>

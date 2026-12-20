@@ -83,11 +83,25 @@ export function run(command: string, args: string[], opts: RunOptions): Promise<
 /**
  * Runs a setup or check command line ("npm ci && npm test").
  * POSIX: $SHELL -c (not -lc: a login shell re-reads ~/.zprofile, which can reorder PATH and pick
- * another node than the schedule was installed with). Windows: cmd.exe, whose && works the same.
+ * another node than the schedule was installed with). bash also reads ~/.bashrc when stdin is still
+ * an open socket, which Node uses for pipes; --norc keeps the caller's PATH. zsh -f skips startup files.
+ * Windows: cmd.exe, whose && works the same.
  */
+/** Arguments for `$SHELL` so setup/start commands keep the caller's PATH (zsh `-f`, bash `--noprofile --norc`). */
+export function shellArgs(commandLine: string): string[] {
+  const shell = process.env.SHELL || "/bin/sh";
+  const name = shell.slice(Math.max(shell.lastIndexOf("/"), shell.lastIndexOf("\\")) + 1).toLowerCase();
+  return name === "bash" || name === "bash.exe"
+    ? ["--noprofile", "--norc", "-c", commandLine]
+    : name === "zsh"
+      ? ["-f", "-c", commandLine]
+      : ["-c", commandLine];
+}
+
 export function runShell(commandLine: string, opts: Omit<RunOptions, "onStdoutLine">): Promise<RunResult> {
   if (process.platform === "win32") return run(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", commandLine], opts);
-  return run(process.env.SHELL || "/bin/sh", ["-c", commandLine], opts);
+  const shell = process.env.SHELL || "/bin/sh";
+  return run(shell, shellArgs(commandLine), opts);
 }
 
 /** Finds a program on PATH (or the given PATH) like `which`, including Windows' PATHEXT. */
@@ -117,7 +131,7 @@ export function agentEnv(tool: AgentId, base: NodeJS.ProcessEnv = process.env): 
   const drop =
     tool === "claude"
       ? ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "ANTHROPIC_BASE_URL"]
-      : ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "XAI_API_KEY"];
+      : ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_API_KEY", "XAI_API_KEY"];
   for (const key of drop) delete env[key];
   env.NIGHTSHIFT = "1";
   return env;
@@ -125,4 +139,18 @@ export function agentEnv(tool: AgentId, base: NodeJS.ProcessEnv = process.env): 
 
 export function tail(text: string, maxChars = 4000): string {
   return text.length > maxChars ? `…${text.slice(-maxChars)}` : text;
+}
+
+/** Runs a short probe command; never throws. Used by doctor and status. */
+export async function probe(
+  cmd: string,
+  args: string[],
+  opts: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; out: string; timedOut: boolean }> {
+  try {
+    const r = await run(cmd, args, { cwd: opts.cwd ?? process.cwd(), env: opts.env, timeoutMs: opts.timeoutMs ?? 60_000 });
+    return { ok: r.code === 0 && !r.timedOut, out: `${r.stdout}${r.stderr}`.trim(), timedOut: r.timedOut };
+  } catch (e) {
+    return { ok: false, out: e instanceof Error ? e.message : String(e), timedOut: false };
+  }
 }

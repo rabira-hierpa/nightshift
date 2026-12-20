@@ -6,6 +6,7 @@ import { AGENT_IDS, AGENT_LABELS, ROLES, type AgentId, type Role } from "../../s
 import type { Config } from "../../shared/config.js";
 import { findOnPath } from "../../shared/proc.js";
 import { callClaude } from "./claude.js";
+import { callCodex } from "./codex.js";
 import { callCursor } from "./cursor.js";
 import { conform, extractJson, jsonInstructions } from "./json.js";
 import type { ClaudeRateLimitInfo } from "./limits.js";
@@ -56,6 +57,16 @@ export function driver(cfg: Config, id: AgentId): AgentDriver {
           return conform<T>(extractJson(r.summary), c.schema);
         },
         edit: (c) => callCursor(cfg.agents.cursor, { cwd: c.cwd, prompt: c.prompt, model: c.model }),
+      };
+    case "codex":
+      return {
+        id,
+        label,
+        ask: async <T>(c: AskCall) => {
+          const r = await callCodex(cfg.agents.codex, { cwd: c.cwd, prompt: `${c.prompt}\n${jsonInstructions(c.schema)}`, model: c.model, readOnly: true });
+          return conform<T>(extractJson(r.summary), c.schema);
+        },
+        edit: (c) => callCodex(cfg.agents.codex, { cwd: c.cwd, prompt: c.prompt, model: c.model }),
       };
     case "local":
       return {

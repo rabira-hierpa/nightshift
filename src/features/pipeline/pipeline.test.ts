@@ -108,6 +108,7 @@ const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
   stateDir,
   maxFixRounds: 1,
+  agents: { codex: { enabled: false } },
   apps: [{ name: "App", repoPath: repo, githubRepo: "acme/app", setupCommand: "", checks: ["test -f feature.txt"], createIssues: true }],
 });
 const app = cfg.apps[0]!;
@@ -146,6 +147,30 @@ describe("runTask", () => {
     const out = await runTask({ cfg, agents: AGENTS, board: board as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), app);
     expect(out.ok).toBe(false);
     expect(board.statuses().at(-1)).toBe("Blocked");
+  });
+
+  it("still opens a PR when screenshot capture fails", async () => {
+    const shotCfg = parseConfig({
+      notion: { dataSourceId: "ds" },
+      stateDir,
+      maxFixRounds: 1,
+      agents: { codex: { enabled: false } },
+      apps: [
+        {
+          name: "App",
+          repoPath: repo,
+          githubRepo: "acme/app",
+          setupCommand: "",
+          checks: ["test -f feature.txt"],
+          createIssues: true,
+          screenshots: { startCommand: "true", urls: ["http://localhost:9/"], ui: true, browserCommand: join(root, "no-such-browser") },
+        },
+      ],
+    });
+    const board = new FakeBoard();
+    const out = await runTask({ cfg: shotCfg, agents: AGENTS, board: board as unknown as TaskSource, log: () => {}, onClaudeRateLimit: () => {} }, makeTask(), shotCfg.apps[0]!);
+    expect(out.prUrl).toBe("https://github.com/acme/app/pull/7");
+    expect(board.updates.some((u) => u.runLog?.includes("Screenshots: capture failed"))).toBe(true);
   });
 
   it("stops with a window limit when Claude's 5-hour window is rejected", async () => {

@@ -21,6 +21,12 @@ function boardColSlice(items, expanded, cap) {
   if (expanded || items.length <= cap) return { shown: items, hidden: 0 };
   return { shown: items.slice(0, cap), hidden: items.length - cap };
 }
+function boardEdgeSpeed(x, left, right, edge, max) {
+  if (right - left <= edge * 2) return 0;
+  if (x < left + edge) return -Math.ceil(max * Math.min(1, (left + edge - x) / edge));
+  if (x > right - edge) return Math.ceil(max * Math.min(1, (x - (right - edge)) / edge));
+  return 0;
+}
 function boardWaitsOn(t) {
   return (t.deps || []).filter((d) => !d.done).map((d) => d.key);
 }
@@ -188,8 +194,34 @@ function clearDropIndicators() {
   });
 }
 
+function boardDragOver(x, y) {
+  clearDropIndicators();
+  const col = document.elementFromPoint(x, y)?.closest(".bd-col");
+  if (!col) return;
+  if (drag.mode === "card") {
+    if (col.dataset.drop === "1" && col.dataset.status !== drag.el.dataset.status) col.classList.add("bd-drop-ok");
+    else if (col.dataset.drop === "0") col.classList.add("bd-drop-no");
+  } else if (drag.mode === "col" && col.dataset.status !== drag.id) {
+    const mid = col.getBoundingClientRect().left + col.getBoundingClientRect().width / 2;
+    col.classList.add(x < mid ? "bd-col-before" : "bd-col-after");
+  }
+}
+
+function boardAutoScroll() {
+  if (!drag) return;
+  drag.raf = 0;
+  const sc = $("board-scroll"), r = sc.getBoundingClientRect();
+  const v = boardEdgeSpeed(drag.lastX, r.left, r.right, 56, 18);
+  if (!v) return;
+  const before = sc.scrollLeft;
+  sc.scrollLeft += v;
+  if (sc.scrollLeft !== before) boardDragOver(drag.lastX, drag.lastY);
+  drag.raf = requestAnimationFrame(boardAutoScroll);
+}
+
 function cleanupDrag() {
   if (drag) {
+    if (drag.raf) cancelAnimationFrame(drag.raf);
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
     drag.el.classList.remove("dragging");
@@ -258,16 +290,9 @@ window.addEventListener("pointermove", (e) => {
   if (!drag || drag.pointerId !== e.pointerId) return;
   const x = e.clientX, y = e.clientY;
   drag.ghost.style.transform = "translate(" + x + "px, " + y + "px) translate(-20px, -12px)";
-  clearDropIndicators();
-  const col = document.elementFromPoint(x, y)?.closest(".bd-col");
-  if (!col) return;
-  if (drag.mode === "card") {
-    if (col.dataset.drop === "1" && col.dataset.status !== drag.el.dataset.status) col.classList.add("bd-drop-ok");
-    else if (col.dataset.drop === "0") col.classList.add("bd-drop-no");
-  } else if (drag.mode === "col" && col.dataset.status !== drag.id) {
-    const mid = col.getBoundingClientRect().left + col.getBoundingClientRect().width / 2;
-    col.classList.add(x < mid ? "bd-col-before" : "bd-col-after");
-  }
+  boardDragOver(x, y);
+  drag.lastX = x; drag.lastY = y;
+  if (!drag.raf) drag.raf = requestAnimationFrame(boardAutoScroll);
 });
 
 window.addEventListener("pointerup", (e) => {
@@ -305,6 +330,17 @@ window.addEventListener("pointercancel", (e) => {
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && (drag || pending)) cleanupDrag();
+});
+
+$("board-scroll").addEventListener("wheel", (e) => {
+  if (!e.shiftKey || e.deltaX !== 0 || !e.deltaY) return;
+  e.preventDefault();
+  $("board-scroll").scrollLeft += e.deltaY;
+}, { passive: false });
+$("board-scroll").addEventListener("keydown", (e) => {
+  if (e.target !== $("board-scroll")) return;
+  if (e.key === "Home") { e.preventDefault(); $("board-scroll").scrollLeft = 0; }
+  else if (e.key === "End") { e.preventDefault(); $("board-scroll").scrollLeft = $("board-scroll").scrollWidth; }
 });
 
 $("board-search").oninput = renderBoard;

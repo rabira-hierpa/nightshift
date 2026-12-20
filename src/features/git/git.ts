@@ -2,17 +2,24 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { AppConfig } from "../../shared/config.js";
 import type { Task } from "../board/board.js";
+import { TransientNetworkError, runWithNetworkRetry } from "../../shared/network.js";
 import { run, tail } from "../../shared/proc.js";
 
 async function git(cwd: string, args: string[]): Promise<string> {
-  const res = await run("git", args, { cwd });
-  if (res.code !== 0) throw new Error(`git ${args.join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`);
+  const res = await runWithNetworkRetry("git", args, { cwd });
+  if (res.code !== 0) {
+    const msg = `git ${args.join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`;
+    throw res.transient ? new TransientNetworkError(msg) : new Error(msg);
+  }
   return res.stdout.trim();
 }
 
 async function gh(cwd: string, args: string[]): Promise<string> {
-  const res = await run("gh", args, { cwd });
-  if (res.code !== 0) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`);
+  const res = await runWithNetworkRetry("gh", args, { cwd });
+  if (res.code !== 0) {
+    const msg = `gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`;
+    throw res.transient ? new TransientNetworkError(msg) : new Error(msg);
+  }
   return res.stdout.trim();
 }
 
@@ -141,4 +148,31 @@ export async function openPullRequest(app: AppConfig, ws: Workspace, title: stri
 
 export function issueNumber(url: string | undefined): string | undefined {
   return url ? /\/issues\/(\d+)/.exec(url)?.[1] : undefined;
+}
+
+export async function changedFiles(ws: Workspace): Promise<string[]> {
+  const out = await git(ws.dir, ["diff", "--name-only", `${ws.base}...HEAD`]);
+  return out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+export async function addDetachedWorktree(repoPath: string, dir: string, ref: string): Promise<void> {
+  if (existsSync(dir)) {
+    try {
+      await git(repoPath, ["worktree", "remove", "--force", dir]);
+    } catch {
+      // ignore: leftover dir may not be a registered worktree
+    }
+  }
+  await git(repoPath, ["worktree", "add", "--detach", dir, ref]);
+}
+
+export async function removeWorktreeDir(repoPath: string, dir: string): Promise<void> {
+  await git(repoPath, ["worktree", "remove", "--force", dir]);
+}
+
+export async function headSha(dir: string): Promise<string> {
+  return git(dir, ["rev-parse", "HEAD"]);
 }

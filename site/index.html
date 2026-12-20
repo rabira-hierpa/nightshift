@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nightshift: overnight coding agents inside the plans you already pay for</title>
-  <meta name="description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta name="description" content="Write tasks in tasks.md, GitHub Issues or Notion. Coding agents plan, build and review them overnight within your plans. Wake up to draft PRs.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="author" content="Rabira Hierpa">
   <meta name="application-name" content="nightshift">
@@ -14,7 +14,7 @@
   <link rel="canonical" href="https://nightshift.rzcodes.com/">
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <meta property="og:title" content="nightshift: overnight coding agents inside the plans you already pay for">
-  <meta property="og:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta property="og:description" content="Write tasks in tasks.md, GitHub Issues or Notion. Coding agents plan, build and review them overnight within your plans. Wake up to draft PRs.">
   <meta property="og:url" content="https://nightshift.rzcodes.com/">
   <!-- Open Graph -->
   <meta property="og:type" content="website">
@@ -29,7 +29,7 @@
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="nightshift: overnight coding agents inside the plans you already pay for">
-  <meta name="twitter:description" content="You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.">
+  <meta name="twitter:description" content="Write tasks in tasks.md, GitHub Issues or Notion. Coding agents plan, build and review them overnight within your plans. Wake up to draft PRs.">
   <meta name="twitter:image" content="https://nightshift.rzcodes.com/og-image.png">
   <meta name="twitter:image:alt" content="nightshift: write the task at night, wake up to a draft PR">
   <!-- Structured data -->
@@ -42,14 +42,14 @@
         "@id": "https://nightshift.rzcodes.com/#website",
         "url": "https://nightshift.rzcodes.com/",
         "name": "nightshift",
-        "description": "You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.",
+        "description": "Write tasks in tasks.md, GitHub Issues or Notion. Coding agents plan, build and review them overnight within your plans. Wake up to draft PRs.",
         "inLanguage": "en"
       },
       {
         "@type": "SoftwareApplication",
         "@id": "https://nightshift.rzcodes.com/#app",
         "name": "nightshift",
-        "description": "You write tasks in Notion. Coding agents plan, build and review them overnight, inside the subscriptions you already pay for. You wake up to draft PRs.",
+        "description": "Write tasks in tasks.md, GitHub Issues or Notion. Coding agents plan, build and review them overnight within your plans. Wake up to draft PRs.",
         "url": "https://nightshift.rzcodes.com/",
         "image": "https://nightshift.rzcodes.com/og-image.png",
         "applicationCategory": "DeveloperApplication",
@@ -122,12 +122,12 @@
           <span class="hero-line-wrap"><span class="hero-line hero-line--3">Merge what's right.</span></span>
         </h1>
         <p class="hero-subline hero-fade">
-          nightshift turns your Notion board into draft pull requests overnight, with <strong>Claude Code</strong>, <strong>Cursor</strong> or a <strong>local model</strong> you already have. It stays inside the plans you pay for, never buys credits and never merges unless you opt in.
+          nightshift turns tasks from a tasks.md, GitHub Issues or Notion into draft pull requests overnight, with <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>Codex</strong> (experimental) or a <strong>local model</strong> you already have. It stays inside the plans you pay for, never buys credits and never merges unless you opt in.
         </p>
 
         <div class="install-pill hero-fade">
           <span class="prompt" aria-hidden="true">$</span>
-          <code class="install-cmd" id="hero-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <code class="install-cmd" id="hero-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup --source markdown</code>
           <button type="button" class="copy-btn" data-copy="hero-cmd" aria-label="Copy install command">
             <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -135,7 +135,7 @@
         </div>
 
         <ul class="hero-facts hero-fade" aria-label="Project facts">
-          <li>MIT</li><li>Node 22+</li><li>macOS</li><li>Linux</li><li>Windows</li><li>Runs on your machine</li><li>No telemetry</li>
+          <li>MIT</li><li>Node 22+</li><li>macOS</li><li>Linux (beta)</li><li>Windows (beta)</li><li>Runs on your machine</li><li>No telemetry</li>
         </ul>
       </div>
     </section>
@@ -153,7 +153,7 @@
         </div>
         <div class="strip-item">
           <span class="strip-label">Agents</span>
-          <span class="strip-value">claude <i class="ok">✓</i> cursor <i class="ok">✓</i> local <i class="ok">✓</i></span>
+          <span class="strip-value">claude <i class="ok">✓</i> cursor <i class="ok">✓</i> codex <i class="ok">✓</i> local <i class="ok">✓</i></span>
         </div>
         <div class="strip-item">
           <span class="strip-label">Tonight</span>
@@ -192,9 +192,9 @@
             <li class="timeline-step" data-time="22:40">
               <div class="timeline-time-col"><span class="timeline-time">22:40</span><span class="timeline-dot" aria-hidden="true"></span></div>
               <div class="timeline-card spot">
-                <span class="step-tag">Notion task</span>
-                <h3 class="timeline-title">You move a task to Ready.</h3>
-                <p class="timeline-desc">One column change on your Notion board is the whole instruction. Title, details, acceptance criteria.</p>
+                <span class="step-tag">Task</span>
+                <h3 class="timeline-title">You mark a task Ready.</h3>
+                <p class="timeline-desc">Status: Ready in tasks.md, the nightshift:ready label on an issue, or the Ready column in Notion. Title, details, acceptance criteria.</p>
               </div>
             </li>
             <li class="timeline-step" data-time="23:00">
@@ -333,7 +333,7 @@
                 <span class="agent-chip">Claude Code</span>
               </li>
             </ul>
-            <p class="agents-note">With several agents, each job goes to your favorite, and to the next one when it hits a limit. Works with Claude Code, Cursor, or a local model through Ollama, LM Studio, llama.cpp or vLLM. Pick the model for each job.</p>
+            <p class="agents-note">With several agents, each job goes to your favorite, and to the next one when it hits a limit. Works with Claude Code, Cursor, Codex (experimental), or a local model through Ollama, LM Studio, llama.cpp or vLLM. Pick the model for each job.</p>
             <button type="button" class="btn-ghost magnetic" id="cycle-agents">Try another setup</button>
           </div>
         </div>
@@ -378,7 +378,7 @@
           <div class="rule-hero spot">
             <span class="rule-big" aria-hidden="true">$0</span>
             <p class="rule-hero-title">Never buys credits or turns on usage-based billing.</p>
-            <p class="rule-hero-sub">At a limit or a paywall it pauses that agent, marks the task Blocked with the reason, and tells you. Work so far stays on the branch.</p>
+            <p class="rule-hero-sub">At a limit or a paywall it pauses that agent and carries on with another one if you have it. Otherwise the task is marked Blocked with the reason and you are notified. Work so far stays on the branch.</p>
           </div>
           <ul class="rule-list">
             <li class="rule-item">Never merges unless you turn on Auto-merge for an app, never force-pushes, never marks a draft ready for review.</li>
@@ -490,9 +490,9 @@
           <h2 id="platforms-heading" class="section-heading">Runs on the scheduler you already have.</h2>
         </div>
         <div class="card-grid card-grid--3">
-          <div class="platform spot"><span class="platform-os">macOS</span><span class="platform-sub">launchd</span></div>
-          <div class="platform spot"><span class="platform-os">Linux</span><span class="platform-sub">systemd or cron</span></div>
-          <div class="platform spot"><span class="platform-os">Windows</span><span class="platform-sub">Task Scheduler</span></div>
+          <div class="platform spot"><span class="platform-os">macOS</span><span class="platform-sub">launchd · supported</span></div>
+          <div class="platform spot"><span class="platform-os">Linux</span><span class="platform-sub">systemd or cron · beta</span></div>
+          <div class="platform spot"><span class="platform-os">Windows</span><span class="platform-sub">Task Scheduler · beta</span></div>
         </div>
         <p class="platforms-note"><code>nightshift install</code> schedules the runs and keeps the dashboard up. Then:</p>
         <ul class="cli-commands" aria-label="Commands">
@@ -512,13 +512,13 @@
         </h2>
         <div class="install-pill">
           <span class="prompt" aria-hidden="true">$</span>
-          <code class="install-cmd" id="cta-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup</code>
+          <code class="install-cmd" id="cta-cmd">git clone https://github.com/rabira-hierpa/nightshift &amp;&amp; cd nightshift &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; node dist/cli.js setup --source markdown</code>
           <button type="button" class="copy-btn" data-copy="cta-cmd" aria-label="Copy install command">
             <svg class="icon-copy" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             <svg class="icon-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
           </button>
         </div>
-        <p class="install-note">Needs Node 22+, git, the GitHub CLI and at least one agent. <a href="https://github.com/rabira-hierpa/nightshift#set-it-up">Full setup guide</a></p>
+        <p class="install-note">Needs Node 22+, git, the GitHub CLI and at least one agent. <a href="https://github.com/rabira-hierpa/nightshift#quickstart">Full setup guide</a></p>
         <div class="cta-actions">
           <a href="https://github.com/rabira-hierpa/nightshift#readme" class="btn-ghost magnetic">Read the docs</a>
           <a href="https://github.com/rabira-hierpa/nightshift" class="btn-amber magnetic">Star on GitHub</a>

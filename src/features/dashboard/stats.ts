@@ -37,7 +37,7 @@ export function failureKind(detail: string): FailureKind {
   if (/git push|pre-push|hook/i.test(detail)) return "Git push / hooks";
   if (/timed out/i.test(detail)) return "Timeout";
   if (/check|typecheck|lint|test/i.test(detail)) return "Checks";
-  if (/Claude|Cursor|local model|model server/i.test(detail)) return "Agent error";
+  if (/Claude|Cursor|Codex|local model|model server/i.test(detail)) return "Agent error";
   if (/worktree|setup|npm ci|install/i.test(detail)) return "Setup";
   return "Other";
 }

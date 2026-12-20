@@ -26,6 +26,12 @@
       "models": {},
       "timeoutMinutes": 45
     },
+    "codex": {
+      "enabled": true,
+      "command": "codex",
+      "args": ["exec", "--json"],
+      "timeoutMinutes": 45
+    },
     "local": {
       "enabled": false,
       "baseUrl": "http://localhost:11434/v1",
@@ -37,9 +43,9 @@
     }
   },
   "roles": {
-    "plan": ["claude", "cursor", "local"],
-    "code": ["cursor", "claude", "local"],
-    "review": ["claude", "cursor", "local"]
+    "plan": ["claude", "cursor", "codex", "local"],
+    "code": ["cursor", "claude", "codex", "local"],
+    "review": ["claude", "cursor", "codex", "local"]
   },
   "maxFixRounds": 2,
   "maxFollowUpRounds": 3,

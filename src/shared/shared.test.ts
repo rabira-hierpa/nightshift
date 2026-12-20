@@ -1,9 +1,11 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, parseConfig } from "./config.js";
+import { configDir, defaultConfigPath, isInstalledPackage, migrateConfig, packageRoot, packageVersion, parseConfig } from "./config.js";
 import { appleScriptString } from "./notify.js";
-import { agentEnv, findOnPath } from "./proc.js";
-import { emptyState, recordFollowUp } from "./state.js";
+import { agentEnv, findOnPath, runShell } from "./proc.js";
+import { clearNetworkRetries, emptyState, noteNetworkFailure, recordFollowUp } from "./state.js";
 
 const cfg = parseConfig({
   notion: { dataSourceId: "ds" },
@@ -15,7 +17,11 @@ describe("config", () => {
     expect(cfg.window.hours).toBe(5);
     expect(cfg.window.weeklyMaxUtilization).toBe(0.8);
     expect(cfg.agents.cursor.args).toContain("-p");
+    expect(cfg.agents.codex.enabled).toBe(true);
+    expect(cfg.agents.codex.command).toBe("codex");
+    expect(cfg.agents.codex.args).toContain("exec");
     expect(cfg.agents.local.enabled).toBe(false);
+    expect(cfg.roles.plan).toEqual(["claude", "cursor", "codex", "local"]);
     expect(cfg.roles.code[0]).toBe("cursor");
     expect(cfg.apps[0]!.repoPath.startsWith("~")).toBe(false);
     expect(cfg.maxFollowUpRounds).toBe(3);
@@ -57,6 +63,22 @@ describe("config", () => {
     ).toThrow();
   });
 
+  it("fills screenshot defaults and rejects empty urls", () => {
+    const parsed = parseConfig({
+      notion: { dataSourceId: "ds" },
+      apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", screenshots: { startCommand: "npm run dev", urls: ["http://localhost:4173/"] } }],
+    });
+    expect(parsed.apps[0]!.screenshots!.viewports).toEqual([{ width: 1280, height: 800 }]);
+    expect(parsed.apps[0]!.screenshots!.diffThreshold).toBe(0.001);
+    expect(parsed.apps[0]!.screenshots!.ui).toBe(false);
+    expect(() =>
+      parseConfig({
+        notion: { dataSourceId: "ds" },
+        apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", screenshots: { startCommand: "npm run dev", urls: [] } }],
+      }),
+    ).toThrow();
+  });
+
   it("defaults autoMerge to false, keeps true when set, rejects non-boolean", () => {
     expect(cfg.apps[0]!.autoMerge).toBe(false);
     const on = parseConfig({
@@ -70,6 +92,18 @@ describe("config", () => {
         apps: [{ name: "Nota", repoPath: "~/code/my-app", githubRepo: "your-user/my-app", autoMerge: "yes" }],
       }),
     ).toThrow();
+  });
+
+  it("packageVersion reads nightshift's package.json", () => {
+    const expected = (JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as { version: string }).version;
+    expect(packageVersion()).toBe(expected);
+    expect(packageVersion()).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it("packageVersion(dir)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-pkg-ver-"));
+    writeFileSync(join(dir, "package.json"), '{"version":"9.8.7"}\n');
+    expect(packageVersion(dir)).toBe("9.8.7");
   });
 
   it("isInstalledPackage detects node_modules installs", () => {
@@ -86,12 +120,51 @@ describe("config", () => {
 
   it("defaultConfigPath honors NIGHTSHIFT_CONFIG", () => {
     const prev = process.env.NIGHTSHIFT_CONFIG;
-    process.env.NIGHTSHIFT_CONFIG = "/tmp/custom-nightshift.config.json";
+    const custom = join(mkdtempSync(join(tmpdir(), "ns-custom-")), "custom-nightshift.config.json");
+    writeFileSync(custom, "{}\n");
+    process.env.NIGHTSHIFT_CONFIG = custom;
     try {
-      expect(defaultConfigPath()).toBe("/tmp/custom-nightshift.config.json");
+      expect(defaultConfigPath()).toBe(custom);
     } finally {
       if (prev === undefined) delete process.env.NIGHTSHIFT_CONFIG;
       else process.env.NIGHTSHIFT_CONFIG = prev;
+    }
+  });
+
+  it("honors a scheduled-job-style NIGHTSHIFT_CONFIG outside HOME and cwd", () => {
+    const prevConfig = process.env.NIGHTSHIFT_CONFIG;
+    const prevHome = process.env.HOME;
+    const home = mkdtempSync(join(tmpdir(), "ns-home-"));
+    const jobDir = mkdtempSync(join(tmpdir(), "ns-job-"));
+    const scheduled = join(jobDir, "nightshift.config.json");
+    writeFileSync(scheduled, "{}\n");
+    process.env.HOME = home;
+    process.env.NIGHTSHIFT_CONFIG = scheduled;
+    try {
+      expect(defaultConfigPath()).toBe(scheduled);
+    } finally {
+      if (prevConfig === undefined) delete process.env.NIGHTSHIFT_CONFIG;
+      else process.env.NIGHTSHIFT_CONFIG = prevConfig;
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
+    }
+  });
+
+  it("honors NIGHTSHIFT_CONFIG when that file is under the current HOME", () => {
+    const prevConfig = process.env.NIGHTSHIFT_CONFIG;
+    const prevHome = process.env.HOME;
+    const home = mkdtempSync(join(tmpdir(), "ns-home-"));
+    const own = join(home, "nightshift.config.json");
+    writeFileSync(own, "{}\n");
+    process.env.HOME = home;
+    process.env.NIGHTSHIFT_CONFIG = own;
+    try {
+      expect(defaultConfigPath()).toBe(own);
+    } finally {
+      if (prevConfig === undefined) delete process.env.NIGHTSHIFT_CONFIG;
+      else process.env.NIGHTSHIFT_CONFIG = prevConfig;
+      if (prevHome === undefined) delete process.env.HOME;
+      else process.env.HOME = prevHome;
     }
   });
 });
@@ -116,10 +189,55 @@ describe("helpers", () => {
 
 describe("runShell", () => {
   it("keeps the caller's PATH (no login-profile reordering)", async () => {
-    const { runShell } = await import("./proc.js");
     const PATH = "/usr/bin:/bin";
     const res = await runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: process.env.HOME, PATH } });
     expect(res.stdout).toBe(PATH);
+  });
+
+  it("keeps PATH when bash would read .bashrc for a socket stdin", async () => {
+    if (process.platform === "win32") return;
+    const prev = process.env.SHELL;
+    const home = mkdtempSync(join(tmpdir(), "ns-bashrc-"));
+    writeFileSync(join(home, ".bashrc"), 'export PATH="/tmp/nightshift-bashrc-leak:$PATH"\n');
+    process.env.SHELL = "/bin/bash";
+    const PATH = "/usr/bin:/bin";
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 24 }, () => runShell('printf %s "$PATH"', { cwd: process.cwd(), env: { HOME: home, PATH } })),
+      );
+      for (const res of results) expect(res.stdout).toBe(PATH);
+    } finally {
+      if (prev === undefined) delete process.env.SHELL;
+      else process.env.SHELL = prev;
+    }
+  });
+});
+
+describe("noteNetworkFailure / clearNetworkRetries", () => {
+  it("requeues attempts 1..3 then clears at attempt 4", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    let s = emptyState(now);
+    for (let n = 1; n <= 3; n++) {
+      const r = noteNetworkFailure(s, "page-a", 3);
+      expect(r.requeue).toBe(true);
+      expect(r.attempt).toBe(n);
+      expect(r.state.networkRetries?.["page-a"]).toBe(n);
+      s = r.state;
+    }
+    const capped = noteNetworkFailure(s, "page-a", 3);
+    expect(capped.requeue).toBe(false);
+    expect(capped.attempt).toBe(4);
+    expect(capped.state.networkRetries?.["page-a"]).toBeUndefined();
+  });
+
+  it("clearNetworkRetries removes the key and returns the same object when absent", () => {
+    const now = new Date("2026-01-01T00:00:00Z");
+    const base = emptyState(now);
+    expect(clearNetworkRetries(base, "missing")).toBe(base);
+    const withRetry = { ...base, networkRetries: { "page-a": 2, "page-b": 1 } };
+    const cleared = clearNetworkRetries(withRetry, "page-a");
+    expect(cleared.networkRetries).toEqual({ "page-b": 1 });
+    expect(cleared).not.toBe(withRetry);
   });
 });
 

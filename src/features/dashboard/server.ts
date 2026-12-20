@@ -21,6 +21,8 @@ import { resetUsageWindow } from "../scheduler/reset.js";
 import { startNow } from "../scheduler/ondemand.js";
 import { moveTask } from "../scheduler/move.js";
 import { snapshot } from "../status/snapshot.js";
+import { collectChecks } from "../doctor/doctor.command.js";
+import { buildChecklist, type Check, type Checklist } from "../doctor/checklist.js";
 import { ASSETS, LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
 
@@ -38,11 +40,14 @@ export interface DashboardOptions {
   port: number;
   /** Required when host is not loopback. Sent as ?token= or "Authorization: Bearer". */
   token?: string;
+  /** Runs the setup checks; tests inject a fake. Defaults to doctor's checks without --live. */
+  checks?: () => Promise<Check[]>;
 }
 
 const STATS_BYTES = 8 * 1024 * 1024;
 const BACKLOG_LINES = 400;
 const BOARD_TTL_MS = 60_000;
+const CHECKLIST_TTL_MS = 5 * 60_000;
 
 /** What the server remembers of the board: the last good list, when it was fetched (okAt), and the last error. */
 export interface BoardCache { at: number; okAt?: number; tasks?: TaskSummary[]; error?: string }
@@ -102,6 +107,19 @@ function readRange(file: string, start: number, end: number): string {
 }
 
 const isLoopback = (host: string): boolean => host === "127.0.0.1" || host === "localhost" || host === "::1";
+
+/** With no token the dashboard is loopback-only, so the Host header must name this machine. This stops DNS-rebinding pages from reading it. */
+export function allowedHost(hostHeader: string | undefined, token: string | undefined): boolean {
+  if (token) return true; // non-loopback binds need the token, which already guards every route
+  if (!hostHeader) return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${hostHeader}`).hostname;
+  } catch {
+    return false;
+  }
+  return isLoopback(hostname.replace(/^\[|\]$/g, ""));
+}
 
 function authorized(req: IncomingMessage, url: URL, token: string | undefined): boolean {
   if (!token) return true;
@@ -170,12 +188,30 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   // Settings changes reload the context, so these are reassigned.
   let { cfg, store, board } = initial;
   let configPath = initial.configPath;
+  let checklistCache: { at: number; body: Checklist } | undefined;
+  let checklistPending: Promise<Checklist> | undefined;
+  const runChecks = opts.checks ?? (() => collectChecks(false));
+  async function checklist(force: boolean): Promise<Checklist> {
+    if (!force && checklistCache && Date.now() - checklistCache.at <= CHECKLIST_TTL_MS) return checklistCache.body;
+    checklistPending ??= (async () => {
+      try {
+        const lastRunAt = computeStats(readTail(store.logFile, STATS_BYTES)).runs[0]?.startedAt; // runs are newest first
+        const body = buildChecklist(await runChecks(), { lastRunAt });
+        checklistCache = { at: Date.now(), body };
+        return body;
+      } finally {
+        checklistPending = undefined;
+      }
+    })();
+    return checklistPending;
+  }
   const reload = (): void => {
     ({ cfg, store, board, configPath } = createContext());
     boardCache = undefined;
     statusOrder = undefined;
     notionUrl = undefined;
     agentsCache = undefined;
+    checklistCache = undefined;
   };
   const appInfo = (): unknown[] =>
     cfg.apps.map((a) => {
@@ -254,6 +290,11 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
   };
 
   const server = createServer(async (req, res) => {
+    if (!allowedHost(req.headers.host, opts.token)) {
+      res.writeHead(403, { "content-type": "text/plain" });
+      res.end("Refused: unexpected Host header. Open the dashboard at http://127.0.0.1:<port>.");
+      return;
+    }
     const url = new URL(req.url ?? "/", "http://localhost");
     // The logo and dashboard assets are public (they're in the repo), so the browser can fetch them without the token.
     if (url.pathname === "/favicon.svg") {
@@ -370,6 +411,9 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
         case "/api/logs":
           streamLog(req, res);
           return;
+        case "/api/checklist":
+          if (req.method !== "GET") return json(res, { error: "GET only" }, 405);
+          return json(res, await checklist(url.searchParams.has("refresh")));
         default:
           json(res, { error: "not found" }, 404);
       }

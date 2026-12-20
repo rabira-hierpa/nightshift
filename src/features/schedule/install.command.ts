@@ -24,8 +24,8 @@ export const installCommand: Command = {
     const cfg = loadConfig(configPath);
     const missing = REQUIRED.filter((p) => !findOnPath(p));
     if (missing.length) throw new Error(`Not found on PATH: ${missing.join(", ")}. Install, then run this again.`);
-    const agentPrograms = [cfg.agents.claude.enabled && cfg.agents.claude.command, cfg.agents.cursor.enabled && cfg.agents.cursor.command].filter((c): c is string => !!c && !!findOnPath(c));
-    if (!agentPrograms.length && !cfg.agents.local.enabled) console.warn("Warning: no agent found (claude, cursor-agent) and the local model is off. Runs will wait until one is available; see `nightshift doctor`.");
+    const agentPrograms = [cfg.agents.claude.enabled && cfg.agents.claude.command, cfg.agents.cursor.enabled && cfg.agents.cursor.command, cfg.agents.codex.enabled && cfg.agents.codex.command].filter((c): c is string => !!c && !!findOnPath(c));
+    if (!agentPrograms.length && !cfg.agents.local.enabled) console.warn("Warning: no agent found (claude, cursor-agent, codex) and the local model is off. Runs will wait until one is available; see `nightshift doctor`.");
     const interval = Number(flag(argv, "interval") ?? process.env.NIGHTSHIFT_INTERVAL_SECONDS ?? 900);
     if (!Number.isInteger(interval) || interval < 60) throw new Error("--interval must be a whole number of seconds, 60 or more.");
     const noDashboard = argv.includes("--no-dashboard") || process.env.NIGHTSHIFT_DASHBOARD === "0";

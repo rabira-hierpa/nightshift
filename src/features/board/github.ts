@@ -9,7 +9,8 @@
  * the issue is labelled nightshift:blocked.
  */
 import type { AppConfig } from "../../shared/config.js";
-import { run, tail } from "../../shared/proc.js";
+import { TransientNetworkError, runWithNetworkRetry } from "../../shared/network.js";
+import { tail } from "../../shared/proc.js";
 import { slugify } from "../git/git.js";
 import { countTasksByStatus, TASK_STATUSES, type Task, type TaskSource, type TaskStatus, type TaskSummary, type TaskUpdate } from "./source.js";
 
@@ -31,8 +32,11 @@ const LABEL_COLORS: Record<TaskStatus, string> = {
 export type GhRunner = (args: string[]) => Promise<string>;
 
 export async function runGh(args: string[]): Promise<string> {
-  const res = await run("gh", args, { cwd: process.cwd(), timeoutMs: 60_000 });
-  if (res.code !== 0) throw new Error(`gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`);
+  const res = await runWithNetworkRetry("gh", args, { cwd: process.cwd(), timeoutMs: 60_000 });
+  if (res.code !== 0) {
+    const msg = `gh ${args.slice(0, 2).join(" ")} failed: ${tail(res.stderr || res.stdout, 800)}`;
+    throw res.transient ? new TransientNetworkError(msg) : new Error(msg);
+  }
   return res.stdout.trim();
 }
 

@@ -28,7 +28,7 @@ describe("product site", () => {
     expect(howStart).toBeGreaterThan(-1);
     expect(howEnd).toBeGreaterThan(howStart);
     const how = html.slice(howStart, howEnd);
-    const steps = ["Notion task", "Plan", "Code", "Review", "Draft PR", "You merge"];
+    const steps = ["Task", "Plan", "Code", "Review", "Draft PR", "You merge"];
     let prev = -1;
     for (const step of steps) {
       const at = how.indexOf(step);
@@ -36,9 +36,28 @@ describe("product site", () => {
       prev = at;
     }
 
+    expect(html).toMatch(/Codex/);
     expect(html).toContain('href="https://github.com/rabira-hierpa/nightshift"');
     expect(html).toContain('id="skill-listing"');
     expect(html).toMatch(/rel="icon"[^>]*href="logo\.svg"|href="logo\.svg"[^>]*rel="icon"/);
+  });
+
+  it("claims match the README", () => {
+    expect(html).not.toContain("tasks in Notion");
+    expect(html).not.toContain("your Notion board");
+    expect(html).toMatch(/Linux \(beta\)/);
+    expect(html).toMatch(/Windows \(beta\)/);
+
+    const agentsStart = html.indexOf('id="agents"');
+    const afterAgents = html.indexOf("<section", agentsStart + 1);
+    expect(agentsStart).toBeGreaterThan(-1);
+    expect(afterAgents).toBeGreaterThan(agentsStart);
+    expect(html.slice(agentsStart, afterAgents)).toContain("Codex");
+
+    const cmds = [...html.matchAll(/class="install-cmd"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(cmds.length).toBeGreaterThan(0);
+    expect(new Set(cmds).size).toBe(1);
+    expect(cmds[0]).toContain("--source markdown");
   });
 
   it("loads only its own scripts and no third-party resources", () => {
