@@ -10,7 +10,7 @@ import { packageVersion } from "./shared/config.js";
 function help(): string {
   const width = Math.max(...COMMANDS.map((c) => `${c.name} ${c.args ?? ""}`.length));
   const lines = COMMANDS.map((c) => `  nightshift ${`${c.name} ${c.args ?? ""}`.padEnd(width)}  ${c.summary}`);
-  return `nightshift: Notion tasks → an agent plans → an agent codes → an agent reviews → draft PR\n\nUsage:\n${lines.join("\n")}\n  nightshift --version  Print the installed version\n`;
+  return `nightshift: tasks.md / GitHub Issues / Notion → plan, code, review agents → PR, inside your subscription\n\nUsage:\n${lines.join("\n")}\n  nightshift --version  Print the installed version\n`;
 }
 
 async function main(): Promise<void> {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One pitch across CLI help, README and site (tasks.md / GitHub Issues / Notion → plan, code, review agents → PR, inside your subscription); README gains a "How it differs" section; Windows is labelled "beta, not tested in CI" (NS-60).
+
 ### Fixed
 
 - `nightshift <command> --help` / `-h` now prints that command's usage instead of running it (run, install, reset…), and an unknown flag exits 1 with the usage line instead of being ignored (NS-59).

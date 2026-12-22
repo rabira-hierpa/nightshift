@@ -46,7 +46,7 @@ describe("product site", () => {
     expect(html).not.toContain("tasks in Notion");
     expect(html).not.toContain("your Notion board");
     expect(html).toMatch(/Linux \(beta\)/);
-    expect(html).toMatch(/Windows \(beta\)/);
+    expect(html).toMatch(/Windows: beta, not tested in CI/);
 
     const agentsStart = html.indexOf('id="agents"');
     const afterAgents = html.indexOf("<section", agentsStart + 1);

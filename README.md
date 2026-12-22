@@ -6,9 +6,11 @@
 
 <p align="center">Self-hosted, overnight coding agents that stay inside the subscriptions you already pay for.</p>
 
+<p align="center"><strong>tasks.md / GitHub Issues / Notion → plan, code, review agents → PR, inside your subscription</strong></p>
+
 <p align="center"><a href="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml"><img src="https://github.com/rabira-hierpa/nightshift/actions/workflows/ci.yml/badge.svg?branch=dev" alt="CI status"></a></p>
 
-It runs on your own computer: macOS (supported), Linux and Windows (beta). You write tasks in a local `tasks.md`, GitHub Issues, or Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
+It runs on your own computer: macOS (supported), Linux (beta) and Windows (beta, not tested in CI). You write tasks in a local `tasks.md`, GitHub Issues, or Notion. An agent plans each one, an agent writes the code, an agent reviews it, and you merge the pull request.
 
 The agents are the ones you already have: **Claude Code**, **Cursor**, **Codex** (experimental), or a **local model** through any OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM). One of them is enough. With several, each job goes to your preferred one, and to the next when it hits its limit.
 
@@ -23,6 +25,15 @@ Task "Ready" (tasks.md / Issues / Notion) ─▶ GitHub issue ─▶ worktree + 
       │                                      review agent ─────────┘
       └──── "In review" + draft PR ◀── push + PR (you merge) ─▶ "Done"
 ```
+
+## How it differs
+
+- **Separate plan, code and review agents:** a read-only plan agent, a code agent and a review agent with fix rounds, not one agent marking its own work.
+- **Stays inside your subscriptions:** it refuses per-token / usage-based billing, never buys credits, and pauses or switches agents at a limit (see [Billing switches](#billing-switches)).
+- **Runs locally on a schedule with a usage window:** launchd / systemd / Task Scheduler on your machine, inside the hours you set (see [The window and the budget](#the-window-and-the-budget)).
+- **The safety promises are tested in CI** by regression tests: never merges unless you opt in, never buys credits, and refuses to run inside its own agent sessions.
+
+Hosted coding agents (for example GitHub Copilot coding agent, Cursor background agents) run in the vendor's cloud and are billed by that vendor; nightshift runs on your computer and drives the agent CLIs you already subscribe to. Other open-source overnight runners: compare on the points above: separate review agent, billing guard, usage window, CI-tested safety.
 
 ## What you need
 
@@ -193,7 +204,9 @@ This creates every field nightshift uses and saves the board's id in your config
 |---|---|---|
 | macOS | **Supported** | Used daily; launchd. |
 | Linux | **Beta** | systemd user timer or cron; covered by unit tests. |
-| Windows | **Beta** | Task Scheduler; covered by unit tests. |
+| Windows | **Beta** | Task Scheduler; covered by unit tests, not tested in CI. |
+
+Windows: beta, not tested in CI.
 
 Reports welcome — open a [GitHub issue](https://github.com/rabira-hierpa/nightshift/issues).
 
