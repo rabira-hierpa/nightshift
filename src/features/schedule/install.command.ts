@@ -19,6 +19,7 @@ export const installCommand: Command = {
   name: "install",
   args: "[--interval <seconds>] [--port <port>] [--no-dashboard] [--label <label>]",
   summary: "Schedule runs (launchd, systemd/cron or Task Scheduler) and the dashboard",
+  flags: [{ name: "interval", value: true }, { name: "port", value: true }, { name: "label", value: true }, { name: "no-dashboard" }],
   async run(argv) {
     const configPath = defaultConfigPath();
     const cfg = loadConfig(configPath);
@@ -50,6 +51,7 @@ export const uninstallCommand: Command = {
   name: "uninstall",
   args: "[--label <label>]",
   summary: "Remove the schedule and the dashboard (config, state and worktrees stay)",
+  flags: [{ name: "label", value: true }],
   async run(argv) {
     const label = flag(argv, "label") ?? SCHEDULE_LABEL;
     const scheduler = await pickScheduler();

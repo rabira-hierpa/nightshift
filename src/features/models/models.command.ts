@@ -36,5 +36,7 @@ export const modelsCommand: Command = {
   name: "models",
   args: "[--plan <agent:model>] [--code <…>] [--review <…>] [--list]",
   summary: "Show or set which agent and model plans, codes and reviews",
+  flags: [{ name: "plan", value: true }, { name: "code", value: true }, { name: "review", value: true }, { name: "list" }],
+  positionals: [],
   run: models,
 };

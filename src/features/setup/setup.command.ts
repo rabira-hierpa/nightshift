@@ -255,5 +255,6 @@ export const setupCommand: Command = {
   name: "setup",
   args: "[--source notion|github|markdown] [--notion-page <link>]",
   summary: "First-time setup: config, .env, and the task source (Notion board, GitHub labels, or tasks.md)",
+  flags: [{ name: "source", value: true }, { name: "notion-page", value: true }],
   run: setup,
 };

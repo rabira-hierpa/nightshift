@@ -16,5 +16,6 @@ export const resetCommand: Command = {
   name: "reset",
   args: "[--no-run]",
   summary: "Reset the usage window now and start a run (--no-run: just reset)",
+  flags: [{ name: "no-run" }],
   run: reset,
 };

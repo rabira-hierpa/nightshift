@@ -55,5 +55,14 @@ export const addCommand: Command = {
   name: "add",
   args: "--title <t> --app <name> --priority P1|P2|P3 --size S|M|L --criteria <text> [--body <text>] [--backlog]",
   summary: "Queue a task on the Notion board (Ready unless --backlog)",
+  flags: [
+    { name: "title", value: true },
+    { name: "app", value: true },
+    { name: "priority", value: true },
+    { name: "size", value: true },
+    { name: "criteria", value: true },
+    { name: "body", value: true },
+    { name: "backlog" },
+  ],
   run: (argv) => add(argv),
 };

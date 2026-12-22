@@ -21,5 +21,6 @@ export const iconsCommand: Command = {
   name: "icons",
   args: "[--list] [--force]",
   summary: "Put each app's logo on its Notion task pages (runs every tick too)",
+  flags: [{ name: "list" }, { name: "force" }],
   run: icons,
 };

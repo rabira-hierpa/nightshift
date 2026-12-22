@@ -21,5 +21,7 @@ export const resumeCommand: Command = {
   name: "resume",
   args: "[claude|cursor|codex|local|all]",
   summary: "Clear a pause after you've checked your plan",
+  flags: [],
+  positionals: ["agent"],
   run: (argv) => resume(argv[0]),
 };
