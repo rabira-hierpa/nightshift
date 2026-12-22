@@ -34,3 +34,18 @@ jobs:
         run: node dist/cli.js --help
       - name: CLI version
         run: test "$(node dist/cli.js --version)" = "$(node -p "require('./package.json').version")"
+
+  smoke-linux:
+    name: ubuntu first-run smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: First run (setup, install, doctor, run --dry-run) with stubbed agents
+        run: bash scripts/smoke-first-run.sh

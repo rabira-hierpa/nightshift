@@ -55,4 +55,19 @@ describe("repo docs", () => {
     expect(yml).toContain(".env");
     expect(readFileSync(root(".github/ISSUE_TEMPLATE/bug_report.md"), "utf8")).toContain("doctor --report");
   });
+
+  it("CI has the ubuntu first-run smoke job and docs say what it skips", () => {
+    const ci = readFileSync(root(".github/workflows/ci.yml"), "utf8");
+    expect(ci).toContain("scripts/smoke-first-run.sh");
+    expect(ci).toContain("ubuntu-latest");
+    expect(existsSync(root("scripts/smoke-first-run.sh"))).toBe(true);
+    const script = readFileSync(root("scripts/smoke-first-run.sh"), "utf8");
+    expect(script).toContain("setup --source markdown");
+    expect(script).toContain("doctor");
+    expect(script).toContain("run --dry-run");
+    const contributing = readFileSync(root("CONTRIBUTING.md"), "utf8");
+    expect(contributing).toMatch(/smoke/i);
+    expect(contributing).toContain("real agents");
+    expect(contributing).toMatch(/systemd|cron/);
+  });
 });
