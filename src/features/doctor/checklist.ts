@@ -1,4 +1,5 @@
 /** Pure checklist builder: doctor checks + last-run age → items with one fix hint each. */
+import { STALL_ISSUE_URL } from "./links.js";
 
 export interface Check {
   name: string;
@@ -24,6 +25,8 @@ export interface Checklist {
   allGreen: boolean;
   checkedAt: string;
   lastRunAt?: string;
+  /** Set when anything is red: the Setup stalled issue form. */
+  stallUrl?: string;
 }
 
 export const STALE_RUN_MS = 48 * 3600_000;
@@ -117,5 +120,6 @@ export function buildChecklist(checks: Check[], opts: { lastRunAt?: string; now?
     allGreen: counts.fail === 0,
     checkedAt: now.toISOString(),
     lastRunAt: opts.lastRunAt,
+    stallUrl: counts.fail > 0 ? STALL_ISSUE_URL : undefined,
   };
 }

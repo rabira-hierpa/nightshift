@@ -20,4 +20,4 @@ labels: bug
 
 ## Logs
 
-Trimmed output of `nightshift doctor` / `nightshift status`. Remove tokens before pasting.
+Paste the output of `nightshift doctor --report` (it hides secrets, paths and names), plus trimmed `nightshift status` output if relevant. Never paste .env or tokens.

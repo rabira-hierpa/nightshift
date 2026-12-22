@@ -1037,6 +1037,10 @@ button.danger { color: var(--critical); }
 .ov-check-hint code, .ov-check-detail code { font-family: var(--mono); }
 .ov-check-empty, .ov-check-green { margin: 0; }
 .ov-check-all summary { cursor: pointer; }
+.ov-check-stall { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.ov-feedback { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.ov-feedback[hidden] { display: none; }
+.ov-feedback p { margin: 0; }
 /* Board */
 #view-board { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 #view-board > * + * { margin-top: 16px; }

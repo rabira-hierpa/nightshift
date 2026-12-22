@@ -87,7 +87,8 @@ About 5 minutes from zero to your first draft PR, with no Notion account needed.
 
    Then check everything:
    ```sh
-   nightshift doctor --live   # also sends one tiny prompt to each available agent
+   nightshift doctor --live     # also sends one tiny prompt to each available agent
+   nightshift doctor --report   # redacted block to paste into a Setup stalled issue
    ```
    Installed a new tool or changed your PATH? Run `nightshift install` again. `doctor` tells you when the schedule's PATH differs from your terminal's. On Linux, `loginctl enable-linger $USER` keeps the systemd timer running while you're logged out.
 
@@ -185,6 +186,8 @@ This creates every field nightshift uses and saves the board's id in your config
   | `browserCommand` | auto | Chrome/Chromium/Edge binary. Unset: found automatically. |
 
 ## Troubleshooting
+
+Still stuck? Run `nightshift doctor --report` and paste the block into a [Setup stalled issue](https://github.com/rabira-hierpa/nightshift/issues/new?template=setup_stalled.yml). It shows versions and check results only: no .env values, tokens, paths, repo or app names, and nothing is sent anywhere.
 
 | Symptom | Fix |
 |---|---|
@@ -287,7 +290,7 @@ Local models are free to run but slower and less capable than Claude or Cursor. 
 | `nightshift icons [--list] [--force]` | Puts each app's logo on its Notion task pages (also done on every run). |
 | `nightshift reset [--no-run]` | Starts a fresh usage window now and kicks off a run. Also on the dashboard. |
 | `nightshift resume [claude\|cursor\|codex\|local\|all]` | Clears a pause after you've checked your plan. |
-| `nightshift doctor [--live]` | Checks the setup, including what the scheduled job can see. |
+| `nightshift doctor [--live] [--report]` | Checks the setup, including what the scheduled job can see. `--report` prints a redacted block to paste into an issue. |
 | `nightshift setup [--source notion\|github\|markdown] [--notion-page <link>]` | Creates the config and .env, and sets up the task source. |
 | `nightshift install [--interval] [--port] [--no-dashboard]` | Schedules runs and the dashboard with launchd, systemd/cron or Task Scheduler. |
 | `nightshift uninstall` | Removes the schedule. Config, state and worktrees stay. |

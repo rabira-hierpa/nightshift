@@ -1,9 +1,11 @@
 /** `nightshift doctor`: checks the setup, including what the scheduled job can see. */
-import { existsSync } from "node:fs";
-import { delimiter } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { arch, homedir, platform, release } from "node:os";
+import { delimiter, dirname, resolve } from "node:path";
 import { createContext, type AppContext } from "../../context.js";
 import { AGENT_LABELS, ROLES } from "../../shared/agents.js";
 import type { Command } from "../../shared/command.js";
+import { defaultConfigPath, loadConfig, packageVersion, parseDotEnv, type Config } from "../../shared/config.js";
 import { findOnPath, probe } from "../../shared/proc.js";
 import { checkSignIn } from "../agents/signin.js";
 import { detectAgents, driver, modelFor, resolveRoles } from "../agents/registry.js";
@@ -13,6 +15,7 @@ import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
 import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess, subscriptionCheck } from "./checks.js";
 import type { Check } from "./checklist.js";
+import { buildReport, stallLine } from "./report.js";
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -177,13 +180,85 @@ Billing switches only you can set (nightshift can't read them):
   • Codex: chatgpt.com → Codex usage settings → don't buy or keep extra credits.
   • Local models: free on your own machine. A hosted OpenAI-compatible API is refused unless agents.local.allowRemote is true, because it can bill per token.
 With these off, a limit makes the tools refuse instead of charge, and nightshift pauses and tells you.`);
+  const stall = stallLine(checks);
+  if (stall) console.log(`\n${stall}`);
   if (checks.some((c) => !c.ok && !c.info)) process.exitCode = 1;
+}
+
+export async function doctorReport(
+  deps: { collect?: () => Promise<Check[]>; configPath?: string; home?: string } = {},
+): Promise<string> {
+  const configPath = deps.configPath ?? defaultConfigPath();
+  const home = deps.home ?? homedir();
+  const envPath = resolve(dirname(configPath), ".env");
+  let env: { found: boolean; keys: { key: string; set: boolean }[] } | undefined;
+  let secrets: string[] = [];
+  if (existsSync(envPath)) {
+    try {
+      const entries = parseDotEnv(readFileSync(envPath, "utf8"));
+      env = { found: true, keys: entries.map((e) => ({ key: e.key, set: e.value !== "" })) };
+      secrets = entries.map((e) => e.value).filter((v) => v.length >= 4);
+    } catch {
+      env = { found: false, keys: [] };
+    }
+  } else {
+    env = { found: false, keys: [] };
+  }
+
+  let cfg: Config | undefined;
+  let configError: string | undefined;
+  try {
+    cfg = loadConfig(configPath);
+  } catch (e) {
+    configError = message(e);
+  }
+
+  const appNames = cfg?.apps.map((a) => a.name) ?? [];
+  const agentVersions: { label: string; version?: string; note?: string }[] = [];
+  if (cfg) {
+    for (const id of ["claude", "cursor", "codex"] as const) {
+      const label = AGENT_LABELS[id];
+      if (!cfg.agents[id].enabled) {
+        agentVersions.push({ label, note: "turned off" });
+        continue;
+      }
+      const command = cfg.agents[id].command;
+      if (!findOnPath(command)) {
+        agentVersions.push({ label, note: "not found" });
+        continue;
+      }
+      const probed = await probe(command, ["--version"], { timeoutMs: 5000 });
+      const version = /\d+\.\d+(?:\.\d+)?(?:[-+.][\w.]+)?/.exec(probed.out)?.[0] ?? "unknown";
+      agentVersions.push({ label, version });
+    }
+    agentVersions.push({ label: AGENT_LABELS.local, note: cfg.agents.local.enabled ? "enabled" : "turned off" });
+  }
+
+  let checks: Check[];
+  try {
+    checks = await (deps.collect ?? (() => collectChecks(false)))();
+  } catch (e) {
+    checks = [{ name: "doctor", ok: false, detail: message(e) }];
+  }
+
+  return buildReport({
+    version: packageVersion(),
+    os: `${platform()} ${release()} (${arch()})`,
+    node: process.versions.node,
+    agentVersions,
+    appNames,
+    env,
+    secrets,
+    home,
+    checks,
+    configError,
+  });
 }
 
 export const doctorCommand: Command = {
   name: "doctor",
-  args: "[--live]",
-  summary: "Check setup; --live also sends one tiny prompt to each available agent",
-  flags: [{ name: "live" }],
-  run: (argv) => doctor(argv.includes("--live")),
+  args: "[--live] [--report]",
+  summary: "Check setup; --live also sends one tiny prompt to each available agent; --report prints a redacted block to paste into an issue",
+  flags: [{ name: "live" }, { name: "report" }],
+  run: (argv) => (argv.includes("--report") ? doctorReport().then((text) => console.log(text)) : doctor(argv.includes("--live"))),
 };

@@ -349,8 +349,20 @@ function ovChecklist(res) {
   return {
     state: "todo",
     meta: fail === 1 ? "1 of " + n + " needs fixing" : fail + " of " + n + " need fixing",
-    html: '<ul class="ov-checks" aria-label="Setup checks">' + res.items.map(ovCheckItem).join("") + '</ul>',
+    html: '<ul class="ov-checks" aria-label="Setup checks">' + res.items.map(ovCheckItem).join("") + '</ul>' + (res.stallUrl ? '<p class="ov-check-stall">Stuck? Run <code>nightshift doctor --report</code> and open <a href="' + esc(res.stallUrl) + '" target="_blank" rel="noopener">' + esc(res.stallUrl) + '</a></p>' : ''),
   };
+}
+function ovFeedbackVisible(fb) {
+  return !!(fb && fb.show);
+}
+function renderFeedback(fb) {
+  $("ov-feedback").hidden = !ovFeedbackVisible(fb);
+  if (ovFeedbackVisible(fb)) $("ov-feedback-link").href = fb.url;
+}
+async function ovDismissFeedback() {
+  $("ov-feedback").hidden = true;
+  send("/api/feedback/dismiss", "POST").catch(() => {});
+  $("check-refresh").focus();
 }
 let ovCheckBusy = false;
 async function ovLoadChecklist(refresh) {
@@ -378,12 +390,15 @@ async function ovLoadChecklist(refresh) {
 }
 $("check-refresh").onclick = () => ovLoadChecklist(true);
 ovLoadChecklist(false);
+$("ov-feedback-dismiss").onclick = ovDismissFeedback;
+$("ov-feedback").addEventListener("keydown", (e) => { if (e.key === "Escape") ovDismissFeedback(); });
 
 function renderOverview() {
   const { snapshot, stats } = summary;
   const firstDay = stats.runs.length === 0;
   $("view-overview").classList.toggle("ov-firstday", firstDay);
   $("ov-first").hidden = !firstDay;
+  renderFeedback(summary.feedback);
   renderTiles(); renderWindow(snapshot);
   renderDays(stats.days);
   renderReasons(stats.failureReasons); renderPhases(stats.avgPhaseMs); renderApps(); renderRuns(stats.runs);

@@ -46,4 +46,13 @@ describe("repo docs", () => {
     const feature = readFileSync(root(".github/ISSUE_TEMPLATE/feature_request.md"), "utf8");
     expect(feature).toContain("Acceptance criteria");
   });
+
+  it("setup stalled form and bug template ask for doctor --report", () => {
+    const stalled = root(".github/ISSUE_TEMPLATE/setup_stalled.yml");
+    expect(existsSync(stalled)).toBe(true);
+    const yml = readFileSync(stalled, "utf8");
+    expect(yml).toContain("nightshift doctor --report");
+    expect(yml).toContain(".env");
+    expect(readFileSync(root(".github/ISSUE_TEMPLATE/bug_report.md"), "utf8")).toContain("doctor --report");
+  });
 });

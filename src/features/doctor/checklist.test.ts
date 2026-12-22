@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildChecklist, fixHint, formatAge, type Check } from "./checklist.js";
+import { STALL_ISSUE_URL } from "./links.js";
 
 const now = new Date("2026-06-15T12:00:00.000Z");
 
@@ -119,5 +120,22 @@ describe("buildChecklist", () => {
     );
     expect(oneFail.allGreen).toBe(false);
     expect(oneFail.counts.fail).toBe(1);
+  });
+
+  it("sets stallUrl when anything is red and leaves it unset when all are green", () => {
+    const red = buildChecklist(
+      [
+        { name: "config", ok: false, detail: "bad" },
+        { name: "schedule", ok: true, detail: "ok" },
+      ],
+      { now, lastRunAt: now.toISOString() },
+    );
+    expect(red.stallUrl).toBe(STALL_ISSUE_URL);
+
+    const green = buildChecklist([{ name: "schedule", ok: true, detail: "ok" }], {
+      now,
+      lastRunAt: now.toISOString(),
+    });
+    expect(green.stallUrl).toBeUndefined();
   });
 });
