@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `nightshift doctor --report` prints a redacted block to paste into an issue; doctor and the dashboard checklist link to a new Setup stalled issue form when anything is red; the dashboard asks "How did your first night go?" once after the first PR (dismissable). No telemetry (NS-61).
+
 ### Changed
 
 - One pitch across CLI help, README and site (tasks.md / GitHub Issues / Notion → plan, code, review agents → PR, inside your subscription); README gains a "How it differs" section; Windows is labelled "beta, not tested in CI" (NS-60).

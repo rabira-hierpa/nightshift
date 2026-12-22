@@ -264,14 +264,19 @@ export function loadConfig(path = defaultConfigPath()): Config {
   return parseConfig(JSON.parse(readFileSync(path, "utf8")));
 }
 
+/** Parses KEY=value lines from .env text. Skips comments; strips matching quotes. */
+export function parseDotEnv(text: string): { key: string; value: string }[] {
+  const out: { key: string; value: string }[] = [];
+  for (const line of text.split("\n")) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (!m || line.trimStart().startsWith("#")) continue;
+    out.push({ key: m[1]!, value: m[2]!.replace(/^["']|["']$/g, "") });
+  }
+  return out;
+}
+
 /** Reads KEY=value lines from a .env file into process.env without overriding what is already set. */
 export function loadDotEnv(path: string): void {
   if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
-    if (!m || line.trimStart().startsWith("#")) continue;
-    const key = m[1]!;
-    const value = m[2]!.replace(/^["']|["']$/g, "");
-    if (process.env[key] === undefined) process.env[key] = value;
-  }
+  for (const { key, value } of parseDotEnv(readFileSync(path, "utf8"))) if (process.env[key] === undefined) process.env[key] = value;
 }

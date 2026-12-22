@@ -53,6 +53,8 @@ export interface State {
   followUps?: Record<string, FollowUpState>;
   /** Network-failure requeues per task pageId; capped so a task can't loop forever. */
   networkRetries?: Record<string, number>;
+  /** When the user dismissed the dashboard's first-night feedback line (ISO). */
+  feedbackDismissedAt?: string;
 }
 
 /** Records a network failure for pageId. Requeues while attempt <= max; otherwise clears and stops. */

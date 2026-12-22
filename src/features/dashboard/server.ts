@@ -25,6 +25,7 @@ import { collectChecks } from "../doctor/doctor.command.js";
 import { buildChecklist, type Check, type Checklist } from "../doctor/checklist.js";
 import { ASSETS, LOGO_SVG, PAGE } from "./page.js";
 import { computeStats } from "./stats.js";
+import { feedbackLine } from "./feedback.js";
 
 /** Serves a fixed dashboard asset (CSS, JS, fonts). Returns false when the path isn't one. */
 export function serveAsset(pathname: string, res: ServerResponse): boolean {
@@ -314,14 +315,17 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
           res.end(PAGE);
           return;
-        case "/api/summary":
+        case "/api/summary": {
+          const stats = computeStats(readTail(store.logFile, STATS_BYTES));
           json(res, {
             snapshot: snapshot(cfg, store),
-            stats: computeStats(readTail(store.logFile, STATS_BYTES)),
+            stats,
             apps: appInfo(),
             jobs: await jobs(),
+            feedback: feedbackLine(store.read(), stats.runs),
           });
           return;
+        }
         case "/api/app-logo": {
           const app = cfg.apps.find((a) => a.name === url.searchParams.get("app"));
           const icon = app && appIcon(app);
@@ -382,6 +386,12 @@ export function startDashboard(initial: AppContext, opts: DashboardOptions): Pro
           if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
           if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
           json(res, await resetUsageWindow(store, board, { startRun: url.searchParams.get("run") !== "0" }));
+          return;
+        case "/api/feedback/dismiss":
+          if (req.method !== "POST") return json(res, { error: "POST only" }, 405);
+          if (!sameOrigin(req)) return json(res, { error: "cross-site request refused" }, 403);
+          store.update((s) => ({ ...s, feedbackDismissedAt: new Date().toISOString() }));
+          json(res, { ok: true });
           return;
         case "/api/run": {
           // Run now, or with ?task=<pageId|NS-12>: put that task in Ready and start it first.

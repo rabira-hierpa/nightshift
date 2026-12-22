@@ -1,10 +1,10 @@
-import { mkdtempSync } from "node:fs";
+import { appendFileSync, mkdtempSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AddressInfo } from "node:net";
-import type { Config } from "../../shared/config.js";
+import { parseConfig, type Config } from "../../shared/config.js";
 import { StateStore } from "../../shared/state.js";
 import type { TaskSource } from "../board/source.js";
 import type { TaskSummary } from "../board/board.js";
@@ -306,6 +306,60 @@ describe("/api/checklist", () => {
     expect(checks).toHaveBeenCalledOnce();
     const post = await fetch(`${base}/api/checklist`, { method: "POST" });
     expect(post.status).toBe(405);
+  });
+});
+
+describe("first-night feedback", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ns-feedback-"));
+  const store = new StateStore(tmp);
+  const fakeBoard = {
+    listTasks: vi.fn(async () => []),
+  } as unknown as TaskSource;
+  let server: Awaited<ReturnType<typeof startDashboard>>;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await startDashboard(
+      {
+        configPath: join(tmp, "c.json"),
+        cfg: parseConfig({
+          source: { type: "markdown" },
+          apps: [{ name: "Nota", repoPath: tmp, githubRepo: "o/r" }],
+        }),
+        store,
+        board: fakeBoard,
+      },
+      { host: "127.0.0.1", port: 0, checks: async () => [] },
+    );
+    const { port } = server.address() as AddressInfo;
+    base = `http://127.0.0.1:${port}`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  it("shows feedback after the first PR and hides it after dismiss", async () => {
+    const first = await fetch(`${base}/api/summary`).then((r) => r.json());
+    expect(first.feedback.show).toBe(false);
+
+    appendFileSync(store.logFile, `2026-12-03T09:50:00.000Z Starting NS-2 "Add CI" (Nota)\n`);
+    appendFileSync(store.logFile, `2026-12-03T10:05:00.000Z NS-2: Ready for review. 3 files changed https://github.com/o/r/pull/9\n`);
+
+    const afterPr = await fetch(`${base}/api/summary`).then((r) => r.json());
+    expect(afterPr.feedback.show).toBe(true);
+
+    const get = await fetch(`${base}/api/feedback/dismiss`);
+    expect(get.status).toBe(405);
+    const noHeader = await fetch(`${base}/api/feedback/dismiss`, { method: "POST" });
+    expect(noHeader.status).toBe(403);
+
+    const dismiss = await fetch(`${base}/api/feedback/dismiss`, {
+      method: "POST",
+      headers: { "x-nightshift": "1" },
+    });
+    expect(dismiss.status).toBe(200);
+    const afterDismiss = await fetch(`${base}/api/summary`).then((r) => r.json());
+    expect(afterDismiss.feedback.show).toBe(false);
+    expect(store.read().feedbackDismissedAt).toBeTruthy();
   });
 });
 

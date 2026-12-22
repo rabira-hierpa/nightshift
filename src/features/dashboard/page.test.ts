@@ -99,6 +99,7 @@ describe("overview tab", () => {
     for (const id of [
       "ov-dateline", "ov-hello", "ov-first", "ov-first-run",
       "ov-check", "check-h", "check-meta", "check-refresh", "checks",
+      "ov-feedback", "ov-feedback-link", "ov-feedback-dismiss",
       "tiles", "window", "ov-agents", "reset", "reset-msg", "outcome-legend", "days",
       "reasons", "phases", "apps", "runs", "recent-runs", "log", "log-filter",
       "log-quiet", "log-follow", "log-count",
@@ -110,6 +111,7 @@ describe("overview tab", () => {
     expect(overviewHtml).toContain("Open the board");
     expect(overviewHtml).toContain('href="#board"');
     expect(overviewHtml).toMatch(/id="ov-first"[^>]*hidden/);
+    expect(overviewHtml).toMatch(/id="ov-feedback"[^>]*hidden/);
     expect(overviewHtml).toMatch(/id="log-quiet"[^>]*role="switch"|role="switch"[^>]*id="log-quiet"/);
     expect(overviewHtml).toMatch(/id="log-follow"[^>]*role="switch"|role="switch"[^>]*id="log-follow"/);
     expect(overviewHtml).toContain('<label for="log-filter"');
@@ -169,6 +171,32 @@ describe("overview tab", () => {
     expect(todo.html).toContain("<code>nightshift install</code>");
     expect(todo.html).toContain("&lt;img&gt;");
     expect(todo.html).not.toContain("<img>");
+
+    const stallUrl = "https://github.com/rabira-hierpa/nightshift/issues/new?template=setup_stalled.yml";
+    const todoStall = ovChecklist({
+      allGreen: false,
+      counts: { ok: 1, fail: 1, info: 0 },
+      stallUrl,
+      items: [
+        { name: "schedule (launchd)", state: "fail", detail: "not installed" },
+        { name: "last run", state: "ok", detail: "just now" },
+      ],
+    });
+    expect(todoStall.html).toContain("Stuck?");
+    expect(todoStall.html).toContain("nightshift doctor --report");
+    expect(todoStall.html).toContain(stallUrl);
+    expect(green.html).not.toContain("Stuck?");
+  });
+
+  it("ovFeedbackVisible is true only when show is true", () => {
+    const m = overviewJs.match(/function ovFeedbackVisible[\s\S]*?\n}\n/);
+    expect(m).toBeTruthy();
+    const ovFeedbackVisible = new Function(m![0] + "; return ovFeedbackVisible;")() as (fb: unknown) => boolean;
+    expect(ovFeedbackVisible(undefined)).toBe(false);
+    expect(ovFeedbackVisible({ show: false })).toBe(false);
+    expect(ovFeedbackVisible({ show: true })).toBe(true);
+    expect(overviewJs).toContain('e.key === "Escape"');
+    expect(overviewJs).toContain("ov-feedback");
   });
 
   it("ovGreeting words the greeting by hour and counts", () => {

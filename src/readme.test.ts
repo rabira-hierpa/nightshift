@@ -33,6 +33,7 @@ describe("README quickstart", () => {
   it("has troubleshooting", () => {
     expect(readme).toContain("## Troubleshooting");
     expect(readme).toContain("gh auth setup-git");
+    expect(readme).toContain("doctor --report");
   });
 
   it("labels platforms", () => {
