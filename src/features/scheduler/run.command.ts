@@ -268,5 +268,6 @@ export const runCommand: Command = {
   name: "run",
   args: "[--dry-run] [--task <NS-12>]",
   summary: "One tick: start Ready tasks while the window and budgets allow (--task: that task first)",
+  flags: [{ name: "dry-run" }, { name: "task", value: true }],
   run: (argv) => tick(argv.includes("--dry-run"), flag(argv, "task")),
 };

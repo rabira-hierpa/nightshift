@@ -19,5 +19,6 @@ export const dashboardCommand: Command = {
   name: "dashboard",
   args: "[--port 4777] [--host 127.0.0.1]",
   summary: "Web page with the live log, the usage window and run stats",
+  flags: [{ name: "port", value: true }, { name: "host", value: true }],
   run: dashboard,
 };

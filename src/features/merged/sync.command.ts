@@ -15,5 +15,6 @@ async function sync(): Promise<void> {
 export const syncCommand: Command = {
   name: "sync",
   summary: "Move tasks whose PR was merged to Done (each run does this too)",
+  flags: [],
   run: () => sync(),
 };

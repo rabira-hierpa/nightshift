@@ -48,4 +48,4 @@ async function status(): Promise<void> {
   console.log(`\n${overnightReport(tasks).join("\n")}`);
 }
 
-export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the task board at a glance", run: () => status() };
+export const statusCommand: Command = { name: "status", summary: "Window, agents, pauses and the task board at a glance", flags: [], run: () => status() };

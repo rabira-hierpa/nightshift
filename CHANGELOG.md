@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `nightshift <command> --help` / `-h` now prints that command's usage instead of running it (run, install, reset…), and an unknown flag exits 1 with the usage line instead of being ignored (NS-59).
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

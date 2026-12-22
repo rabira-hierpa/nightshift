@@ -184,5 +184,6 @@ export const doctorCommand: Command = {
   name: "doctor",
   args: "[--live]",
   summary: "Check setup; --live also sends one tiny prompt to each available agent",
+  flags: [{ name: "live" }],
   run: (argv) => doctor(argv.includes("--live")),
 };
