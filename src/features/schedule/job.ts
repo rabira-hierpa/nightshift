@@ -3,7 +3,7 @@
  * always-on dashboard. Each OS backend (launchd, systemd, cron, Windows Task Scheduler) turns
  * a JobSpec into its own files and commands.
  */
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { findOnPath } from "../../shared/proc.js";
@@ -34,6 +34,8 @@ export interface ScheduleStatus {
   detail: string;
   /** The PATH the run job uses, when the backend records one. */
   jobPath?: string;
+  /** The node binary the run job starts, when the backend records one. */
+  jobNode?: string;
 }
 
 export interface Scheduler {
@@ -76,6 +78,22 @@ export function jobPath(programs: string[], terminalPath = process.env.PATH ?? "
     .join(delimiter);
 }
 
+const CELLAR_NODE = /^(.*)[\\/]Cellar[\\/](node(?:@\d+)?)[\\/](\d+)[^\\/]*[\\/]bin[\\/]node$/;
+/** A Homebrew Cellar node path names one version, and `brew upgrade` deletes it. Return the formula's opt link when it exists and has the same major; otherwise return execPath unchanged (nvm, fnm, system node are versioned by design). */
+export function stableNodePath(execPath: string, deps: { exists?: (p: string) => boolean; realpath?: (p: string) => string } = {}): string {
+  const m = CELLAR_NODE.exec(execPath);
+  if (!m) return execPath;
+  const [, prefix, formula, major] = m;
+  const opt = join(prefix!, "opt", formula!, "bin", "node");
+  const exists = deps.exists ?? existsSync;
+  const real = deps.realpath ?? realpathSync;
+  try {
+    if (!exists(opt)) return execPath;
+    const target = CELLAR_NODE.exec(real(opt));
+    return target && target[3] === major ? opt : execPath;
+  } catch { return execPath; }
+}
+
 export function defaultJob(opts: { label: string; configPath: string; logDir: string; intervalSeconds: number; dashboardPort?: number; programs: string[] }): JobSpec {
   const dir = packageRoot();
   if (isNpxCache(dir)) {
@@ -89,7 +107,7 @@ export function defaultJob(opts: { label: string; configPath: string; logDir: st
   if (!existsSync(cli)) throw new Error(`${cli} is missing: run \`npm run build\` first.`);
   return {
     label: opts.label,
-    node: process.execPath,
+    node: stableNodePath(process.execPath),
     cli,
     dir,
     configPath: resolve(opts.configPath),

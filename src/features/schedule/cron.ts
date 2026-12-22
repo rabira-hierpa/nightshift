@@ -12,6 +12,17 @@ const sh = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 /** cron treats % as a newline. */
 const cronSafe = (s: string): string => s.replace(/%/g, "\\%");
 
+/** The node binary recorded in this label's crontab block, or undefined if the block is absent. */
+export function nodeFromCrontab(tab: string, label: string): string | undefined {
+  const start = tab.indexOf(begin(label));
+  if (start < 0) return undefined;
+  const stop = tab.indexOf(end(label), start);
+  const block = stop < 0 ? tab.slice(start) : tab.slice(start, stop);
+  const m = /NIGHTSHIFT_LABEL='[^']*' '((?:[^']|'\\'')*)'/.exec(block);
+  if (!m) return undefined;
+  return m[1]!.replace(/'\\''/g, "'").replace(/\\%/g, "%");
+}
+
 /** The crontab block for a job. Pure, so it is unit-tested. */
 export function renderCronBlock(job: JobSpec): string {
   const minutes = Math.max(1, Math.round(job.intervalSeconds / 60));
@@ -75,6 +86,6 @@ export const cron: Scheduler = {
     const tab = await readCrontab().catch(() => "");
     const installed = tab.includes(begin(label));
     const m = /PATH='([^']*)'/.exec(tab.slice(tab.indexOf(begin(label))));
-    return { installed, detail: installed ? `cron entry ${label}` : "no cron entry: run `nightshift install`", jobPath: installed ? m?.[1] : undefined };
+    return { installed, detail: installed ? `cron entry ${label}` : "no cron entry: run `nightshift install`", jobPath: installed ? m?.[1] : undefined, jobNode: installed ? nodeFromCrontab(tab, label) : undefined };
   },
 };

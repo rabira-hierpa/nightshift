@@ -33,6 +33,10 @@ describe("fixHint", () => {
       "set browserCommand",
     );
   });
+
+  it("hints to reinstall when the scheduled node is missing", () => {
+    expect(fixHint({ name: "scheduled node exists", ok: false, detail: "x" })).toContain("nightshift install");
+  });
 });
 
 describe("buildChecklist", () => {
@@ -120,6 +124,19 @@ describe("buildChecklist", () => {
     );
     expect(oneFail.allGreen).toBe(false);
     expect(oneFail.counts.fail).toBe(1);
+  });
+
+  it("counts an info-state scheduled node exists check as info, not fail", () => {
+    const cl = buildChecklist(
+      [
+        { name: "schedule (launchd)", ok: true, detail: "installed" },
+        { name: "scheduled node exists", ok: false, detail: "no installed job to check", info: true },
+      ],
+      { now, lastRunAt: now.toISOString() },
+    );
+    expect(cl.items.find((i) => i.name === "scheduled node exists")!.state).toBe("info");
+    expect(cl.counts.fail).toBe(0);
+    expect(cl.counts.info).toBe(1);
   });
 
   it("sets stallUrl when anything is red and leaves it unset when all are green", () => {

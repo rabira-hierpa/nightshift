@@ -1,5 +1,5 @@
 /** Linux: systemd user units (a timer for runs, a service for the dashboard). */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { run } from "../../shared/proc.js";
@@ -10,6 +10,13 @@ const unitDir = (home: string): string => join(process.env.XDG_CONFIG_HOME || jo
 
 /** systemd expands % specifiers and splits on spaces: escape and quote every value. */
 const q = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%")}"`;
+
+/** The node binary recorded in a unit's ExecStart, or undefined if the line is missing. */
+export function nodeFromService(service: string): string | undefined {
+  const m = /^ExecStart="((?:[^"\\]|\\.)*)"/m.exec(service);
+  if (!m) return undefined;
+  return m[1]!.replace(/\\(.)/g, "$1").replace(/%%/g, "%");
+}
 
 export interface Units {
   service: string;
@@ -124,8 +131,10 @@ export const systemd: Scheduler = {
   async status(label) {
     const file = join(unitDir(homedir()), `${label}.timer`);
     if (!existsSync(file)) return { installed: false, detail: "no systemd timer: run `nightshift install`" };
+    const serviceFile = join(unitDir(homedir()), `${label}.service`);
+    const jobNode = existsSync(serviceFile) ? nodeFromService(readFileSync(serviceFile, "utf8")) : undefined;
     const r = await ctl("is-active", `${label}.timer`);
     const active = r.stdout.trim() === "active";
-    return { installed: active, detail: active ? `systemd timer ${label}.timer active` : `systemd timer ${label}.timer is ${r.stdout.trim() || "inactive"}` };
+    return { installed: active, detail: active ? `systemd timer ${label}.timer active` : `systemd timer ${label}.timer is ${r.stdout.trim() || "inactive"}`, jobNode };
   },
 };

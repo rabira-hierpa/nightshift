@@ -13,7 +13,7 @@ import { findBrowser } from "../screenshots/capture.js";
 import { pickScheduler } from "../schedule/index.js";
 import { SCHEDULE_LABEL } from "../schedule/names.js";
 import { snapshot } from "../status/snapshot.js";
-import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess, subscriptionCheck } from "./checks.js";
+import { GIT_NO_PROMPT_ENV, identityHint, remoteAccess, scheduledNodeCheck, subscriptionCheck } from "./checks.js";
 import type { Check } from "./checklist.js";
 import { buildReport, stallLine } from "./report.js";
 
@@ -128,6 +128,10 @@ export async function collectChecks(live: boolean): Promise<Check[]> {
       const scheduler = await pickScheduler();
       const st = await scheduler.status(SCHEDULE_LABEL);
       add(`schedule (${scheduler.name})`, st.installed, st.detail);
+      const nodeExists = !!st.jobNode && existsSync(st.jobNode);
+      const nodeVersion = nodeExists ? (await probe(st.jobNode!, ["--version"], { timeoutMs: 10_000 })).out.trim() : undefined;
+      const sn = scheduledNodeCheck({ installed: st.installed, jobNode: st.jobNode, exists: nodeExists, version: nodeVersion || undefined, currentVersion: process.versions.node });
+      add("scheduled node exists", sn.ok, sn.detail, sn.info);
       if (st.installed && st.jobPath !== undefined) {
         const tools = ["git", "gh", ...(["claude", "cursor", "codex"] as const).filter((id) => usable.has(id)).map((id) => cfg.agents[id].command)];
         const notFound = tools.filter((t) => !findOnPath(t, st.jobPath));

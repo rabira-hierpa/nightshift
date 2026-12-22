@@ -43,3 +43,15 @@ export function identityHint(name: string, email: string): string | undefined {
 export function subscriptionCheck(authMethod: string | undefined): { ok: boolean; detail: string } {
   return { ok: authMethod !== "api_key", detail: `authMethod=${authMethod} (api_key would bill per token)` };
 }
+
+const major = (v: string | undefined): string | undefined => /v?(\d+)\./.exec(v ?? "")?.[1];
+/** Doctor's "scheduled node exists" line. A brew/nvm upgrade can delete the node the job was installed with, and then every scheduled run fails silently. */
+export function scheduledNodeCheck(input: { installed: boolean; jobNode?: string; exists: boolean; version?: string; currentVersion: string }): { ok: boolean; detail: string; info: boolean } {
+  const again = "run `nightshift install` again from this terminal";
+  if (!input.installed || !input.jobNode) return { ok: false, info: true, detail: "no installed job to check" };
+  if (!input.exists) return { ok: false, info: false, detail: `${input.jobNode} is missing (a node upgrade removed it?): ${again}` };
+  const want = major(input.currentVersion);
+  const got = major(input.version);
+  if (got !== want) return { ok: false, info: false, detail: `${input.jobNode} is node ${input.version ?? "unknown"}, this terminal has ${input.currentVersion}: ${again}` };
+  return { ok: true, info: false, detail: `${input.jobNode} (${input.version})` };
+}

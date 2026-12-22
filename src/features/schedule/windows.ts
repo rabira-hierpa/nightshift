@@ -15,6 +15,12 @@ const launcherDir = (): string => join(homedir(), ".nightshift", "launchers");
 /** A VBScript string literal. */
 const vbs = (s: string): string => `"${s.replace(/"/g, '""')}"`;
 
+/** The node binary recorded in a launcher, or undefined if the cmd line is missing. */
+export function nodeFromLauncher(vbsText: string): string | undefined {
+  const m = /cmd \/d \/c """"(.*?)""/.exec(vbsText);
+  return m?.[1]?.replace(/""/g, '"');
+}
+
 /** The launcher script for one job. Pure, so it is unit-tested. */
 export function renderLauncher(job: JobSpec, args: string[], logFile: string): string {
   const cmd = `cmd /d /c ""${job.node}" "${job.cli}" ${args.join(" ")} >> "${logFile}" 2>&1"`;
@@ -74,7 +80,8 @@ export const windows: Scheduler = {
   async status(label) {
     const r = await schtasks(["/Query", "/TN", taskName(label)]).catch(() => ({ code: 1, out: "" }));
     const file = join(launcherDir(), `${label}.vbs`);
-    const m = existsSync(file) ? /env\("PATH"\) = "((?:[^"]|"")*)"/.exec(readFileSync(file, "utf8")) : null;
-    return { installed: r.code === 0, detail: r.code === 0 ? `scheduled task ${taskName(label)}` : "no scheduled task: run `nightshift install`", jobPath: m?.[1]?.replace(/""/g, '"') };
+    const vbsText = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+    const m = vbsText ? /env\("PATH"\) = "((?:[^"]|"")*)"/.exec(vbsText) : null;
+    return { installed: r.code === 0, detail: r.code === 0 ? `scheduled task ${taskName(label)}` : "no scheduled task: run `nightshift install`", jobPath: m?.[1]?.replace(/""/g, '"'), jobNode: vbsText ? nodeFromLauncher(vbsText) : undefined };
   },
 };

@@ -61,6 +61,7 @@ export function fixHint(c: Check): string | undefined {
   if (name.startsWith("repo ")) {
     return "Check this app's repoPath in Settings → Apps: it must be a git clone with an origin remote.";
   }
+  if (name === "scheduled node exists") return "Run `nightshift install` again from this terminal, so the schedule uses a node that exists.";
   if (name === "schedule" || name.startsWith("schedule (")) {
     return "Run `nightshift install` to schedule the nightly runs.";
   }
