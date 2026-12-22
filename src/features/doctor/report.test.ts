@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -91,6 +91,35 @@ describe("buildReport", () => {
     expect(out).toContain("gh signed in: signed in");
   });
 
+  it("anonymises app checks even when the app name collides with a generic suffix", () => {
+    const jobApp = "Nightly job";
+    const signedApp = "prod signed in";
+    const out = buildReport({
+      ...plantedInput(),
+      appNames: [jobApp, signedApp],
+      checks: [
+        {
+          name: `repo ${jobApp}`,
+          ok: true,
+          detail: `${planted.home}/code/${planted.privateRepo} → https://${planted.ghp}@github.com/${planted.repo}/${planted.privateRepo}`,
+        },
+        {
+          name: `repo ${signedApp}`,
+          ok: true,
+          detail: `${planted.home}/code/${planted.privateRepo} → https://github.com/${planted.repo}/${planted.privateRepo}`,
+        },
+      ],
+    });
+    expect(out).toContain("repo (app 1)");
+    expect(out).toContain("repo (app 2)");
+    expect(out).not.toContain(jobApp);
+    expect(out).not.toContain(signedApp);
+    expect(out).not.toContain(planted.home);
+    expect(out).not.toContain(planted.privateRepo);
+    expect(out).not.toContain(planted.ghp);
+    expect(out).not.toContain(planted.repo);
+  });
+
   it("still prints version, os, node and a redacted config error when configError is set", () => {
     const out = buildReport({
       ...plantedInput(),
@@ -116,6 +145,19 @@ describe("doctorReport", () => {
     });
     expect(out).toContain("✘ doctor: boom ~/x");
     expect(out).toContain("nightshift:");
+  });
+
+  it("prints a report when the .env path cannot be read", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ns-report-env-"));
+    mkdirSync(join(dir, ".env"));
+    const out = await doctorReport({
+      collect: async () => [{ name: "node >= 22", ok: true, detail: "22.11.0" }],
+      configPath: join(dir, "missing.json"),
+      home: "/home/alice",
+    });
+    expect(out).toContain("nightshift:");
+    expect(out).toContain(".env:");
+    expect(out).toContain("node >= 22");
   });
 });
 

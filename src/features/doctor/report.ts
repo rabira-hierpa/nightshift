@@ -43,6 +43,21 @@ export function reportCheck(c: Check, appNames: string[]): { name: string; detai
   const keep = (detail: string, name = c.name): Allow => ({ name, detail });
   const hide = (name = c.name): Allow => ({ name, detail: "(detail hidden)" });
 
+  // App checks first: a name like "Nightly job" must not hit the generic " job" / " signed in" rules.
+  for (let i = 0; i < appNames.length; i++) {
+    const n = appNames[i]!;
+    const label = `app ${i + 1}`;
+    if (c.name === `repo ${n}`) return keep(c.ok ? "origin set" : "no origin remote", `repo (${label})`);
+    if (c.name === `git reaches ${n} origin`) {
+      let detail = "failed";
+      if (c.ok) detail = "no prompt needed";
+      else if (c.detail.startsWith("git can't sign in")) detail = "auth: git can't sign in without prompting (run gh auth setup-git)";
+      else if (c.detail.startsWith("couldn't reach origin")) detail = "network/timeout";
+      return keep(detail, `git reaches origin (${label})`);
+    }
+    if (c.name === `git identity ${n}`) return keep(c.ok ? "set" : "user.name/user.email missing", `git identity (${label})`);
+  }
+
   if (c.name === "node >= 22") return keep(c.detail);
   if (c.name === "config") return c.ok ? keep("found") : { name: c.name, redact: true };
   if (c.name.startsWith("tasks (")) return keep(c.ok ? "connected" : "not connected");
@@ -62,20 +77,6 @@ export function reportCheck(c: Check, appNames: string[]): { name: string; detai
   if (c.name.endsWith(" signed in")) return keep(c.ok ? "signed in" : "signed out");
   if (c.name === "codex uses your subscription") return keep(c.ok ? "yes" : "API key login (bills per token)");
   if (c.name === "cursor CLI flags" || c.name === "codex CLI flags") return keep(c.ok ? "ok" : "flags missing from --help");
-
-  for (let i = 0; i < appNames.length; i++) {
-    const n = appNames[i]!;
-    const label = `app ${i + 1}`;
-    if (c.name === `repo ${n}`) return keep(c.ok ? "origin set" : "no origin remote", `repo (${label})`);
-    if (c.name === `git reaches ${n} origin`) {
-      let detail = "failed";
-      if (c.ok) detail = "no prompt needed";
-      else if (c.detail.startsWith("git can't sign in")) detail = "auth: git can't sign in without prompting (run gh auth setup-git)";
-      else if (c.detail.startsWith("couldn't reach origin")) detail = "network/timeout";
-      return keep(detail, `git reaches origin (${label})`);
-    }
-    if (c.name === `git identity ${n}`) return keep(c.ok ? "set" : "user.name/user.email missing", `git identity (${label})`);
-  }
 
   if (c.name === "browser (screenshots)") return keep(c.ok ? "found" : "none found");
   if (c.name.startsWith("schedule (") && c.name.endsWith(")")) return keep(c.ok ? "installed" : "not installed");
@@ -128,7 +129,7 @@ export function buildReport(input: ReportInput): string {
   lines.push("checks:");
   for (const c of input.checks) {
     const mapped = reportCheck(c, input.appNames);
-    const detail = "redact" in mapped ? redact(c.detail) : mapped.detail;
+    const detail = redact("redact" in mapped ? c.detail : mapped.detail);
     const icon = c.ok ? "✔" : c.info ? "–" : "✘";
     lines.push(`${icon} ${mapped.name}: ${detail}`);
   }

@@ -194,9 +194,13 @@ export async function doctorReport(
   let env: { found: boolean; keys: { key: string; set: boolean }[] } | undefined;
   let secrets: string[] = [];
   if (existsSync(envPath)) {
-    const entries = parseDotEnv(readFileSync(envPath, "utf8"));
-    env = { found: true, keys: entries.map((e) => ({ key: e.key, set: e.value !== "" })) };
-    secrets = entries.map((e) => e.value).filter((v) => v.length >= 4);
+    try {
+      const entries = parseDotEnv(readFileSync(envPath, "utf8"));
+      env = { found: true, keys: entries.map((e) => ({ key: e.key, set: e.value !== "" })) };
+      secrets = entries.map((e) => e.value).filter((v) => v.length >= 4);
+    } catch {
+      env = { found: false, keys: [] };
+    }
   } else {
     env = { found: false, keys: [] };
   }
