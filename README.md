@@ -206,7 +206,7 @@ Still stuck? Run `nightshift doctor --report` and paste the block into a [Setup 
 | OS | Status | |
 |---|---|---|
 | macOS | **Supported** | Used daily; launchd. |
-| Linux | **Beta** | systemd user timer or cron; covered by unit tests. |
+| Linux | **Beta** | systemd user timer or cron; covered by unit tests and a first-run smoke test in CI (stubbed agents and scheduler, see CONTRIBUTING). |
 | Windows | **Beta** | Task Scheduler; covered by unit tests, not tested in CI. |
 
 Windows: beta, not tested in CI.
