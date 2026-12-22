@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `nightshift install` now saves Homebrew's stable `opt` node link (e.g. `/opt/homebrew/opt/node@22/bin/node`) in place of the versioned Cellar path, so a `brew upgrade` no longer breaks every scheduled run. New doctor and dashboard line "scheduled node exists" fails when the job's node is missing or a different major than this terminal's, with a hint to run `nightshift install` again (NS-62).
 - `nightshift <command> --help` / `-h` now prints that command's usage instead of running it (run, install, reset…), and an unknown flag exits 1 with the usage line instead of being ignored (NS-59).
 
 ## [0.2.0] - 2026-12-20

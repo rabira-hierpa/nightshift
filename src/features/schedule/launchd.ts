@@ -85,10 +85,13 @@ export const launchd: Scheduler = {
     const r = await run("launchctl", ["print", `${domain()}/${label}`], { cwd: "/" });
     const file = plistPath(homedir(), label);
     let jobPath: string | undefined;
+    let jobNode: string | undefined;
     if (existsSync(file)) {
       const p = await run("plutil", ["-extract", "EnvironmentVariables.PATH", "raw", file], { cwd: "/" });
       if (p.code === 0) jobPath = p.stdout.trim();
+      const n = await run("plutil", ["-extract", "ProgramArguments.0", "raw", file], { cwd: "/" });
+      if (n.code === 0) jobNode = n.stdout.trim();
     }
-    return { installed: r.code === 0, detail: r.code === 0 ? `launchd job ${label} loaded` : "not loaded: run `nightshift install`", jobPath };
+    return { installed: r.code === 0, detail: r.code === 0 ? `launchd job ${label} loaded` : "not loaded: run `nightshift install`", jobPath, jobNode };
   },
 };
